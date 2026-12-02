@@ -1,0 +1,40 @@
+rules_version = '2';
+
+// PERSONAL-USE MODE (N1):
+// Single-user personal app. Default deny everything, plus ONE simple owner rule.
+// To pin your exact Firebase Auth UID after first sign-in, paste it into MY_UID() below
+// and re-deploy rules. Until pinned, verified email matches your personal Google account.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function MY_UID() {
+      return '';
+    }
+
+    function MY_EMAIL() {
+      return 'tejasgaur94@gmail.com';
+    }
+
+    function isPersonalOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && (
+          (MY_UID() != '' && request.auth.uid == MY_UID())
+          || (
+            MY_UID() == ''
+            && request.auth.token.email == MY_EMAIL()
+            && request.auth.token.email_verified == true
+          )
+        );
+    }
+
+    // Single owner-scoped rule for all personal Cadence data
+    match /users/{userId}/{document=**} {
+      allow read, write: if isPersonalOwner(userId);
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

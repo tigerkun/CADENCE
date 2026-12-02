@@ -1,0 +1,353 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student preferences, attendance mode, timezone, budget cycle, calendar layer toggles, and Cadence calendar ID (no plaintext secrets).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "theme": { "type": "string", "enum": ["system", "light", "dark"] },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "walkTimeMinutes": { "type": "number" },
+        "attendanceMode": { "type": "string", "enum": ["to_date", "semester_total"] },
+        "attendanceScope": { "type": "string", "enum": ["per_subject", "overall"] },
+        "defaultTargetAttendancePct": { "type": "number" },
+        "budgetCycleDay": { "type": "number" },
+        "monthlyBudget": { "type": "number" },
+        "cadenceCalendarId": { "type": "string", "maxLength": 256 },
+        "collegeSenderWhitelist": { "type": "array" },
+        "bankAlertEnabled": { "type": "boolean" },
+        "notifications": { "type": "object" },
+        "calendarLayers": { "type": "object" },
+        "syncClassesToCalendar": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "schemaVersion": { "type": "number" },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "schemaVersion"]
+    },
+    "AcademicTerm": {
+      "title": "AcademicTerm",
+      "description": "Semester start/end dates only (holidays, breaks, and exam weeks live exclusively in AcademicEvent).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "semesterStartDate": { "type": "string", "maxLength": 10 },
+        "semesterEndDate": { "type": "string", "maxLength": 10 },
+        "schemaVersion": { "type": "number" },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "semesterStartDate", "semesterEndDate", "schemaVersion"]
+    },
+    "AcademicEvent": {
+      "title": "AcademicEvent",
+      "description": "Unified semester calendar event covering holidays, breaks, exam weeks, individual exams (merged from legacy exams), admin deadlines, and college events.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["holiday", "break", "exam_week", "exam", "admin_deadline", "event"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "startDate": { "type": "string", "maxLength": 10 },
+        "endDate": { "type": "string", "maxLength": 10 },
+        "allDay": { "type": "boolean" },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "startTimeLocal": { "type": "string", "maxLength": 5 },
+        "endTimeLocal": { "type": "string", "maxLength": 5 },
+        "room": { "type": "string", "maxLength": 100 },
+        "mapsQuery": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "source": { "type": "string", "enum": ["photo", "pdf", "ics", "manual", "voice", "email"] },
+        "confidence": { "type": "string", "enum": ["high", "low"] },
+        "confirmed": { "type": "boolean" },
+        "calendarEventId": { "type": "string", "maxLength": 160 },
+        "isSample": { "type": "boolean" },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "type", "title", "startDate", "endDate", "allDay", "source", "confidence", "confirmed", "schemaVersion"]
+    },
+    "DayOrderOverride": {
+      "title": "DayOrderOverride",
+      "description": "Timetable day-order swap keyed by local date YYYY-MM-DD (e.g. working Saturday follows Wednesday).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "dateLocal": { "type": "string", "maxLength": 10 },
+        "followsDayOfWeek": { "type": "number" },
+        "label": { "type": "string", "maxLength": 100 },
+        "source": { "type": "string", "enum": ["photo", "pdf", "ics", "manual"] },
+        "confidence": { "type": "string", "enum": ["high", "low"] },
+        "confirmed": { "type": "boolean" },
+        "calendarEventIds": { "type": "object" },
+        "isSample": { "type": "boolean" },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "dateLocal", "followsDayOfWeek", "label", "source", "confidence", "confirmed", "schemaVersion"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "College course with local wall-clock scheduleBlocksById, room, Maps query, and optional Classroom course link.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "code": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 160 },
+        "professor": { "type": "string", "maxLength": 120 },
+        "professorEmail": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "mapsQuery": { "type": "string", "maxLength": 200 },
+        "color": { "type": "string", "maxLength": 32 },
+        "classroomCourseId": { "type": "string", "maxLength": 128 },
+        "targetAttendancePct": { "type": "number" },
+        "scheduleBlocksById": { "type": "object" },
+        "isSample": { "type": "boolean" },
+        "schemaVersion": { "type": "number" },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "id", "code", "name", "schemaVersion"]
+    },
+    "AttendanceLog": {
+      "title": "AttendanceLog",
+      "description": "Per-occurrence attendance log keyed by {courseId}_{blockId}_{dateLocal}.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "blockId": { "type": "string", "maxLength": 128 },
+        "dateLocal": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["attended", "missed", "cancelled"] },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "courseId", "blockId", "dateLocal", "status", "schemaVersion"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Assignment or voice-captured homework with Classroom externalId, subtasksById map, and Cadence calendar alert ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "externalId": { "type": "string", "maxLength": 160 },
+        "classroomSubmissionState": { "type": "string", "maxLength": 40 },
+        "calendarEventId": { "type": "string", "maxLength": 160 },
+        "title": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "source": { "type": "string", "enum": ["voice", "manual", "classroom", "email", "share"] },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "subjectLabel": { "type": "string", "maxLength": 120 },
+        "dueAtUtc": { "type": "string", "maxLength": 40 },
+        "hasDueTime": { "type": "boolean" },
+        "remindAtUtc": { "type": "string", "maxLength": 40 },
+        "weightPct": { "type": "number" },
+        "effort": { "type": "string", "enum": ["low", "medium", "high"] },
+        "completed": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "subtasksById": { "type": "object" },
+        "transcript": { "type": "string", "maxLength": 3000 },
+        "firstSeenAt": { "type": "string", "maxLength": 40 },
+        "openedAt": { "type": "string", "maxLength": 40 },
+        "lastSyncedAt": { "type": "string", "maxLength": 40 },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 },
+        "isSample": { "type": "boolean" },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "title", "source", "effort", "completed", "schemaVersion"]
+    },
+    "MessSchedule": {
+      "title": "MessSchedule",
+      "description": "Hostel mess timetable supporting rotating cycleWeeks and offDates.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "cycleWeeks": { "type": "number" },
+        "cycleStartDate": { "type": "string", "maxLength": 20 },
+        "offDates": { "type": "array" },
+        "calendarEventId": { "type": "string", "maxLength": 160 },
+        "days": { "type": "object" },
+        "isSample": { "type": "boolean" },
+        "schemaVersion": { "type": "number" },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "cycleWeeks", "schemaVersion"]
+    },
+    "GymDay": {
+      "title": "GymDay",
+      "description": "Weekday workout split referencing curated offline exercise IDs, with optional Cadence calendar series ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "dayOfWeek": { "type": "number" },
+        "focusTitle": { "type": "string", "maxLength": 80 },
+        "startLocal": { "type": "string", "maxLength": 10 },
+        "endLocal": { "type": "string", "maxLength": 10 },
+        "exercises": { "type": "array" },
+        "calendarEventId": { "type": "string", "maxLength": 160 },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "dayOfWeek", "focusTitle", "schemaVersion"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Single workoutLogs collection keyed by {dateLocal}_{sessionIndex} storing sets, reps, and weights. Calendar check marks are derived from this collection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 32 },
+        "dateLocal": { "type": "string", "maxLength": 10 },
+        "sessionIndex": { "type": "number" },
+        "dayOfWeek": { "type": "number" },
+        "focusTitle": { "type": "string", "maxLength": 80 },
+        "exercises": { "type": "array" },
+        "durationMinutes": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "loggedAtUtc": { "type": "string", "maxLength": 40 },
+        "isSample": { "type": "boolean" },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "dateLocal", "sessionIndex", "dayOfWeek", "focusTitle", "exercises", "loggedAtUtc", "schemaVersion"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Everyday campus/personal payment record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "merchant": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 64 },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Card", "Cash", "Apple Pay"] },
+        "source": { "type": "string", "enum": ["manual", "bank_email"] },
+        "timestampUtc": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "isSample": { "type": "boolean" },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "amount", "merchant", "category", "paymentMethod", "timestampUtc", "schemaVersion"]
+    },
+    "RecurringDue": {
+      "title": "RecurringDue",
+      "description": "Hostel, fee, or subscription due reminder with optional Cadence calendar event ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "dueDateLocal": { "type": "string", "maxLength": 20 },
+        "calendarEventId": { "type": "string", "maxLength": 160 },
+        "paid": { "type": "boolean" },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "title", "amount", "dueDateLocal", "paid", "schemaVersion"]
+    },
+    "DailyMetric": {
+      "title": "DailyMetric",
+      "description": "Daily health & optional confirmed screen-time snapshot keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "dateLocal": { "type": "string", "maxLength": 16 },
+        "steps": { "type": "number" },
+        "activeCaloriesKcal": { "type": "number" },
+        "sleepHours": { "type": "number" },
+        "restingHeartRateBpm": { "type": "number" },
+        "waterLiters": { "type": "number" },
+        "proteinGrams": { "type": "number" },
+        "screenTimeMinutes": { "type": "number" },
+        "source": { "type": "string", "enum": ["ios_shortcut", "manual", "screenshot"] },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "dateLocal", "source", "schemaVersion"]
+    },
+    "DailyHabit": {
+      "title": "DailyHabit",
+      "description": "Student daily habit (Homework, Gym, Study, Hydration, etc.) storing completed local dates for streak tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "enum": ["academic", "fitness", "wellness", "personal"] },
+        "completedDates": { "type": "array" },
+        "createdAtUtc": { "type": "string", "maxLength": 40 },
+        "updatedAtUtc": { "type": "string", "maxLength": 40 },
+        "isSample": { "type": "boolean" },
+        "schemaVersion": { "type": "number" }
+      },
+      "required": ["ownerId", "id", "title", "category", "completedDates", "createdAtUtc", "updatedAtUtc", "schemaVersion"]
+    },
+    "TokenHash": {
+      "title": "TokenHash",
+      "description": "Server-only SHA-256 capture token lookup record. Strictly denied to all clients.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "scope": { "type": "string", "maxLength": 32 },
+        "createdAtUtc": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "scope", "createdAtUtc"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated settings documents (profile, academicTerm, messSchedule)."
+    },
+    "/users/{userId}/academicEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AcademicEvent" },
+      "description": "Owner-isolated semester calendar events including holidays, breaks, exam weeks, individual exams, admin deadlines, and college events."
+    },
+    "/users/{userId}/dayOrderOverrides/{dateLocal}": {
+      "schema": { "$ref": "#/entities/DayOrderOverride" },
+      "description": "Owner-isolated timetable day-order overrides keyed strictly by YYYY-MM-DD."
+    },
+    "/users/{userId}/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Owner-isolated college courses with local scheduleBlocksById."
+    },
+    "/users/{userId}/attendanceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AttendanceLog" },
+      "description": "Owner-isolated per-date attendance records keyed by {courseId}_{blockId}_{dateLocal}."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Owner-isolated assignments and voice-captured tasks."
+    },
+    "/users/{userId}/gymDays/{dayId}": {
+      "schema": { "$ref": "#/entities/GymDay" },
+      "description": "Owner-isolated weekday gym plans."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Owner-isolated workout session logs keyed by {dateLocal}_{sessionIndex}."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Owner-isolated everyday payment entries."
+    },
+    "/users/{userId}/recurringDues/{dueId}": {
+      "schema": { "$ref": "#/entities/RecurringDue" },
+      "description": "Owner-isolated fee, hostel, and subscription reminders."
+    },
+    "/users/{userId}/dailyMetrics/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyMetric" },
+      "description": "Owner-isolated daily health and optional confirmed screen-time snapshots."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/DailyHabit" },
+      "description": "Owner-isolated daily habits and local-date check-off streaks."
+    },
+    "/tokenHashes/{tokenHash}": {
+      "schema": { "$ref": "#/entities/TokenHash" },
+      "description": "Server-only SHA-256 capture token store denied to all clients."
+    }
+  }
+}

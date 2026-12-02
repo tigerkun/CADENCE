@@ -1,0 +1,1550 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Award,
+  Bell,
+  Check,
+  Clock,
+  Droplets,
+  Dumbbell,
+  FileUp,
+  History,
+  Loader2,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Square,
+  Trash2,
+  Utensils,
+  X,
+} from 'lucide-react';
+import {
+  CURATED_EXERCISES,
+  EXERCISE_BY_ID,
+  createGymSplitPreset,
+} from '../data/exercises';
+import { playRestTimerChime } from '../lib/audioQueue';
+import { formatTimeDisplay, getLocalDateParts, localWallClockToUtcIso } from '../lib/dates';
+import {
+  FITNESS_DISCLAIMER,
+  computeExerciseProgressionAndPR,
+  computeRestRemainingSeconds,
+  detectExercisePR,
+  displayWeightValue,
+  formatWeight,
+  lbToKg,
+  selectBestExercisesForDay,
+} from '../lib/gymEngine';
+import { prepareFileForAiUpload } from '../lib/imageCompress';
+import { partitionAndRankTasks } from '../lib/priority';
+import { useCadence } from '../services/store';
+import {
+  DEFAULT_GYM_EQUIPMENT,
+  SCHEMA_VERSION,
+  type GymDay,
+  type GymExerciseSlot,
+  type GymSplitPreset,
+  type MealType,
+  type MessMeal,
+  type WeightUnit,
+  type WorkoutLogExercise,
+  type WorkoutSetEntry,
+} from '../types/cadence';
+
+interface GymMessViewProps {
+  initialSubtab?: string;
+}
+
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MEAL_ORDER: MealType[] = ['Breakfast', 'Lunch', 'Snacks', 'Dinner'];
+const SPLIT_PRESET_LABELS: Array<{ id: Exclude<GymSplitPreset, 'custom'>; label: string }> = [
+  { id: 'ppl', label: 'Push / Pull / Legs' },
+  { id: 'upper_lower', label: 'Upper / Lower' },
+  { id: 'bro', label: 'Bro Split' },
+  { id: 'full_body', label: 'Full Body' },
+];
+
+export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
+  const {
+    profile,
+    gymDays,
+    workoutLogs,
+    messSchedule,
+    dailyMetrics,
+    tasks,
+    hasGoogleToken,
+    activeRestTimer,
+    activeWorkout,
+    updateProfile,
+    saveGymDay,
+    saveMessSchedule,
+    saveDailyMetric,
+    deleteWorkoutLog,
+    startRestTimer: dispatchStartRestTimer,
+    clearRestTimer,
+    startWorkout,
+    updateActiveWorkout,
+    finishWorkout,
+    scheduleCadenceAlert,
+    getServerAuthHeaders,
+    showToast,
+  } = useCadence();
+
+  const todayParts = useMemo(() => getLocalDateParts(new Date(), profile.timeZone), [profile.timeZone]);
+  const [subtab, setSubtab] = useState<'gym' | 'mess'>(initialSubtab === 'mess' ? 'mess' : 'gym');
+  const [selectedDow, setSelectedDow] = useState<number>(todayParts.weekday);
+
+  const weightUnit: WeightUnit = profile.weightUnit ?? 'kg';
+  const defaultRestSec = profile.defaultRestSeconds ?? 90;
+  const availableEquipment = profile.gymEquipment ?? DEFAULT_GYM_EQUIPMENT;
+  const recoveryEnabled = profile.recoverySuggestionsEnabled ?? true;
+  const wakeLockEnabled = profile.wakeLockEnabled ?? true;
+
+  // ---------------- GYM STATE ----------------
+  const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [muscleFilter, setMuscleFilter] = useState<string>('All');
+  const [tailoring, setTailoring] = useState(false);
+  const [aiRecoveryNote, setAiRecoveryNote] = useState<string | null>(null);
+  const [customRestInput, setCustomRestInput] = useState<string>(String(defaultRestSec));
+  const [workoutNotes, setWorkoutNotes] = useState('');
+  const [elapsedMinutes, setElapsedMinutes] = useState<number>(0);
+
+  // Synced End-Timestamp Rest Timer (survives iOS tab backgrounding + Web Audio chime, zero navigator.vibrate)
+  const [restRemainingSec, setRestRemainingSec] = useState<number>(0);
+  const restEndAtMs = useMemo(() => {
+    if (!activeRestTimer) return null;
+    const ms = Date.parse(activeRestTimer.endsAtUtc);
+    return Number.isNaN(ms) ? null : ms;
+  }, [activeRestTimer]);
+
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const lastChimedTimerIdRef = useRef<string | null>(null);
+
+  // Screen Wake Lock during active workout OR active rest timer (when enabled & supported, with strict unmount cleanup)
+  const shouldHoldWakeLock = wakeLockEnabled && (activeWorkout !== null || restEndAtMs !== null);
+  useEffect(() => {
+    let cancelled = false;
+    const releaseLock = () => {
+      if (wakeLockRef.current) {
+        void wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+    };
+
+    if (!shouldHoldWakeLock) {
+      releaseLock();
+      return;
+    }
+
+    const navWithWake =
+      typeof navigator !== 'undefined'
+        ? (navigator as Navigator & {
+            wakeLock?: { request: (mode: 'screen') => Promise<{ release: () => Promise<void> }> };
+          })
+        : null;
+
+    if (navWithWake?.wakeLock && !wakeLockRef.current) {
+      navWithWake.wakeLock
+        .request('screen')
+        .then((lock) => {
+          if (cancelled) {
+            void lock.release().catch(() => {});
+          } else {
+            wakeLockRef.current = lock;
+          }
+        })
+        .catch(() => {
+          // Graceful fallback when unsupported or denied (e.g., Low Power Mode on iOS)
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      releaseLock();
+    };
+  }, [shouldHoldWakeLock]);
+
+  // End-timestamp countdown loop
+  useEffect(() => {
+    if (!restEndAtMs || !activeRestTimer) {
+      setRestRemainingSec(0);
+      return;
+    }
+
+    const timerId = activeRestTimer.id;
+    const tick = () => {
+      const rem = computeRestRemainingSeconds(restEndAtMs, Date.now());
+      setRestRemainingSec(rem);
+      if (rem <= 0 && lastChimedTimerIdRef.current !== timerId) {
+        lastChimedTimerIdRef.current = timerId;
+        playRestTimerChime();
+        clearRestTimer();
+        showToast('Rest complete — ready for your next set.');
+      }
+    };
+
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [activeRestTimer, clearRestTimer, restEndAtMs, showToast]);
+
+  // Active workout elapsed minutes updater
+  useEffect(() => {
+    if (!activeWorkout) {
+      setElapsedMinutes(0);
+      return;
+    }
+    const updateElapsed = () => {
+      const startedMs = Date.parse(activeWorkout.startedAtUtc);
+      if (!Number.isNaN(startedMs)) {
+        setElapsedMinutes(Math.max(0, Math.floor((Date.now() - startedMs) / 60_000)));
+      }
+    };
+    updateElapsed();
+    const id = window.setInterval(updateElapsed, 15_000);
+    return () => window.clearInterval(id);
+  }, [activeWorkout]);
+
+  const triggerRestTimer = (seconds: number, label?: string) => {
+    const clamped = Math.max(10, Math.min(600, Math.round(seconds)));
+    void dispatchStartRestTimer(clamped, label);
+  };
+
+  const currentGymDay: GymDay = useMemo(() => {
+    const found = gymDays.find((g) => g.dayOfWeek === selectedDow);
+    if (found) return found;
+    return {
+      ownerId: profile.ownerId,
+      dayOfWeek: selectedDow,
+      focusTitle: 'Rest / Mobility',
+      startLocal: '17:30',
+      endLocal: '18:30',
+      exercises: [],
+      schemaVersion: SCHEMA_VERSION,
+    };
+  }, [gymDays, profile.ownerId, selectedDow]);
+
+  const todayMetric = useMemo(
+    () => dailyMetrics.find((m) => m.dateLocal === todayParts.dateLocal),
+    [dailyMetrics, todayParts.dateLocal]
+  );
+
+  // Deterministic best-exercises recommendation for selected day
+  const selectedDayRecommendation = useMemo(
+    () =>
+      selectBestExercisesForDay({
+        gymDay: currentGymDay,
+        dateLocal: todayParts.dateLocal,
+        availableEquipment,
+        workoutLogs,
+        dailyMetrics,
+        recoverySuggestionsEnabled: recoveryEnabled,
+        defaultRestSeconds: defaultRestSec,
+      }),
+    [
+      availableEquipment,
+      currentGymDay,
+      dailyMetrics,
+      defaultRestSec,
+      recoveryEnabled,
+      todayParts.dateLocal,
+      workoutLogs,
+    ]
+  );
+
+  const handleApplySplitPreset = async (preset: Exclude<GymSplitPreset, 'custom'>) => {
+    const days = createGymSplitPreset(preset, profile.ownerId);
+    for (const d of days) {
+      await saveGymDay(d);
+    }
+    await updateProfile({ gymSplitPreset: preset });
+    showToast(`Applied ${SPLIT_PRESET_LABELS.find((p) => p.id === preset)?.label ?? preset} weekly split.`);
+  };
+
+  const handleApplySuggestedPlan = async () => {
+    const nextSlots: GymExerciseSlot[] = selectedDayRecommendation.exercises.map((rec) => ({
+      exerciseId: rec.exercise.id,
+      sets: rec.recommendedSets,
+      reps: rec.reps,
+      weightKg: rec.weightKg,
+      restSeconds: rec.restSeconds,
+      completedSets: 0,
+    }));
+    await saveGymDay({ ...currentGymDay, exercises: nextSlots });
+    showToast('Applied suggested exercises & recovery-adjusted sets.');
+  };
+
+  const handleStartSession = async (useSuggested = true) => {
+    const sourceList = useSuggested
+      ? selectedDayRecommendation.exercises.map((rec) => {
+          const hist = computeExerciseProgressionAndPR(rec.exercise.id, workoutLogs, weightUnit);
+          const baseWeight = rec.weightKg > 0 ? rec.weightKg : hist.lastWeightKg;
+          const setLogs: WorkoutSetEntry[] = Array.from({ length: Math.max(1, rec.recommendedSets) }, () => ({
+            reps: rec.reps,
+            weightKg: baseWeight,
+            completed: false,
+          }));
+          return {
+            exerciseId: rec.exercise.id,
+            sets: rec.recommendedSets,
+            reps: rec.reps,
+            weightKg: baseWeight,
+            completedSets: 0,
+            setLogs,
+          };
+        })
+      : currentGymDay.exercises.map((slot) => {
+          const hist = computeExerciseProgressionAndPR(slot.exerciseId, workoutLogs, weightUnit);
+          const baseWeight = slot.weightKg > 0 ? slot.weightKg : hist.lastWeightKg;
+          const setLogs: WorkoutSetEntry[] = Array.from({ length: Math.max(1, slot.sets) }, () => ({
+            reps: slot.reps,
+            weightKg: baseWeight,
+            completed: false,
+          }));
+          return {
+            exerciseId: slot.exerciseId,
+            sets: slot.sets,
+            reps: slot.reps,
+            weightKg: baseWeight,
+            completedSets: 0,
+            setLogs,
+          };
+        });
+
+    await startWorkout({
+      dayOfWeek: currentGymDay.dayOfWeek,
+      focusTitle: currentGymDay.focusTitle,
+      exercises: sourceList,
+    });
+    setWorkoutNotes('');
+    showToast(`Started ${currentGymDay.focusTitle}.`);
+  };
+
+  const handlePrefillSameAsLastTime = (exerciseIdx?: number) => {
+    if (!activeWorkout) return;
+    let filledCount = 0;
+    updateActiveWorkout((prev) => {
+      if (!prev) return prev;
+      const nextExercises = prev.exercises.map((ex, idx) => {
+        if (exerciseIdx !== undefined && idx !== exerciseIdx) return ex;
+        const hist = computeExerciseProgressionAndPR(ex.exerciseId, workoutLogs, weightUnit);
+        if (!hist.lastLoggedDateLocal) return ex;
+        filledCount += 1;
+        return {
+          ...ex,
+          sets: hist.lastSetLogs.length || hist.lastSets,
+          reps: hist.lastReps,
+          weightKg: hist.lastWeightKg,
+          completedSets: 0,
+          setLogs: hist.lastSetLogs.map((s) => ({ ...s, completed: false })),
+        };
+      });
+      return { ...prev, exercises: nextExercises };
+    });
+    showToast(
+      filledCount > 0
+        ? `Prefilled ${filledCount} exercise${filledCount === 1 ? '' : 's'} with same sets & weight as last time.`
+        : 'No previous logged session found yet for these exercises.'
+    );
+  };
+
+  const handleUpdateActiveSet = (
+    exIdx: number,
+    setIdx: number,
+    patch: Partial<WorkoutSetEntry>
+  ) => {
+    if (!activeWorkout) return;
+    const targetEx = activeWorkout.exercises[exIdx];
+    const wasCompleted = targetEx?.setLogs?.[setIdx]?.completed ?? false;
+    let hitNewPR = false;
+
+    updateActiveWorkout((prev) => {
+      if (!prev) return prev;
+      const nextExercises = prev.exercises.map((ex, i) => {
+        if (i !== exIdx) return ex;
+        const currentLogs =
+          ex.setLogs && ex.setLogs.length > 0
+            ? ex.setLogs.map((s) => ({ ...s }))
+            : Array.from({ length: Math.max(1, ex.sets) }, () => ({
+                reps: ex.reps,
+                weightKg: ex.weightKg,
+                completed: false,
+              }));
+        const updatedRow = { ...currentLogs[setIdx], ...patch };
+        currentLogs[setIdx] = updatedRow;
+        const completedCount = currentLogs.filter((s) => s.completed).length;
+        const maxWeight = currentLogs.reduce((m, s) => Math.max(m, s.weightKg), 0);
+        const anyPR = currentLogs.some(
+          (s) => s.completed && detectExercisePR(ex.exerciseId, s.weightKg, s.reps, workoutLogs).isPR
+        );
+        if (patch.completed && !wasCompleted && anyPR) {
+          hitNewPR = true;
+        }
+        return {
+          ...ex,
+          sets: currentLogs.length,
+          reps: updatedRow.reps,
+          weightKg: maxWeight,
+          completedSets: completedCount,
+          setLogs: currentLogs,
+          prHit: anyPR,
+        };
+      });
+      return { ...prev, exercises: nextExercises };
+    });
+
+    if (patch.completed && !wasCompleted) {
+      const curated = targetEx ? EXERCISE_BY_ID[targetEx.exerciseId] : undefined;
+      const restSec = curated?.defaultRestSeconds ?? defaultRestSec;
+      if (restSec > 0) {
+        triggerRestTimer(restSec, curated ? `${curated.name} Rest` : 'Rest Timer');
+      }
+      if (hitNewPR && curated) {
+        showToast(`New PR on ${curated.name}!`);
+      }
+    }
+  };
+
+  const handleAddActiveSetRow = (exIdx: number) => {
+    updateActiveWorkout((prev) => {
+      if (!prev) return prev;
+      const nextExercises = prev.exercises.map((ex, i) => {
+        if (i !== exIdx) return ex;
+        const currentLogs = ex.setLogs ? [...ex.setLogs] : [];
+        const last = currentLogs[currentLogs.length - 1] ?? {
+          reps: ex.reps,
+          weightKg: ex.weightKg,
+          completed: false,
+        };
+        currentLogs.push({ reps: last.reps, weightKg: last.weightKg, completed: false });
+        return { ...ex, sets: currentLogs.length, setLogs: currentLogs };
+      });
+      return { ...prev, exercises: nextExercises };
+    });
+  };
+
+  const handleFinishSession = async () => {
+    if (!activeWorkout) return;
+    const durationMin = Math.max(
+      1,
+      Math.round((Date.now() - Date.parse(activeWorkout.startedAtUtc)) / 60_000)
+    );
+    await finishWorkout({
+      durationMinutes: durationMin,
+      notes: workoutNotes.trim() || undefined,
+      dateLocal: todayParts.dateLocal,
+      exercises: activeWorkout.exercises,
+      focusTitle: activeWorkout.focusTitle,
+      dayOfWeek: activeWorkout.dayOfWeek,
+    });
+    setWorkoutNotes('');
+    clearRestTimer();
+    showToast(`Saved "${activeWorkout.focusTitle}" (${durationMin} min) to workout logs.`);
+  };
+
+  const handleUpdateSlot = async (idx: number, patch: Partial<GymExerciseSlot>) => {
+    const updated = currentGymDay.exercises.map((slot, i) => (i === idx ? { ...slot, ...patch } : slot));
+    await saveGymDay({ ...currentGymDay, exercises: updated });
+  };
+
+  const handleAddExercise = async (exerciseId: string) => {
+    const ex = EXERCISE_BY_ID[exerciseId];
+    if (!ex) return;
+    if (activeWorkout) {
+      const hist = computeExerciseProgressionAndPR(ex.id, workoutLogs, weightUnit);
+      const baseWeight = hist.lastWeightKg;
+      const newEntry: WorkoutLogExercise = {
+        exerciseId: ex.id,
+        sets: ex.defaultSets,
+        reps: ex.defaultReps,
+        weightKg: baseWeight,
+        completedSets: 0,
+        setLogs: Array.from({ length: ex.defaultSets }, () => ({
+          reps: ex.defaultReps,
+          weightKg: baseWeight,
+          completed: false,
+        })),
+      };
+      updateActiveWorkout((prev) =>
+        prev ? { ...prev, exercises: [...prev.exercises, newEntry] } : prev
+      );
+      setShowExercisePicker(false);
+      showToast(`Added ${ex.name} to active workout.`);
+      return;
+    }
+    const nextSlot: GymExerciseSlot = {
+      exerciseId: ex.id,
+      sets: ex.defaultSets,
+      reps: ex.defaultReps,
+      weightKg: 0,
+      restSeconds: ex.defaultRestSeconds || defaultRestSec,
+      completedSets: 0,
+    };
+    await saveGymDay({
+      ...currentGymDay,
+      exercises: [...currentGymDay.exercises, nextSlot],
+    });
+    setShowExercisePicker(false);
+    showToast(`Added ${ex.name}.`);
+  };
+
+  const handleTailorWorkout = async () => {
+    setTailoring(true);
+    setAiRecoveryNote(null);
+    try {
+      const headers = await getServerAuthHeaders();
+      const { activeRanked } = partitionAndRankTasks(tasks, new Date());
+      const highDeadlineLoad = activeRanked.filter((x) => x.priority.total >= 70).length >= 2;
+      const res = await fetch('/api/ai/workout-suggest', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          focusTitle: currentGymDay.focusTitle || 'Full Body',
+          availableMinutes: 50,
+          sleepHours: todayMetric?.sleepHours ?? null,
+          highDeadlineLoad,
+          availableEquipment,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error || 'Could not tailor workout.');
+      }
+      const data = (await res.json()) as {
+        focusTitle: string;
+        recoveryNote: string;
+        exercises: Array<{ exerciseId: string; sets: number; reps: string; restSeconds: number }>;
+      };
+
+      const validSlots: GymExerciseSlot[] = data.exercises
+        .filter((e) => Boolean(EXERCISE_BY_ID[e.exerciseId]))
+        .map((e) => ({
+          exerciseId: e.exerciseId,
+          sets: e.sets,
+          reps: e.reps,
+          weightKg: 0,
+          restSeconds: e.restSeconds,
+          completedSets: 0,
+        }));
+
+      if (validSlots.length > 0) {
+        await saveGymDay({
+          ...currentGymDay,
+          focusTitle: data.focusTitle,
+          exercises: validSlots,
+        });
+      }
+      setAiRecoveryNote(data.recoveryNote);
+      showToast('Tailored workout strictly from curated library.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Workout suggestion failed.');
+    } finally {
+      setTailoring(false);
+    }
+  };
+
+  const recentWorkouts = useMemo(
+    () =>
+      [...workoutLogs]
+        .sort((a, b) => b.loggedAtUtc.localeCompare(a.loggedAtUtc))
+        .slice(0, 6),
+    [workoutLogs]
+  );
+
+  // ---------------- MESS STATE ----------------
+  const [messWeekIdx, setMessWeekIdx] = useState(0);
+  const [offDateInput, setOffDateInput] = useState('');
+  const [messImporting, setMessImporting] = useState(false);
+
+  const messDayKey = `w${messWeekIdx}_d${selectedDow}`;
+  const dayMeals: MessMeal[] = useMemo(() => {
+    const list = messSchedule.days[messDayKey] ?? messSchedule.days[`w0_d${selectedDow}`] ?? [];
+    return MEAL_ORDER.map((type) => {
+      const existing = list.find((m) => m.type === type);
+      if (existing) return existing;
+      const defaults: Record<MealType, [string, string]> = {
+        Breakfast: ['07:30', '09:00'],
+        Lunch: ['12:30', '14:00'],
+        Snacks: ['16:45', '17:45'],
+        Dinner: ['19:45', '21:15'],
+      };
+      return {
+        type,
+        startLocal: defaults[type][0],
+        endLocal: defaults[type][1],
+        items: [],
+        proteinGrams: 18,
+        reminderEnabled: true,
+        reminderMinutesBefore: 15,
+      };
+    });
+  }, [messDayKey, messSchedule.days, selectedDow]);
+
+  const updateMeal = async (mealType: MealType, patch: Partial<MessMeal>) => {
+    const updatedList = dayMeals.map((m) => (m.type === mealType ? { ...m, ...patch } : m));
+    await saveMessSchedule({
+      ...messSchedule,
+      isSample: false,
+      days: {
+        ...messSchedule.days,
+        [messDayKey]: updatedList,
+      },
+    });
+  };
+
+  const handleMessPhotoImport = async (file: File) => {
+    setMessImporting(true);
+    try {
+      const prepared = await prepareFileForAiUpload(file);
+      const headers = await getServerAuthHeaders();
+      const res = await fetch('/api/ai/import-schedule', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ kind: 'mess', fileBase64: prepared.base64, mimeType: prepared.mimeType }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error || 'Mess photo OCR failed.');
+      }
+      const data = (await res.json()) as {
+        rows: Array<{
+          dayOfWeek: number;
+          type: MealType;
+          startLocal: string;
+          endLocal: string;
+          items: string[];
+          proteinGrams?: number;
+          confidence: 'high' | 'low';
+        }>;
+      };
+      const nextDays = { ...messSchedule.days };
+      for (const r of data.rows) {
+        const k = `w${messWeekIdx}_d${r.dayOfWeek}`;
+        const cur = nextDays[k] ?? [];
+        nextDays[k] = [
+          ...cur.filter((m) => m.type !== r.type),
+          {
+            type: r.type,
+            startLocal: r.startLocal,
+            endLocal: r.endLocal,
+            items: r.items,
+            proteinGrams: r.proteinGrams ?? 18,
+            reminderEnabled: true,
+            reminderMinutesBefore: 15,
+          },
+        ];
+      }
+      await saveMessSchedule({ ...messSchedule, days: nextDays, isSample: false });
+      const lowCount = data.rows.filter((r) => r.confidence === 'low').length;
+      showToast(
+        `Imported ${data.rows.length} mess meals.${lowCount > 0 ? ` Review ${lowCount} low-confidence meal(s).` : ''}`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Mess menu import failed.');
+    } finally {
+      setMessImporting(false);
+    }
+  };
+
+  const handleScheduleMealAlert = (meal: MessMeal) => {
+    const startUtc = localWallClockToUtcIso(todayParts.dateLocal, meal.startLocal, profile.timeZone);
+    scheduleCadenceAlert({
+      targetKind: 'mess_all',
+      summary: `Hostel Mess · ${meal.type}`,
+      description: meal.items.length > 0 ? `Menu: ${meal.items.join(', ')}` : 'Hostel mess serving window',
+      startUtc,
+      durationMinutes: 60,
+      popupMinutesBefore: meal.reminderMinutesBefore,
+      recurrenceRule: ['RRULE:FREQ=DAILY'],
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header + Segmented Switch */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
+            Gym &amp; Hostel Mess
+          </h1>
+          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            50 curated offline exercises · Multi-session workout logging &amp; PRs · End-timestamp rest timer
+          </p>
+        </div>
+
+        <div className="inline-flex gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
+          <button
+            type="button"
+            onClick={() => setSubtab('gym')}
+            className={`min-h-[40px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
+              subtab === 'gym'
+                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
+                : 'text-[#4B5563] dark:text-[#94A3B8]'
+            }`}
+          >
+            <Dumbbell className="w-3.5 h-3.5" />
+            <span>Gym</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubtab('mess')}
+            className={`min-h-[40px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
+              subtab === 'mess'
+                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
+                : 'text-[#4B5563] dark:text-[#94A3B8]'
+            }`}
+          >
+            <Utensils className="w-3.5 h-3.5" />
+            <span>Hostel Mess</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Shared Day Selector */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {DAY_LABELS.map((dl, idx) => (
+          <button
+            key={dl}
+            type="button"
+            onClick={() => setSelectedDow(idx)}
+            className={`min-h-[44px] flex-1 min-w-[52px] rounded-xl text-xs font-semibold transition-colors ${
+              selectedDow === idx
+                ? 'bg-[#2563EB] text-white'
+                : 'bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]'
+            }`}
+          >
+            {dl}
+            {idx === todayParts.weekday ? ' ·' : ''}
+          </button>
+        ))}
+      </div>
+
+      {/* ---------------- GYM TAB ---------------- */}
+      {subtab === 'gym' && (
+        <div className="space-y-4">
+          {/* Active Rest Timer Banner (end-timestamp driven, survives backgrounding) */}
+          {restEndAtMs !== null && (
+            <div
+              data-testid="active-rest-timer"
+              className="rounded-2xl bg-[#111827] dark:bg-[#1E222E] text-white p-4 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3">
+                <Clock className="w-5 h-5 text-[#60A5FA]" />
+                <div>
+                  <div className="text-xs text-[#94A3B8]">
+                    {activeRestTimer?.label || 'Rest Timer'} ·{' '}
+                    {wakeLockEnabled ? 'Wake Lock requested' : 'Wake Lock off'} · Sound cue on finish
+                  </div>
+                  <div className="font-mono text-2xl font-bold tabular-nums">
+                    {String(Math.floor(restRemainingSec / 60)).padStart(2, '0')}:
+                    {String(restRemainingSec % 60).padStart(2, '0')}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => triggerRestTimer(restRemainingSec + 30, activeRestTimer?.label)}
+                  className="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-medium hover:bg-white/20"
+                >
+                  +30s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => clearRestTimer()}
+                  className="min-h-[40px] px-3 rounded-xl bg-[#B91C1C] text-xs font-medium"
+                >
+                  Stop
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Active Workout Session Logger */}
+          {activeWorkout && (
+            <section
+              data-testid="active-workout-panel"
+              className="rounded-2xl bg-white dark:bg-[#161922] border-2 border-[#2563EB] p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-[#2563EB] dark:text-[#60A5FA]">
+                    Active Workout · {elapsedMinutes} min elapsed
+                  </div>
+                  <h2 className="text-lg font-bold text-[#111827] dark:text-[#F1F5F9]">
+                    {activeWorkout.focusTitle}
+                  </h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handlePrefillSameAsLastTime()}
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Same as last time</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowExercisePicker(true)}
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Exercise</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleFinishSession()}
+                    className="min-h-[40px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] inline-flex items-center gap-1.5"
+                  >
+                    <Square className="w-3.5 h-3.5" />
+                    <span>Finish &amp; Save</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {activeWorkout.exercises.map((exEntry, exIdx) => {
+                  const curated = EXERCISE_BY_ID[exEntry.exerciseId];
+                  const hist = computeExerciseProgressionAndPR(exEntry.exerciseId, workoutLogs, weightUnit);
+                  const setRows: WorkoutSetEntry[] =
+                    exEntry.setLogs && exEntry.setLogs.length > 0
+                      ? exEntry.setLogs
+                      : Array.from({ length: Math.max(1, exEntry.sets) }, () => ({
+                          reps: exEntry.reps,
+                          weightKg: exEntry.weightKg,
+                          completed: false,
+                        }));
+
+                  return (
+                    <div
+                      key={`${exEntry.exerciseId}_${exIdx}`}
+                      className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                              {curated?.name ?? exEntry.exerciseId}
+                            </h3>
+                            {exEntry.prHit && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#B45309] dark:text-[#FBBF24]">
+                                <Award className="w-3.5 h-3.5" />
+                                <span>PR</span>
+                              </span>
+                            )}
+                          </div>
+                          {curated && (
+                            <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{curated.formCue}</p>
+                          )}
+                          {hist.overloadHint && (
+                            <p className="text-[11px] font-mono text-[#15803D] dark:text-[#34D399] mt-0.5">
+                              {hist.overloadHint}
+                            </p>
+                          )}
+                          {hist.bestWeightKg > 0 && (
+                            <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                              Best logged: {formatWeight(hist.bestWeightKg, weightUnit)} · est 1RM{' '}
+                              {formatWeight(hist.bestE1rmKg, weightUnit)}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddActiveSetRow(exIdx)}
+                          className="min-h-[34px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA]"
+                        >
+                          + Set
+                        </button>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {setRows.map((sRow, sIdx) => {
+                          const displayWeight = displayWeightValue(sRow.weightKg, weightUnit);
+                          return (
+                            <div
+                              key={sIdx}
+                              className={`flex flex-wrap items-center gap-2 rounded-lg px-2.5 py-2 text-xs ${
+                                sRow.completed
+                                  ? 'bg-[#DCFCE7]/60 dark:bg-[#052E16]/50'
+                                  : 'bg-[#F6F7FA] dark:bg-[#0D0F14]'
+                              }`}
+                            >
+                              <span className="w-11 font-mono font-semibold text-[#6B7280]">
+                                Set {sIdx + 1}
+                              </span>
+                              <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                                <span>Reps</span>
+                                <input
+                                  aria-label={`Set ${sIdx + 1} reps`}
+                                  value={sRow.reps}
+                                  onChange={(e) =>
+                                    handleUpdateActiveSet(exIdx, sIdx, { reps: e.target.value })
+                                  }
+                                  className="w-16 min-h-[34px] rounded-md bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                                />
+                              </label>
+                              <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                                <span>{weightUnit}</span>
+                                <input
+                                  aria-label={`Set ${sIdx + 1} weight (${weightUnit})`}
+                                  type="number"
+                                  min={0}
+                                  max={1100}
+                                  step={weightUnit === 'lb' ? 5 : 2.5}
+                                  value={displayWeight}
+                                  onChange={(e) => {
+                                    const rawVal = Math.max(0, Number(e.target.value) || 0);
+                                    const asKg = weightUnit === 'lb' ? lbToKg(rawVal) : rawVal;
+                                    handleUpdateActiveSet(exIdx, sIdx, { weightKg: asKg });
+                                  }}
+                                  className="w-20 min-h-[34px] rounded-md bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateActiveSet(exIdx, sIdx, { completed: !sRow.completed })
+                                }
+                                className={`ml-auto min-h-[36px] px-3 rounded-lg font-medium inline-flex items-center gap-1 transition-colors ${
+                                  sRow.completed
+                                    ? 'bg-[#15803D] text-white'
+                                    : 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]'
+                                }`}
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>{sRow.completed ? 'Done' : 'Log Set'}</span>
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                <label className="block text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]">
+                  Session Notes (optional)
+                </label>
+                <input
+                  value={workoutNotes}
+                  onChange={(e) => setWorkoutNotes(e.target.value)}
+                  placeholder="How did sets feel? Form cues for next session…"
+                  className="w-full min-h-[42px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                />
+              </div>
+            </section>
+          )}
+
+          {/* Weekly Split Preset + Weight Unit Bar */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                Weekly Split Preset
+              </div>
+              <div className="inline-flex items-center gap-1 text-xs">
+                <span className="text-[#6B7280] dark:text-[#94A3B8] mr-1">Unit:</span>
+                {(['kg', 'lb'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => void updateProfile({ weightUnit: u })}
+                    className={`min-h-[32px] px-2.5 rounded-lg font-mono font-semibold ${
+                      weightUnit === u
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#4B5563] dark:text-[#94A3B8]'
+                    }`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {SPLIT_PRESET_LABELS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => void handleApplySplitPreset(p.id)}
+                  className={`min-h-[38px] px-3 rounded-xl text-xs font-medium border transition-colors ${
+                    profile.gymSplitPreset === p.id
+                      ? 'bg-[#EFF6FF] dark:bg-[#172554] border-[#2563EB] text-[#1D4ED8] dark:text-[#93C5FD]'
+                      : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Workout Day Header, Deterministic Suggestions & Rest Timer Controls */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <input
+                  value={currentGymDay.focusTitle}
+                  onChange={(e) => void saveGymDay({ ...currentGymDay, focusTitle: e.target.value })}
+                  className="text-base font-bold bg-transparent text-[#111827] dark:text-[#F1F5F9] focus:outline-none border-b border-transparent focus:border-[#2563EB]"
+                  aria-label="Workout focus title"
+                />
+                <div className="flex items-center gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  <span>Movable slot:</span>
+                  <input
+                    type="time"
+                    value={currentGymDay.startLocal}
+                    onChange={(e) => void saveGymDay({ ...currentGymDay, startLocal: e.target.value })}
+                    className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
+                  />
+                  <span>–</span>
+                  <input
+                    type="time"
+                    value={currentGymDay.endLocal}
+                    onChange={(e) => void saveGymDay({ ...currentGymDay, endLocal: e.target.value })}
+                    className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!activeWorkout && (
+                  <button
+                    type="button"
+                    onClick={() => void handleStartSession(true)}
+                    className="min-h-[44px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] inline-flex items-center gap-1.5"
+                  >
+                    <Play className="w-4 h-4" />
+                    <span>Start Workout</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={tailoring}
+                  onClick={() => void handleTailorWorkout()}
+                  className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+                >
+                  {tailoring ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA]" />
+                  )}
+                  <span>AI Order &amp; Tailor</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowExercisePicker(true)}
+                  className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Exercise</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Deterministic Rule-Based Recovery & Rotation Callout */}
+            {(selectedDayRecommendation.reasons.length > 0 || aiRecoveryNote) && (
+              <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    Smart Exercise Selection &amp; Recovery Notes
+                  </span>
+                  {selectedDayRecommendation.exercises.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleApplySuggestedPlan()}
+                      className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                    >
+                      Apply suggested swaps to split
+                    </button>
+                  )}
+                </div>
+                {selectedDayRecommendation.reasons.map((r, i) => (
+                  <p key={i} className="text-[#4B5563] dark:text-[#94A3B8]">
+                    • {r}
+                  </p>
+                ))}
+                {aiRecoveryNote && (
+                  <p className="text-[#4B5563] dark:text-[#94A3B8]">• {aiRecoveryNote}</p>
+                )}
+                <p className="text-[11px] text-[#6B7280] dark:text-[#64748B] pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                  {FITNESS_DISCLAIMER}
+                </p>
+              </div>
+            )}
+
+            {/* Quick Rest Timer Presets + Custom Duration */}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <span>Rest timer:</span>
+              {[45, 60, 90, 120].map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => triggerRestTimer(sec)}
+                  className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-mono text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                >
+                  {sec}s
+                </button>
+              ))}
+              <div className="inline-flex items-center gap-1 ml-auto">
+                <input
+                  type="number"
+                  min={10}
+                  max={600}
+                  value={customRestInput}
+                  onChange={(e) => setCustomRestInput(e.target.value)}
+                  aria-label="Custom rest seconds"
+                  className="w-16 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                />
+                <button
+                  type="button"
+                  onClick={() => triggerRestTimer(Number(customRestInput) || defaultRestSec, 'Custom Rest')}
+                  className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium"
+                >
+                  Start
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Planned Split Exercise List */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+            {currentGymDay.exercises.length === 0 ? (
+              <div className="p-8 text-center space-y-2">
+                <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                  Rest / Recovery Day
+                </p>
+                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  Tap Add Exercise to pick from the 50 offline curated movements, or choose a weekly split preset above.
+                </p>
+              </div>
+            ) : (
+              currentGymDay.exercises.map((slot, idx) => {
+                const ex = EXERCISE_BY_ID[slot.exerciseId];
+                if (!ex) return null;
+                const hist = computeExerciseProgressionAndPR(slot.exerciseId, workoutLogs, weightUnit);
+
+                return (
+                  <div key={`${slot.exerciseId}_${idx}`} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                            {ex.name}
+                          </h3>
+                          <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                            {ex.primaryMuscles.join(', ')} · {ex.equipment} · {ex.level}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{ex.formCue}</p>
+                        {hist.overloadHint && (
+                          <p className="text-[11px] font-mono text-[#15803D] dark:text-[#34D399]">
+                            {hist.overloadHint}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void saveGymDay({
+                            ...currentGymDay,
+                            exercises: currentGymDay.exercises.filter((_, i) => i !== idx),
+                          })
+                        }
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[#6B7280] hover:text-[#B91C1C]"
+                        aria-label={`Remove ${ex.name}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                      <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                        <span>Sets</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={8}
+                          value={slot.sets}
+                          onChange={(e) =>
+                            void handleUpdateSlot(idx, {
+                              sets: Math.max(1, Math.min(8, Number(e.target.value) || 1)),
+                            })
+                          }
+                          className="w-14 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono md-compact"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                        <span>Reps</span>
+                        <input
+                          value={slot.reps}
+                          onChange={(e) => void handleUpdateSlot(idx, { reps: e.target.value })}
+                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono md-compact"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                        <span>{weightUnit}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={1100}
+                          step={weightUnit === 'lb' ? 5 : 2.5}
+                          value={displayWeightValue(slot.weightKg, weightUnit)}
+                          onChange={(e) => {
+                            const rawVal = Math.max(0, Number(e.target.value) || 0);
+                            const asKg = weightUnit === 'lb' ? lbToKg(rawVal) : rawVal;
+                            void handleUpdateSlot(idx, { weightKg: asKg });
+                          }}
+                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono md-compact"
+                        />
+                      </label>
+                      {ex.substitutions.length > 0 && (
+                        <span className="text-[11px] text-[#6B7280] dark:text-[#64748B] ml-auto">
+                          Swaps:{' '}
+                          {ex.substitutions
+                            .slice(0, 2)
+                            .map((id) => EXERCISE_BY_ID[id]?.name)
+                            .filter(Boolean)
+                            .join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </section>
+
+          {/* Recent Workout Logs (multi-session per day supported) */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
+                <History className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                <span>Recent Workout Logs</span>
+              </h2>
+              <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                {workoutLogs.length} total logged · Drives calendar check marks
+              </span>
+            </div>
+            {recentWorkouts.length === 0 ? (
+              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                No sessions logged yet. Tap Start Workout above to log sets, track PRs, and mark today’s calendar.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+                {recentWorkouts.map((log) => {
+                  const totalCompletedSets = log.exercises.reduce((sum, e) => sum + e.completedSets, 0);
+                  const prCount = log.exercises.filter((e) => e.prHit).length;
+                  return (
+                    <div key={log.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                            {log.focusTitle}
+                          </span>
+                          <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                            {log.dateLocal} (#{log.sessionIndex})
+                          </span>
+                          {prCount > 0 && (
+                            <span className="font-semibold text-[#B45309] dark:text-[#FBBF24]">
+                              {prCount} PR{prCount === 1 ? '' : 's'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[#4B5563] dark:text-[#94A3B8]">
+                          {log.exercises.length} exercises · {totalCompletedSets} sets completed
+                          {log.durationMinutes ? ` · ${log.durationMinutes} min` : ''}
+                        </div>
+                        {log.notes && (
+                          <div className="text-[#6B7280] dark:text-[#64748B]">{log.notes}</div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void deleteWorkoutLog(log.id)}
+                        className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center text-[#6B7280] hover:text-[#B91C1C]"
+                        aria-label={`Delete workout ${log.id}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ---------------- HOSTEL MESS TAB ---------------- */}
+      {subtab === 'mess' && (
+        <div className="space-y-4">
+          {/* Mess Controls: Cycle Weeks (W4), Photo Import, Hydration/Protein Bar */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
+                  <span>Rotation:</span>
+                  <select
+                    value={messSchedule.cycleWeeks}
+                    onChange={(e) => {
+                      const cw = Number(e.target.value);
+                      setMessWeekIdx(0);
+                      void saveMessSchedule({ ...messSchedule, cycleWeeks: cw });
+                    }}
+                    className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 md-compact"
+                  >
+                    <option value={1}>1-week menu</option>
+                    <option value={2}>2-week alternating</option>
+                  </select>
+                </label>
+
+                {messSchedule.cycleWeeks > 1 && (
+                  <div className="inline-flex gap-1 p-0.5 rounded-lg bg-[#ECEFF5] dark:bg-[#0D0F14]">
+                    {[0, 1].map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setMessWeekIdx(w)}
+                        className={`min-h-[32px] px-2.5 rounded-md font-medium ${
+                          messWeekIdx === w
+                            ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
+                            : 'text-[#6B7280]'
+                        }`}
+                      >
+                        Week {w + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <label className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 cursor-pointer">
+                {messImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 text-[#15803D]" />}
+                <span>Import Mess Photo / PDF</span>
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleMessPhotoImport(f);
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Today's Hydration & Protein Quick Bar */}
+            <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="font-mono text-[#111827] dark:text-[#F1F5F9]">
+                Today: <span className="font-bold">{(todayMetric?.waterLiters ?? 0).toFixed(2)} L</span> water ·{' '}
+                <span className="font-bold">{todayMetric?.proteinGrams ?? 0} g</span> protein
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = Math.round(((todayMetric?.waterLiters ?? 0) + 0.25) * 100) / 100;
+                    await saveDailyMetric({ dateLocal: todayParts.dateLocal, waterLiters: next, source: 'manual' });
+                  }}
+                  className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-medium inline-flex items-center gap-1"
+                >
+                  <Droplets className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <span>+250ml</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = (todayMetric?.proteinGrams ?? 0) + 20;
+                    await saveDailyMetric({ dateLocal: todayParts.dateLocal, proteinGrams: next, source: 'manual' });
+                  }}
+                  className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-medium"
+                >
+                  +20g Protein
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 4 Meal Cards for Selected Day */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+            {dayMeals.map((meal) => (
+              <div key={meal.type} className="p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">{meal.type}</h3>
+                    <span className="font-mono text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      {formatTimeDisplay(meal.startLocal)} – {formatTimeDisplay(meal.endLocal)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      value={meal.startLocal}
+                      onChange={(e) => void updateMeal(meal.type, { startLocal: e.target.value })}
+                      className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
+                    />
+                    <input
+                      type="time"
+                      value={meal.endLocal}
+                      onChange={(e) => void updateMeal(meal.type, { endLocal: e.target.value })}
+                      className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
+                    />
+                    {hasGoogleToken && (
+                      <button
+                        type="button"
+                        onClick={() => handleScheduleMealAlert(meal)}
+                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
+                        title="Create recurring native alert on Cadence Google Calendar"
+                      >
+                        <Bell className="w-3.5 h-3.5 text-[#15803D]" />
+                        <span>Cal Alert</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  value={meal.items.join(', ')}
+                  onChange={(e) =>
+                    void updateMeal(meal.type, {
+                      items: e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  placeholder="Comma-separated dishes (e.g. Poha, Boiled Eggs, Chai)"
+                  className="w-full min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm md-compact"
+                />
+              </div>
+            ))}
+          </section>
+
+          {/* Mess Off-Dates Manager (W4) */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              Mess Closed / Off-Dates (vacation or maintenance days)
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="date"
+                value={offDateInput}
+                onChange={(e) => setOffDateInput(e.target.value)}
+                className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!offDateInput) return;
+                  if (!messSchedule.offDates.includes(offDateInput)) {
+                    void saveMessSchedule({
+                      ...messSchedule,
+                      offDates: [...messSchedule.offDates, offDateInput].sort(),
+                    });
+                  }
+                  setOffDateInput('');
+                }}
+                className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium"
+              >
+                Add Off-Date
+              </button>
+            </div>
+            {messSchedule.offDates.length > 0 && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {messSchedule.offDates.map((d) => (
+                  <span
+                    key={d}
+                    className="inline-flex items-center gap-1.5 font-mono text-[#4B5563] dark:text-[#94A3B8] border border-[#E4E7EF] dark:border-[#262B38] rounded-lg px-2.5 py-1"
+                  >
+                    <span>{d}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void saveMessSchedule({
+                          ...messSchedule,
+                          offDates: messSchedule.offDates.filter((x) => x !== d),
+                        })
+                      }
+                      className="text-[#B91C1C]"
+                      aria-label={`Remove ${d}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Curated Exercise Picker Modal (50 hand-written offline exercises, W8) */}
+      {showExercisePicker && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  Curated Exercise Library (50 Offline)
+                </h2>
+                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  Tap any movement to add to {activeWorkout ? 'your active workout' : `${DAY_LABELS[selectedDow]}’s split`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExercisePicker(false)}
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="px-5 py-2.5 border-b border-[#E4E7EF] dark:border-[#262B38] flex gap-1.5 overflow-x-auto">
+              {['All', 'Chest', 'Back', 'Shoulders', 'Legs', 'Arms', 'Core', 'Conditioning'].map((mg) => (
+                <button
+                  key={mg}
+                  type="button"
+                  onClick={() => setMuscleFilter(mg)}
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium shrink-0 ${
+                    muscleFilter === mg
+                      ? 'bg-[#2563EB] text-white'
+                      : 'bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#4B5563] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {mg}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-[#E4E7EF] dark:divide-[#262B38] pb-safe">
+              {CURATED_EXERCISES.filter((e) => muscleFilter === 'All' || e.muscleGroup === muscleFilter).map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => void handleAddExercise(ex.id)}
+                  className="w-full text-left px-5 py-3 hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">{ex.name}</div>
+                    <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      {ex.primaryMuscles.join(', ')} · {ex.equipment} · {ex.defaultSets}×{ex.defaultReps} · {ex.level}
+                    </div>
+                    <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8]">{ex.formCue}</div>
+                  </div>
+                  <Plus className="w-4 h-4 text-[#2563EB] shrink-0 mt-1" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

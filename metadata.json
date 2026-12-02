@@ -1,0 +1,6 @@
+{
+  "name": "Cadence",
+  "description": "All-in-one iOS student hub unifying college timetable, Google Calendar, Google Classroom, college Gmail digest, offline-first voice-to-task homework, curated gym workouts, hostel mess schedule, and everyday payments.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
