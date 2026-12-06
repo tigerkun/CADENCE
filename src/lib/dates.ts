@@ -230,11 +230,14 @@ export function formatUtcForDisplay(
  * W6: Format INR with en-IN grouping (e.g., ₹1,24,500)
  */
 export function formatInr(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const hasDecimals = Math.abs(safe % 1) > 0.0001;
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount);
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  }).format(safe);
 }
 
 export interface ClassroomDueInput {
@@ -295,7 +298,8 @@ export function resolveRelativeDateExpression(
 
   const nowLocal = getLocalDateParts(now, timeZone);
   let targetDateLocal: string | null = null;
-  let targetTimeLocal: string | null = expr.timeLocal ?? null;
+  let targetTimeLocal: string | null =
+    expr.timeLocal && isValidTimeLocal(expr.timeLocal) ? expr.timeLocal : null;
   let hasDueTime = Boolean(targetTimeLocal);
 
   if (expr.isMidnightPhrase) {
@@ -305,6 +309,16 @@ export function resolveRelativeDateExpression(
   }
 
   if (expr.kind === 'absolute' && expr.isoDate) {
+    if (!isValidCalendarDate(expr.isoDate)) {
+      return {
+        dueAtUtc: null,
+        hasDueTime: false,
+        dateLocal: null,
+        timeLocal: null,
+        rejectedPast: false,
+        errorReason: `Invalid calendar date "${expr.isoDate}".`,
+      };
+    }
     targetDateLocal = expr.isoDate;
   } else if (expr.kind === 'offsetDays') {
     const offset = typeof expr.daysOffset === 'number' ? expr.daysOffset : 0;
@@ -443,6 +457,38 @@ export function buildIcsReminderFile(params: {
     .join('\r\n');
 }
 
-export function buildMapsUrl(query: string): string {
-  return `https://maps.google.com/?q=${encodeURIComponent(query)}`;
+export interface BuildMapsUrlOptions {
+  campusPrefix?: string;
+  userAgent?: string;
+  preferAppleScheme?: boolean;
+}
+
+export function isIosUserAgent(userAgent?: string): boolean {
+  const ua =
+    userAgent ??
+    (typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string'
+      ? navigator.userAgent
+      : '');
+  return /iPhone|iPad|iPod/i.test(ua);
+}
+
+/**
+ * S5b Maps Link Builder:
+ * - Appends campusMapsPrefix when configured and not already in query.
+ * - Uses Apple Maps on iOS (`https://maps.apple.com/?q=...` or `maps://?q=...`) and Google Maps fallback otherwise.
+ */
+export function buildMapsUrl(query: string, opts?: BuildMapsUrlOptions): string {
+  const trimmedQuery = (query || '').trim();
+  const prefix = (opts?.campusPrefix || '').trim();
+  const fullQuery =
+    prefix &&
+    trimmedQuery &&
+    !trimmedQuery.toLowerCase().includes(prefix.toLowerCase())
+      ? `${trimmedQuery}, ${prefix}`
+      : trimmedQuery || prefix;
+  const encoded = encodeURIComponent(fullQuery);
+  if (isIosUserAgent(opts?.userAgent)) {
+    return opts?.preferAppleScheme ? `maps://?q=${encoded}` : `https://maps.apple.com/?q=${encoded}`;
+  }
+  return `https://maps.google.com/?q=${encoded}`;
 }

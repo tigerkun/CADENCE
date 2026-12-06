@@ -63,7 +63,7 @@ export function getMessMealsForDate(
 ): { meals: MessMeal[]; weekNumber: number; isOffDate: boolean } {
   const isOffDate = messSchedule.offDates.includes(dateLocal);
   const dow = dayOfWeekForLocalDate(dateLocal);
-  const cycleWeeks = Math.max(1, messSchedule.cycleWeeks || 1);
+  const cycleWeeks = Math.max(1, Math.min(4, Math.floor(messSchedule.cycleWeeks || 1)));
 
   let weekIndex = 0;
   if (cycleWeeks > 1 && messSchedule.cycleStartDate) {
@@ -77,7 +77,12 @@ export function getMessMealsForDate(
 
   const key = `w${weekIndex}_d${dow}`;
   const fallbackKey = `w0_d${dow}`;
-  const meals = isOffDate ? [] : (messSchedule.days[key] ?? messSchedule.days[fallbackKey] ?? []);
+  const skipped = new Set(messSchedule.skippedMealsByDate?.[dateLocal] ?? []);
+  const meals = isOffDate
+    ? []
+    : (messSchedule.days[key] ?? messSchedule.days[fallbackKey] ?? []).filter(
+        (m) => !skipped.has(m.type)
+      );
   return { meals, weekNumber: weekIndex + 1, isOffDate };
 }
 
@@ -498,4 +503,79 @@ export function computeLiveBanner(
     headline: 'Clear schedule ahead',
     detail: 'No more classes scheduled today. Good window to knock out high-priority assignments or hit the gym.',
   };
+}
+
+export type TimelineTemporalStatus = 'past' | 'now' | 'next' | 'upcoming';
+
+export interface AnnotatedTimelineItem {
+  item: TimelineItem;
+  temporalStatus: TimelineTemporalStatus;
+  showNowNextMarker: boolean;
+  markerLabel?: 'Now' | 'Next';
+}
+
+/**
+ * F4 Today Timeline Polish:
+ * Classifies each item strictly in-place (never changes order):
+ * - 'past': item endMin <= nowMin on Today
+ * - 'now': startMin <= nowMin < endMin (not cancelled)
+ * - 'next': first upcoming item with startMin > nowMin (not cancelled)
+ * - 'upcoming': remaining future items (or all items on Tomorrow)
+ */
+export function annotateTimelineTemporalStatus(
+  items: TimelineItem[],
+  nowMin: number,
+  isToday: boolean
+): {
+  entries: AnnotatedTimelineItem[];
+  allFinishedToday: boolean;
+  nowTimeLocal: string;
+} {
+  const clampedNowMin = Math.max(0, Math.min(24 * 60 - 1, Math.floor(nowMin)));
+  const nowTimeLocal = minutesToTimeLocal(clampedNowMin);
+
+  if (!isToday) {
+    return {
+      entries: items.map((item) => ({
+        item,
+        temporalStatus: 'upcoming',
+        showNowNextMarker: false,
+      })),
+      allFinishedToday: false,
+      nowTimeLocal,
+    };
+  }
+
+  let markedNow = false;
+  let markedNext = false;
+  const entries: AnnotatedTimelineItem[] = items.map((item) => {
+    const isCancelled = item.attendanceStatus === 'cancelled';
+    if (item.endMin <= clampedNowMin) {
+      return { item, temporalStatus: 'past', showNowNextMarker: false };
+    }
+    if (!isCancelled && item.startMin <= clampedNowMin && clampedNowMin < item.endMin) {
+      const showMarker = !markedNow;
+      markedNow = true;
+      return {
+        item,
+        temporalStatus: 'now',
+        showNowNextMarker: showMarker,
+        markerLabel: showMarker ? 'Now' : undefined,
+      };
+    }
+    if (!isCancelled && !markedNext && item.startMin > clampedNowMin) {
+      markedNext = true;
+      const showMarker = !markedNow;
+      return {
+        item,
+        temporalStatus: 'next',
+        showNowNextMarker: showMarker,
+        markerLabel: 'Next',
+      };
+    }
+    return { item, temporalStatus: 'upcoming', showNowNextMarker: false };
+  });
+
+  const allFinishedToday = items.length > 0 && entries.every((e) => e.temporalStatus === 'past');
+  return { entries, allFinishedToday, nowTimeLocal };
 }

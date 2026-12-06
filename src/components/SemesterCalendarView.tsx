@@ -54,6 +54,8 @@ const LAYER_CONTROLS: Array<{ key: keyof CalendarLayerPrefs; label: string }> = 
   { key: 'deadlines', label: 'Deadlines' },
   { key: 'homework', label: 'Homework' },
   { key: 'exams', label: 'Exams' },
+  { key: 'studyBlocks', label: 'Study Blocks' },
+  { key: 'reminders', label: 'Reminders' },
   { key: 'gym', label: 'Gym' },
   { key: 'meals', label: 'Meals' },
   { key: 'holidays', label: 'Holidays' },

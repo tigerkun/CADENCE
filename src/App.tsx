@@ -10,6 +10,7 @@ import {
   Mic,
   Moon,
   RotateCcw,
+  Search,
   Sun,
   Timer,
   X,
@@ -23,8 +24,10 @@ import {
   type PendingVoiceRecording,
 } from './lib/audioQueue';
 import { getLocalDateParts } from './lib/dates';
+import { getFeatureFlags, subscribeFeatureFlags } from './lib/featureFlags';
 import { evaluateEveningHabitNudge } from './lib/habits';
 import { extractSharedCaptureText, shouldAutoProcessOfflineQueue } from './lib/voiceReview';
+import { resolveSafeDeepLink } from './lib/webPushClient';
 import { useCadence } from './services/store';
 import type { HubTab } from './types/cadence';
 
@@ -50,6 +53,7 @@ const SetupWizardModal = lazy(() =>
 const CalendarConfirmModal = lazy(() =>
   import('./components/CalendarConfirmModal').then((m) => ({ default: m.CalendarConfirmModal }))
 );
+const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal'));
 
 const NUDGE_DISMISSED_KEY = 'cadence_habit_nudge_dismissed_v1';
 
@@ -83,6 +87,14 @@ export default function App() {
     isOnline,
     profile,
     habits,
+    courses,
+    academicEvents,
+    dayOrderOverrides,
+    messSchedule,
+    tasks,
+    personalReminders,
+    studyBlocks,
+    gymDays,
     toastMessage,
     toastUndoEntryId,
     calendarConfirm,
@@ -108,9 +120,24 @@ export default function App() {
   const [sharedInitialText, setSharedInitialText] = useState<string | null>(null);
   const [queueRefreshTrigger, setQueueRefreshTrigger] = useState(0);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [flags, setFlags] = useState(() => getFeatureFlags());
   const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
   const wasOnlineRef = useRef<boolean>(isOnline);
   const chimedTimerIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && flags.customizationPackEnabled) {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [flags.customizationPackEnabled]);
 
   // Tick active rest/focus countdown timers smoothly when running
   useEffect(() => {
@@ -153,7 +180,15 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sharedText = extractSharedCaptureText(window.location.search);
-    if (params.get('dictate') === '1') {
+    if (params.get('tab')) {
+      const resolved = resolveSafeDeepLink(`${window.location.pathname}${window.location.search}`);
+      setActiveTabDirect(resolved.tab, resolved.subtab);
+      params.delete('tab');
+      params.delete('subtab');
+      const cleaned = params.toString();
+      const nextUrl = `${window.location.pathname}${cleaned ? `?${cleaned}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+    } else if (params.get('dictate') === '1') {
       setVoiceLaunchedFromShortcut(true);
       setVoiceOpen(true);
       params.delete('dictate');
@@ -170,7 +205,90 @@ export default function App() {
       const nextUrl = `${window.location.pathname}${cleaned ? `?${cleaned}` : ''}`;
       window.history.replaceState({}, '', nextUrl);
     }
-  }, []);
+  }, [setActiveTabDirect]);
+
+  // S7-lite: Lazy 48h reminder-plan rebuild on data changes and nightly rollover (strictly OFF by default)
+  const lastSyncedPlanDateRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || !isOnline) return;
+    let enabled = false;
+    try {
+      enabled = localStorage.getItem('cadence_bg_alerts_enabled_v1') === '1';
+    } catch {
+      enabled = false;
+    }
+    if (!enabled) return;
+
+    const pushPlan = async () => {
+      try {
+        const [{ generateReminderPlan }, { getFirebaseIdToken }] = await Promise.all([
+          import('./lib/reminderPlan'),
+          import('./services/firebase'),
+        ]);
+        const token = await getFirebaseIdToken();
+        if (!token) return;
+        const plan = generateReminderPlan({
+          now: new Date(),
+          horizonHours: 48,
+          timeZone: profile.timeZone || 'Asia/Kolkata',
+          courses,
+          academicEvents,
+          dayOrderOverrides,
+          messSchedule,
+          tasks,
+          personalReminders,
+          studyBlocks,
+          gymPlan: gymDays,
+        });
+        await fetch('/api/alerts/reminder-plan', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(plan),
+        });
+        lastSyncedPlanDateRef.current = getLocalDateParts(
+          new Date(),
+          profile.timeZone || 'Asia/Kolkata'
+        ).dateLocal;
+      } catch {
+        // Non-fatal; Settings -> Deployment Check surfaces server store status
+      }
+    };
+
+    const debounceId = window.setTimeout(() => {
+      void pushPlan();
+    }, 2000);
+
+    // Nightly rollover check every 30 minutes while app is open
+    const nightlyIntervalId = window.setInterval(() => {
+      const currentDateLocal = getLocalDateParts(
+        new Date(),
+        profile.timeZone || 'Asia/Kolkata'
+      ).dateLocal;
+      if (lastSyncedPlanDateRef.current && lastSyncedPlanDateRef.current !== currentDateLocal) {
+        void pushPlan();
+      }
+    }, 30 * 60_000);
+
+    return () => {
+      window.clearTimeout(debounceId);
+      window.clearInterval(nightlyIntervalId);
+    };
+  }, [
+    academicEvents,
+    courses,
+    dayOrderOverrides,
+    gymDays,
+    isOnline,
+    messSchedule,
+    personalReminders,
+    profile.timeZone,
+    studyBlocks,
+    tasks,
+    user,
+  ]);
 
   // Offline voice queue: automatically process queued recordings when reconnecting online
   useEffect(() => {
@@ -272,7 +390,7 @@ export default function App() {
       {/* DESKTOP 248px LEFT SIDEBAR */}
       <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] sticky top-0 h-dvh">
         <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E4E7EF] dark:border-[#262B38]">
-          <div className="w-8 h-8 rounded-xl bg-[#2563EB] flex items-center justify-center text-white font-display font-bold text-sm">
+          <div className="w-8 h-8 rounded-xl cadence-accent-bg flex items-center justify-center font-display font-bold text-sm">
             C
           </div>
           <div>
@@ -281,15 +399,29 @@ export default function App() {
           </div>
         </div>
 
-        <div className="p-3">
+        <div className="p-3 space-y-2">
           <button
             type="button"
             onClick={() => handleOpenVoiceCapture(null, null)}
-            className="w-full min-h-[44px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors"
+            className="w-full min-h-[44px] rounded-xl cadence-accent-bg text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors"
           >
             <Mic className="w-4 h-4" />
             <span>Voice-to-Task</span>
           </button>
+          {flags.customizationPackEnabled && (
+            <button
+              type="button"
+              data-testid="desktop-search-btn"
+              onClick={() => setSearchOpen(true)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] inline-flex items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Search className="w-4 h-4" />
+                <span>Search / Quick Add</span>
+              </span>
+              <span className="font-mono text-[10px] opacity-70">⌘K</span>
+            </button>
+          )}
         </div>
 
         <nav className="flex-1 px-3 py-1 space-y-1" aria-label="Main navigation">
@@ -347,12 +479,23 @@ export default function App() {
         {/* MOBILE COMPACT TOP BAR */}
         <header className="md:hidden sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#161922]/95 backdrop-blur border-b border-[#E4E7EF] dark:border-[#262B38] px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[#2563EB] text-white font-display font-bold text-xs flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg cadence-accent-bg font-display font-bold text-xs flex items-center justify-center">
               C
             </div>
             <span className="font-display font-bold text-base tracking-tight">Cadence</span>
           </div>
           <div className="flex items-center gap-1.5">
+            {flags.customizationPackEnabled && (
+              <button
+                type="button"
+                data-testid="mobile-search-btn"
+                onClick={() => setSearchOpen(true)}
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8]"
+                aria-label="Open local search and quick add"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
             {!user && (
               <button
                 type="button"
@@ -498,7 +641,7 @@ export default function App() {
       <button
         type="button"
         onClick={() => handleOpenVoiceCapture(null, null)}
-        className="no-print md:hidden fixed right-4 bottom-20 z-30 w-14 h-14 rounded-full bg-[#2563EB] text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+        className="no-print md:hidden fixed right-4 bottom-20 z-30 w-14 h-14 rounded-full cadence-accent-bg shadow-lg flex items-center justify-center active:scale-95 transition-transform"
         aria-label="Dictate homework with Voice-to-Task"
       >
         <Mic className="w-6 h-6" />
@@ -546,6 +689,7 @@ export default function App() {
             pendingRecordToProcess={pendingVoiceToProcess}
             initialTypedText={sharedInitialText}
             launchedFromShortcut={voiceLaunchedFromShortcut}
+            activeScreen={activeTab}
             onPendingQueueChanged={() => setQueueRefreshTrigger((n) => n + 1)}
           />
         )}
@@ -554,6 +698,10 @@ export default function App() {
 
         {wizardOpen && (
           <SetupWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} />
+        )}
+
+        {searchOpen && flags.customizationPackEnabled && (
+          <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
         )}
       </Suspense>
 

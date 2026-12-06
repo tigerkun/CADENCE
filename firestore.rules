@@ -32,6 +32,11 @@ service cloud.firestore {
       allow read, write: if isPersonalOwner(userId);
     }
 
+    // S7a: Explicit client deny for server-only encrypted OAuth tokens, alert state, reminder plan, and push subscriptions
+    match /serverOnly/{document=**} {
+      allow read, write: if false;
+    }
+
     // Default deny everything else
     match /{document=**} {
       allow read, write: if false;

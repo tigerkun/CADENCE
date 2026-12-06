@@ -213,6 +213,131 @@ function createTestHarness(seedNowIso = '2026-08-18T04:30:00.000Z') {
         opened: false,
       },
     ],
+    emailReviewQueue: [
+      {
+        id: 'emrev_seed_1',
+        messageId: 'gmail_msg_seed_1',
+        from: 'prof.sharma@campus.edu',
+        subject: 'OS Lab 4 Deadline',
+        receivedAtUtc: '2026-08-18T02:00:00.000Z',
+        firstSeenAt: '2026-08-18T02:05:00.000Z',
+        opened: false,
+        category: 'assignment',
+        title: 'Submit OS Lab 4',
+        summary: 'Upload PDF report before 5 PM Friday.',
+        dateLocal: '2026-08-21',
+        timeLocal: '17:00',
+        confidence: 'high',
+        status: 'pending',
+      },
+    ],
+    processedEmailIds: [],
+    processedPaymentEmailIds: [],
+    studyBlocks: [
+      {
+        ownerId,
+        id: 'sb_seed_1',
+        title: 'Revise OS Scheduling',
+        dateLocal: '2026-08-18',
+        startLocal: '16:00',
+        endLocal: '16:45',
+        durationMinutes: 45,
+        status: 'accepted',
+        source: 'planner',
+        updatedAtUtc: seedNowIso,
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ],
+    focusSessions: [
+      {
+        ownerId,
+        id: 'fs_seed_1',
+        taskId: 'task_seed_real',
+        courseId: sample.courses[0].id,
+        title: 'Submit OS lab report',
+        mode: 'pomodoro_25_5',
+        plannedMinutes: 25,
+        actualMinutes: 25,
+        startedAtUtc: '2026-08-18T02:00:00.000Z',
+        endedAtUtc: '2026-08-18T02:25:00.000Z',
+        dateLocal: '2026-08-18',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ],
+    examPrepPlans: [],
+    courseGrades: [],
+    personalReminders: [
+      {
+        ownerId,
+        id: 'prem_seed_1',
+        title: 'Call parents',
+        timeLocal: '20:00',
+        recurrence: 'daily',
+        nextDueDateLocal: '2026-08-18',
+        completedDates: [],
+        active: true,
+        updatedAtUtc: seedNowIso,
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ],
+    splitPeople: [
+      {
+        ownerId,
+        id: 'sp_seed_1',
+        name: 'Aarav',
+        updatedAtUtc: seedNowIso,
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ],
+    splitExpenses: [
+      {
+        ownerId,
+        id: 'sexp_seed_1',
+        title: 'Canteen Snacks',
+        totalPaise: 20000,
+        paidByPersonId: 'me',
+        splitMode: 'equal',
+        shares: [
+          { personId: 'me', amountPaise: 10000 },
+          { personId: 'sp_seed_1', amountPaise: 10000 },
+        ],
+        dateLocal: '2026-08-18',
+        category: 'Food',
+        updatedAtUtc: seedNowIso,
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ],
+    splitSettlements: [],
+    whiteboardNotes: [
+      {
+        ownerId,
+        id: 'wb_seed_1',
+        title: 'OS Scheduling Board',
+        dateLocal: '2026-08-18',
+        extractedText: 'Round Robin quantum = 4ms',
+        keyPoints: ['Avoid starvation'],
+        extractedByAi: false,
+        imageSizeBytes: 12000,
+        updatedAtUtc: seedNowIso,
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ],
+    lectureRecaps: [
+      {
+        ownerId,
+        id: 'lrec_seed_1',
+        title: 'OS Virtual Memory Lecture',
+        dateLocal: '2026-08-18',
+        durationSeconds: 900,
+        summaryBullets: ['Paging avoids external fragmentation'],
+        keyTerms: ['TLB', 'Page Fault'],
+        examHints: ['Know multi-level page table size formula'],
+        extractedTasks: [],
+        audioKept: false,
+        updatedAtUtc: seedNowIso,
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ],
   };
 
   const persistenceCalls: MockPersistenceCall[] = [];
@@ -948,15 +1073,448 @@ const ACTION_TEST_SPECS: { [K in ActionName]: ActionTestSpec<K> } = {
       assert.ok(calls.some((c) => c.op === 'delete' && c.collection === 'workoutLogs'));
     },
   },
+
+  acceptEmailItem: {
+    validInput: () => ({ id: 'emrev_seed_1', edits: { title: 'OS Lab 4 Final Submission' } }),
+    invalidInput: { id: '' },
+    assertApplied: (_b, after, calls) => {
+      const updated = (after.emailReviewQueue ?? []).find((e) => e.id === 'emrev_seed_1');
+      assert.equal(updated?.status, 'accepted');
+      assert.ok(after.tasks.some((t) => t.title === 'OS Lab 4 Final Submission' && t.source === 'email'));
+      assert.ok((after.processedEmailIds ?? []).includes('gmail_msg_seed_1'));
+      assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'tasks'));
+    },
+    assertUndone: (before, afterUndo) => {
+      assert.equal(afterUndo.tasks.length, before.tasks.length);
+      const restored = (afterUndo.emailReviewQueue ?? []).find((e) => e.id === 'emrev_seed_1');
+      assert.equal(restored?.status, 'pending');
+    },
+  },
+
+  dismissEmailItem: {
+    validInput: () => ({ id: 'emrev_seed_1' }),
+    invalidInput: { id: '' },
+    assertApplied: (_b, after) => {
+      const updated = (after.emailReviewQueue ?? []).find((e) => e.id === 'emrev_seed_1');
+      assert.equal(updated?.status, 'dismissed');
+      assert.ok((after.processedEmailIds ?? []).includes('gmail_msg_seed_1'));
+    },
+    assertUndone: (_b, afterUndo) => {
+      const restored = (afterUndo.emailReviewQueue ?? []).find((e) => e.id === 'emrev_seed_1');
+      assert.equal(restored?.status, 'pending');
+    },
+  },
+
+  acceptTransaction: {
+    validInput: () => ({ id: 'prq_seed_1', edits: { category: 'Food & Canteen' } }),
+    invalidInput: { id: '' },
+    assertApplied: (before, after, calls) => {
+      assert.equal(after.paymentReviewQueue.some((p) => p.id === 'prq_seed_1'), false);
+      assert.equal(after.payments.length, before.payments.length + 1);
+      assert.equal(after.payments[0].category, 'Food & Canteen');
+      assert.ok((after.processedPaymentEmailIds ?? []).includes('gmail_alert_1'));
+      assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'payments'));
+    },
+    assertUndone: (before, afterUndo) => {
+      assert.equal(afterUndo.payments.length, before.payments.length);
+      assert.equal(afterUndo.paymentReviewQueue.some((p) => p.id === 'prq_seed_1'), true);
+    },
+  },
+
+  dismissTransaction: {
+    validInput: () => ({ id: 'prq_seed_1' }),
+    invalidInput: { id: '' },
+    assertApplied: (before, after) => {
+      assert.equal(after.payments.length, before.payments.length);
+      assert.equal(after.paymentReviewQueue.some((p) => p.id === 'prq_seed_1'), false);
+      assert.ok((after.processedPaymentEmailIds ?? []).includes('gmail_alert_1'));
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal(afterUndo.paymentReviewQueue.some((p) => p.id === 'prq_seed_1'), true);
+    },
+  },
+  'studyBlock.save': {
+    invalidInput: { block: { id: 'bad' } },
+    validInput: (s) => ({
+      block: {
+        ownerId: s.ownerId,
+        id: 'sb_test_new',
+        title: 'DBMS Normalization Study',
+        dateLocal: '2026-08-18',
+        startLocal: '17:00',
+        endLocal: '18:00',
+        durationMinutes: 60,
+        status: 'accepted',
+        source: 'planner',
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.studyBlocks ?? []).some((b) => b.id === 'sb_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.studyBlocks ?? []).some((b) => b.id === 'sb_test_new'), false);
+    },
+  },
+  'studyBlock.delete': {
+    invalidInput: { blockId: '' },
+    validInput: () => ({ blockId: 'sb_seed_1' }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.studyBlocks ?? []).some((b) => b.id === 'sb_seed_1'), false);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.studyBlocks ?? []).some((b) => b.id === 'sb_seed_1'), true);
+    },
+  },
+  'focusSession.log': {
+    invalidInput: { session: { id: 'bad', actualMinutes: 0 } },
+    validInput: (s) => ({
+      session: {
+        ownerId: s.ownerId,
+        id: 'fs_test_new',
+        taskId: 'task_seed_real',
+        courseId: s.courses[0].id,
+        title: 'Deep work',
+        mode: 'deep_50_10',
+        plannedMinutes: 50,
+        actualMinutes: 48,
+        startedAtUtc: '2026-08-18T05:00:00.000Z',
+        endedAtUtc: '2026-08-18T05:48:00.000Z',
+        dateLocal: '2026-08-18',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.focusSessions ?? []).some((x) => x.id === 'fs_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.focusSessions ?? []).some((x) => x.id === 'fs_test_new'), false);
+    },
+  },
+  'focusSession.delete': {
+    invalidInput: { sessionId: '' },
+    validInput: () => ({ sessionId: 'fs_seed_1' }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.focusSessions ?? []).some((x) => x.id === 'fs_seed_1'), false);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.focusSessions ?? []).some((x) => x.id === 'fs_seed_1'), true);
+    },
+  },
+  'examPrep.save': {
+    invalidInput: { plan: { id: '' } },
+    validInput: (s) => ({
+      plan: {
+        ownerId: s.ownerId,
+        id: 'ev_seed_exam',
+        examEventId: 'ev_seed_exam',
+        courseId: s.courses[0].id,
+        topics: [{ id: 'top_1', title: 'Deadlocks', done: false, confidence: 'low' }],
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.examPrepPlans ?? []).some((p) => p.examEventId === 'ev_seed_exam'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.examPrepPlans ?? []).some((p) => p.examEventId === 'ev_seed_exam'), false);
+    },
+  },
+  'courseGrade.save': {
+    invalidInput: { record: { courseId: '' } },
+    validInput: (s) => ({
+      record: {
+        ownerId: s.ownerId,
+        id: s.courses[0].id,
+        courseId: s.courses[0].id,
+        credits: 4,
+        targetPct: 85,
+        components: [{ id: 'gc_1', name: 'Midsem', weightPct: 30, maxScore: 100, score: 82 }],
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (before, after) => {
+      assert.equal((after.courseGrades ?? []).some((g) => g.courseId === before.courses[0].id), true);
+    },
+    assertUndone: (before, afterUndo) => {
+      assert.equal((afterUndo.courseGrades ?? []).some((g) => g.courseId === before.courses[0].id), false);
+    },
+  },
+  'personalReminder.save': {
+    invalidInput: { reminder: { title: '' } },
+    validInput: (s) => ({
+      reminder: {
+        ownerId: s.ownerId,
+        id: 'prem_test_new',
+        title: 'Laundry pickup',
+        timeLocal: '18:00',
+        recurrence: 'every_n_days',
+        intervalDays: 3,
+        nextDueDateLocal: '2026-08-19',
+        completedDates: [],
+        active: true,
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.personalReminders ?? []).some((r) => r.id === 'prem_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.personalReminders ?? []).some((r) => r.id === 'prem_test_new'), false);
+    },
+  },
+  'personalReminder.complete': {
+    invalidInput: { reminderId: '' },
+    validInput: () => ({ reminderId: 'prem_seed_1', dateLocal: '2026-08-18' }),
+    assertApplied: (_b, after) => {
+      const rem = (after.personalReminders ?? []).find((r) => r.id === 'prem_seed_1');
+      assert.ok(rem);
+      assert.equal(rem.nextDueDateLocal, '2026-08-19');
+    },
+    assertUndone: (_b, afterUndo) => {
+      const rem = (afterUndo.personalReminders ?? []).find((r) => r.id === 'prem_seed_1');
+      assert.equal(rem?.nextDueDateLocal, '2026-08-18');
+    },
+  },
+  'personalReminder.snooze': {
+    invalidInput: { reminderId: '', days: 0 },
+    validInput: () => ({ reminderId: 'prem_seed_1', days: 2 }),
+    assertApplied: (_b, after) => {
+      const rem = (after.personalReminders ?? []).find((r) => r.id === 'prem_seed_1');
+      assert.equal(rem?.snoozedUntilLocal, '2026-08-20');
+    },
+    assertUndone: (_b, afterUndo) => {
+      const rem = (afterUndo.personalReminders ?? []).find((r) => r.id === 'prem_seed_1');
+      assert.equal(rem?.snoozedUntilLocal, undefined);
+    },
+  },
+  'personalReminder.delete': {
+    invalidInput: { reminderId: '' },
+    validInput: () => ({ reminderId: 'prem_seed_1' }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.personalReminders ?? []).some((r) => r.id === 'prem_seed_1'), false);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.personalReminders ?? []).some((r) => r.id === 'prem_seed_1'), true);
+    },
+  },
+  'course.updateContact': {
+    invalidInput: { courseId: '' },
+    validInput: (s) => ({
+      courseId: s.courses[0].id,
+      professor: 'Dr. Kavita Rao',
+      professorEmail: 'k.rao@college.edu',
+      officeHours: [{ dayOfWeek: 2, startLocal: '15:00', endLocal: '16:00', room: 'CS-402' }],
+    }),
+    assertApplied: (before, after) => {
+      const c = after.courses.find((x) => x.id === before.courses[0].id);
+      assert.equal(c?.professorEmail, 'k.rao@college.edu');
+      assert.equal(c?.officeHours?.length, 1);
+    },
+    assertUndone: (before, afterUndo) => {
+      const c = afterUndo.courses.find((x) => x.id === before.courses[0].id);
+      assert.equal(c?.professorEmail, before.courses[0].professorEmail);
+    },
+  },
+  'driveBackup.recordMeta': {
+    invalidInput: { meta: 'invalid' },
+    validInput: () => ({
+      meta: {
+        autoBackupEnabled: false,
+        lastBackupAtUtc: '2026-08-18T05:00:00.000Z',
+        lastBackupFileName: 'cadence-backup-2026-08-18T05-00-00Z.json',
+      },
+    }),
+    assertApplied: (_b, after, calls) => {
+      assert.equal(after.driveBackupMeta?.autoBackupEnabled, false);
+      assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'settings' && c.docId === 'driveBackupMeta'));
+    },
+    assertUndone: (before, afterUndo) => {
+      assert.equal(afterUndo.driveBackupMeta?.autoBackupEnabled, before.driveBackupMeta?.autoBackupEnabled ?? true);
+    },
+  },
+  'uiPrefs.update': {
+    invalidInput: { patch: 'not-an-object' },
+    validInput: () => ({ patch: { accentPreset: 'emerald', priorityPreset: 'grade_heavy', timeFormat: '24h' } }),
+    assertApplied: (_b, after, calls) => {
+      assert.equal(after.uiPrefs?.accentPreset, 'emerald');
+      assert.equal(after.uiPrefs?.priorityPreset, 'grade_heavy');
+      assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'settings' && c.docId === 'uiPrefs'));
+    },
+    assertUndone: (before, afterUndo) => {
+      assert.equal(afterUndo.uiPrefs?.accentPreset, before.uiPrefs?.accentPreset ?? 'blue');
+    },
+  },
+  'uiPrefs.reset': {
+    invalidInput: 'bad-input',
+    validInput: () => ({}),
+    assertApplied: (_b, after, calls) => {
+      assert.equal(after.uiPrefs?.accentPreset, 'blue');
+      assert.equal(after.uiPrefs?.priorityPreset, 'balanced');
+      assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'settings' && c.docId === 'uiPrefs'));
+    },
+    assertUndone: (before, afterUndo) => {
+      assert.equal(afterUndo.uiPrefs?.accentPreset, before.uiPrefs?.accentPreset ?? 'blue');
+    },
+  },
+  'billSplit.savePerson': {
+    invalidInput: { person: { id: '', name: '' } },
+    validInput: (s) => ({
+      person: {
+        ownerId: s.ownerId,
+        id: 'sp_test_new',
+        name: 'Diya',
+        upiId: 'diya@upi',
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.splitPeople ?? []).some((p) => p.id === 'sp_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.splitPeople ?? []).some((p) => p.id === 'sp_test_new'), false);
+    },
+  },
+  'billSplit.saveExpense': {
+    invalidInput: { expense: { id: 'bad', title: '', totalPaise: 0 } },
+    validInput: (s) => ({
+      expense: {
+        ownerId: s.ownerId,
+        id: 'sexp_test_new',
+        title: 'Auto Rickshaw',
+        totalPaise: 9000,
+        paidByPersonId: 'me',
+        splitMode: 'equal',
+        shares: [
+          { personId: 'me', amountPaise: 4500 },
+          { personId: 'sp_seed_1', amountPaise: 4500 },
+        ],
+        dateLocal: '2026-08-18',
+        category: 'Transport',
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.splitExpenses ?? []).some((e) => e.id === 'sexp_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.splitExpenses ?? []).some((e) => e.id === 'sexp_test_new'), false);
+    },
+  },
+  'billSplit.deleteExpense': {
+    invalidInput: { expenseId: '' },
+    validInput: () => ({ expenseId: 'sexp_seed_1' }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.splitExpenses ?? []).some((e) => e.id === 'sexp_seed_1'), false);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.splitExpenses ?? []).some((e) => e.id === 'sexp_seed_1'), true);
+    },
+  },
+  'billSplit.recordSettlement': {
+    invalidInput: { settlement: { id: '', amountPaise: 0 } },
+    validInput: (s) => ({
+      settlement: {
+        ownerId: s.ownerId,
+        id: 'sset_test_new',
+        fromPersonId: 'sp_seed_1',
+        toPersonId: 'me',
+        amountPaise: 10000,
+        dateLocal: '2026-08-18',
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.splitSettlements ?? []).some((x) => x.id === 'sset_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.splitSettlements ?? []).some((x) => x.id === 'sset_test_new'), false);
+    },
+  },
+  'whiteboardNote.save': {
+    invalidInput: { note: { id: '', title: '' } },
+    validInput: (s) => ({
+      note: {
+        ownerId: s.ownerId,
+        id: 'wb_test_new',
+        title: 'DBMS B+ Tree Notes',
+        dateLocal: '2026-08-18',
+        extractedText: 'Order p = 4, leaf nodes linked.',
+        keyPoints: ['Balanced height'],
+        extractedByAi: false,
+        imageSizeBytes: 50000,
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.whiteboardNotes ?? []).some((n) => n.id === 'wb_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.whiteboardNotes ?? []).some((n) => n.id === 'wb_test_new'), false);
+    },
+  },
+  'whiteboardNote.delete': {
+    invalidInput: { noteId: '' },
+    validInput: () => ({ noteId: 'wb_seed_1' }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.whiteboardNotes ?? []).some((n) => n.id === 'wb_seed_1'), false);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.whiteboardNotes ?? []).some((n) => n.id === 'wb_seed_1'), true);
+    },
+  },
+  'lectureRecap.save': {
+    invalidInput: { recap: { id: '', title: '', durationSeconds: 2000 } },
+    validInput: (s) => ({
+      recap: {
+        ownerId: s.ownerId,
+        id: 'lrec_test_new',
+        title: 'Algorithms Dynamic Programming',
+        dateLocal: '2026-08-18',
+        durationSeconds: 1200,
+        summaryBullets: ['Optimal substructure + overlapping subproblems'],
+        keyTerms: ['Memoization'],
+        examHints: ['Knapsack recurrence'],
+        extractedTasks: [],
+        audioKept: false,
+        updatedAtUtc: '2026-08-18T04:30:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.lectureRecaps ?? []).some((r) => r.id === 'lrec_test_new'), true);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.lectureRecaps ?? []).some((r) => r.id === 'lrec_test_new'), false);
+    },
+  },
+  'lectureRecap.delete': {
+    invalidInput: { recapId: '' },
+    validInput: () => ({ recapId: 'lrec_seed_1' }),
+    assertApplied: (_b, after) => {
+      assert.equal((after.lectureRecaps ?? []).some((r) => r.id === 'lrec_seed_1'), false);
+    },
+    assertUndone: (_b, afterUndo) => {
+      assert.equal((afterUndo.lectureRecaps ?? []).some((r) => r.id === 'lrec_seed_1'), true);
+    },
+  },
 };
 
-describe('S3a/S3b Typed Action Layer — Registry, Validation, Execution & Undo', () => {
+describe('S3a/S3b/S5/S6a/S6b Typed Action Layer — Registry, Validation, Execution & Undo', () => {
   it('covers 100% of registered actions with valid metadata (description, riskLevel, jsonSchema)', () => {
     const registered = listRegisteredActions();
     const registryKeys = Object.keys(ACTION_REGISTRY) as ActionName[];
     const specKeys = Object.keys(ACTION_TEST_SPECS) as ActionName[];
 
-    assert.equal(registered.length, 42, 'Expected 42 registered Cadence actions (32 S3a + 10 S3b)');
+    assert.equal(registered.length, 68, 'Expected 68 registered Cadence actions (32 S3a + 10 S3b + 4 S5 + 11 S6a + 11 S6b)');
     assert.deepEqual(new Set(specKeys), new Set(registryKeys), 'Every registered action must have a unit test spec');
 
     for (const meta of registered) {
@@ -1253,7 +1811,7 @@ describe('S3a Read-Only Deterministic Query Functions', () => {
     assert.ok(slots240.freeSlots.every((s) => s.durationMinutes >= 240));
   });
 
-  it('queryWeekWorkload and queryTodayWorkout work deterministically and register all 13 queries', () => {
+  it('queryWeekWorkload and queryTodayWorkout work deterministically and register all 16 queries', () => {
     const harness = createTestHarness();
     const state = harness.getState();
     const refNow = new Date('2026-08-18T04:30:00.000Z');
@@ -1273,7 +1831,7 @@ describe('S3a Read-Only Deterministic Query Functions', () => {
     assert.match(todayWorkout.disclaimer, /not medical advice/i);
 
     const registeredQueries = listRegisteredQueries();
-    assert.equal(registeredQueries.length, 13, 'Expected 13 registered read-only queries');
+    assert.equal(registeredQueries.length, 27, 'Expected 27 registered read-only queries (16 S5 + 6 S6a + 5 S6b)');
   });
 
   it('routes all UI mutations in store.tsx through dispatchAction and keeps components free of direct Firestore writes', () => {

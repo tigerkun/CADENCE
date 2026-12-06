@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import type { User } from 'firebase/auth';
 import type { DocumentData, Query } from 'firebase/firestore';
 import {
+  isFeatureEnabled,
   isGoogleCalendarWritesEnabled,
   isTrustRoutineReminderWritesEnabled,
 } from '../lib/featureFlags';
@@ -12,20 +13,21 @@ import {
   createSampleCampusData,
   createSampleMessSchedule,
 } from '../data/sampleCampus';
-import {
-  ActionUndoStack,
-  createActionDispatcher,
-  type ActionDispatchResult,
-  type ActionInputMap,
-  type ActionName,
-  type CadenceStateSnapshot,
-  type UndoEntrySummary,
-  type UndoResult,
-} from '../actions';
+import { ActionUndoStack } from '../actions/undoStack';
+import type { ActionInputMap } from '../actions/registry';
+import type {
+  ActionDispatchResult,
+  ActionName,
+  CadenceStateSnapshot,
+  UndoEntrySummary,
+  UndoResult,
+} from '../actions/types';
 import { getLocalDateParts } from '../lib/dates';
 import { createDefaultHabits } from '../lib/habits';
-import { mergeDailyMetricPayload } from '../lib/healthWebhook';
 import { migrateLegacyAcademicTermToEvents, type LegacyAcademicTermInput } from '../lib/migrations';
+import type { EmailReviewEdits, GmailErrorReason } from '../lib/emailDigest';
+import { applyUiPrefsToDocument, createDefaultUiPrefs, validateUiPrefs } from '../lib/uiPrefs';
+import type { DriveRestoreStrategy } from '../lib/driveBackup';
 import {
   DEFAULT_CALENDAR_LAYER_PREFS,
   SCHEMA_VERSION,
@@ -41,36 +43,41 @@ import {
   type CollegeEmailDigestItem,
   type CommandHistoryEntry,
   type Course,
+  type CourseGradeRecord,
+  type CourseOfficeHour,
   type DailyHabit,
   type DailyMetric,
   type DayOrderOverride,
+  type DriveBackupMeta,
+  type EmailReviewItem,
+  type ExamPrepPlan,
   type ExtractedTaskCandidate,
+  type FocusSession,
   type GoogleCalendarEvent,
   type GymDay,
   type HubTab,
+  type LectureRecap,
   type MealType,
   type MessSchedule,
   type PaymentItem,
   type PaymentReviewItem,
+  type PersonalReminder,
+  type PersonalReminderRecurrence,
   type RecurringDue,
+  type SplitExpense,
+  type SplitPerson,
+  type SplitSettlement,
+  type StudyBlock,
   type SyncStatusMap,
   type TaskItem,
+  type UiPrefs,
   type UserProfile,
+  type WhiteboardNote,
   type WorkoutLog,
   type WorkoutLogExercise,
 } from '../types/cadence';
 import { getLoadedAccessToken, loadFirebaseRuntime } from './firebaseLoader';
-import {
-  deleteCadenceCalendarEvent,
-  deleteEntireCadenceCalendar,
-  ensureCadenceCalendar,
-  fetchClassroomSync,
-  fetchPrimaryCalendarEvents,
-  fetchWhitelistedGmailDigest,
-  upsertCadenceCalendarEvent,
-  WorkspaceAuthError,
-  type ClassroomCourseSummary,
-} from './googleWorkspace';
+import type { ClassroomCourseSummary } from './googleWorkspace';
 
 const LOCAL_STORAGE_KEY = 'cadence_local_state_v1';
 const CLIENT_ID_KEY = 'cadence_local_client_id';
@@ -122,8 +129,31 @@ interface PersistedLocalSnapshot {
   habits: DailyHabit[];
   calendarEvents: GoogleCalendarEvent[];
   emailDigest: CollegeEmailDigestItem[];
+  emailReviewQueue?: EmailReviewItem[];
+  processedEmailIds?: string[];
+  processedPaymentEmailIds?: string[];
   classroomCourses: ClassroomCourseSummary[];
   commandHistory?: CommandHistoryEntry[];
+  studyBlocks?: StudyBlock[];
+  focusSessions?: FocusSession[];
+  examPrepPlans?: ExamPrepPlan[];
+  courseGrades?: CourseGradeRecord[];
+  personalReminders?: PersonalReminder[];
+  uiPrefs?: UiPrefs;
+  driveBackupMeta?: DriveBackupMeta;
+  splitPeople?: SplitPerson[];
+  splitExpenses?: SplitExpense[];
+  splitSettlements?: SplitSettlement[];
+  whiteboardNotes?: WhiteboardNote[];
+  lectureRecaps?: LectureRecap[];
+}
+
+function createDefaultDriveBackupMeta(): DriveBackupMeta {
+  return {
+    autoBackupEnabled: true,
+    includeWhiteboardImagesInBackup: false,
+    recentBackups: [],
+  };
 }
 
 function createInitialSnapshot(ownerId: string): PersistedLocalSnapshot {
@@ -147,8 +177,23 @@ function createInitialSnapshot(ownerId: string): PersistedLocalSnapshot {
     habits: createDefaultHabits(ownerId),
     calendarEvents: [],
     emailDigest: [],
+    emailReviewQueue: [],
+    processedEmailIds: [],
+    processedPaymentEmailIds: [],
     classroomCourses: [],
     commandHistory: [],
+    studyBlocks: [],
+    focusSessions: [],
+    examPrepPlans: [],
+    courseGrades: [],
+    personalReminders: [],
+    uiPrefs: createDefaultUiPrefs(ownerId),
+    driveBackupMeta: createDefaultDriveBackupMeta(),
+    splitPeople: [],
+    splitExpenses: [],
+    splitSettlements: [],
+    whiteboardNotes: [],
+    lectureRecaps: [],
   };
 }
 
@@ -245,7 +290,26 @@ function loadLocalSnapshot(ownerId: string): PersistedLocalSnapshot {
       dayOrderOverrides: Array.isArray(parsed.dayOrderOverrides) ? parsed.dayOrderOverrides : [],
       workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
       habits: Array.isArray(parsed.habits) ? parsed.habits : fallback.habits,
+      emailReviewQueue: Array.isArray(parsed.emailReviewQueue) ? parsed.emailReviewQueue : [],
+      processedEmailIds: Array.isArray(parsed.processedEmailIds) ? parsed.processedEmailIds.slice(-300) : [],
+      processedPaymentEmailIds: Array.isArray(parsed.processedPaymentEmailIds)
+        ? parsed.processedPaymentEmailIds.slice(-300)
+        : [],
       commandHistory: Array.isArray(parsed.commandHistory) ? parsed.commandHistory.slice(0, 50) : [],
+      studyBlocks: Array.isArray(parsed.studyBlocks) ? parsed.studyBlocks : [],
+      focusSessions: Array.isArray(parsed.focusSessions) ? parsed.focusSessions : [],
+      examPrepPlans: Array.isArray(parsed.examPrepPlans) ? parsed.examPrepPlans : [],
+      courseGrades: Array.isArray(parsed.courseGrades) ? parsed.courseGrades : [],
+      personalReminders: Array.isArray(parsed.personalReminders) ? parsed.personalReminders : [],
+      uiPrefs: validateUiPrefs(parsed.uiPrefs, ownerId),
+      driveBackupMeta: parsed.driveBackupMeta
+        ? { ...createDefaultDriveBackupMeta(), ...parsed.driveBackupMeta }
+        : createDefaultDriveBackupMeta(),
+      splitPeople: Array.isArray(parsed.splitPeople) ? parsed.splitPeople : [],
+      splitExpenses: Array.isArray(parsed.splitExpenses) ? parsed.splitExpenses : [],
+      splitSettlements: Array.isArray(parsed.splitSettlements) ? parsed.splitSettlements : [],
+      whiteboardNotes: Array.isArray(parsed.whiteboardNotes) ? parsed.whiteboardNotes : [],
+      lectureRecaps: Array.isArray(parsed.lectureRecaps) ? parsed.lectureRecaps : [],
       tasks,
     };
   } catch {
@@ -276,8 +340,28 @@ interface CadenceContextValue {
   habits: DailyHabit[];
   calendarEvents: GoogleCalendarEvent[];
   emailDigest: CollegeEmailDigestItem[];
+  emailReviewQueue: EmailReviewItem[];
+  processedEmailIds: string[];
+  processedPaymentEmailIds: string[];
+  gmailAccessError: { reason: GmailErrorReason; message: string } | null;
+  isPullingEmails: boolean;
+  isScanningBankAlerts: boolean;
   classroomCourses: ClassroomCourseSummary[];
   pendingShortcutExtracts: PendingShortcutExtract[];
+  // S6a collections
+  studyBlocks: StudyBlock[];
+  focusSessions: FocusSession[];
+  examPrepPlans: ExamPrepPlan[];
+  courseGrades: CourseGradeRecord[];
+  personalReminders: PersonalReminder[];
+  // S6b collections
+  uiPrefs: UiPrefs;
+  driveBackupMeta: DriveBackupMeta;
+  splitPeople: SplitPerson[];
+  splitExpenses: SplitExpense[];
+  splitSettlements: SplitSettlement[];
+  whiteboardNotes: WhiteboardNote[];
+  lectureRecaps: LectureRecap[];
   syncStatus: SyncStatusMap;
   toastMessage: string | null;
   toastUndoEntryId: string | null;
@@ -326,7 +410,29 @@ interface CadenceContextValue {
   addPaymentReviewItem: (item: PaymentReviewItem) => void;
   approvePaymentReviewItem: (id: string) => Promise<void>;
   dismissPaymentReviewItem: (id: string) => void;
+  acceptTransaction: (
+    id: string,
+    edits?: {
+      amount?: number;
+      merchant?: string;
+      category?: string;
+      paymentMethod?: PaymentItem['paymentMethod'];
+    }
+  ) => Promise<void>;
+  dismissTransaction: (id: string) => Promise<void>;
+  scanBankAlertEmails: (opts?: { forceRefresh?: boolean }) => Promise<{
+    scanned: number;
+    queued: number;
+    regexParsed: number;
+    aiParsed: number;
+    error?: string;
+  }>;
+  parsePastedBankAlertText: (
+    text: string,
+    from?: string
+  ) => Promise<{ ok: boolean; queued: number; parsedBy?: 'regex' | 'ai'; error?: string }>;
   saveRecurringDue: (due: RecurringDue) => Promise<void>;
+  markRecurringDuePaid: (dueId: string) => Promise<void>;
   deleteRecurringDue: (dueId: string) => Promise<void>;
   saveDailyMetric: (metric: Partial<DailyMetric> & { dateLocal: string; source: DailyMetric['source'] }) => Promise<void>;
   saveHabit: (habit: DailyHabit) => Promise<void>;
@@ -334,6 +440,21 @@ interface CadenceContextValue {
   setAllHabitsForDate: (dateLocal: string, completed: boolean) => Promise<void>;
   deleteHabit: (habitId: string) => Promise<void>;
   markEmailOpened: (emailId: string) => void;
+  pullGmailDigest: (opts?: { forceRefresh?: boolean }) => Promise<{
+    fetchedHeaders: number;
+    skippedNewsletters: number;
+    queuedItems: number;
+    cached?: boolean;
+    error?: string;
+  }>;
+  extractPastedEmailText: (input: {
+    from?: string;
+    subject?: string;
+    bodyText: string;
+  }) => Promise<{ ok: boolean; queued: number; error?: string }>;
+  acceptEmailItem: (id: string, edits?: EmailReviewEdits) => Promise<void>;
+  dismissEmailItem: (id: string) => Promise<void>;
+  resetProcessedEmails: () => void;
   linkCalendarEventToCourse: (eventId: string, courseId: string) => void;
   navigateTo: (tab: HubTab, subtab?: string) => Promise<void>;
   setLayer: (layer: keyof CalendarLayerPrefs, enabled: boolean) => Promise<void>;
@@ -378,11 +499,46 @@ interface CadenceContextValue {
     calendarEventId: string;
     summary: string;
   }) => void;
-  // Data lifecycle (L10, S5, S7)
+  // S6a (X1–X6) mutations
+  saveStudyBlock: (block: StudyBlock) => Promise<void>;
+  deleteStudyBlock: (blockId: string) => Promise<void>;
+  logFocusSession: (session: FocusSession) => Promise<void>;
+  deleteFocusSession: (sessionId: string) => Promise<void>;
+  saveExamPrepPlan: (plan: ExamPrepPlan) => Promise<void>;
+  saveCourseGradeRecord: (record: CourseGradeRecord) => Promise<void>;
+  savePersonalReminder: (reminder: PersonalReminder) => Promise<void>;
+  completePersonalReminder: (reminderId: string, dateLocal?: string) => Promise<void>;
+  snoozePersonalReminder: (reminderId: string, days?: number, untilDateLocal?: string) => Promise<void>;
+  deletePersonalReminder: (reminderId: string) => Promise<void>;
+  updateCourseContact: (input: {
+    courseId: string;
+    professor?: string;
+    professorEmail?: string;
+    professorPhone?: string;
+    emailSubjectTemplate?: string;
+    officeHours?: CourseOfficeHour[];
+  }) => Promise<void>;
+  // S6b (X10, Customization Pack, X9, X8, X7) mutations
+  updateDriveBackupMeta: (meta: Partial<DriveBackupMeta>) => Promise<void>;
+  runDriveBackupNow: (opts?: { silent?: boolean }) => Promise<{ ok: boolean; fileName?: string; error?: string }>;
+  updateUiPrefs: (patch: Partial<UiPrefs>) => Promise<void>;
+  resetUiPrefs: () => Promise<void>;
+  saveSplitPerson: (person: SplitPerson) => Promise<void>;
+  saveSplitExpense: (expense: SplitExpense) => Promise<void>;
+  deleteSplitExpense: (expenseId: string) => Promise<void>;
+  recordSplitSettlement: (settlement: SplitSettlement) => Promise<void>;
+  saveWhiteboardNote: (note: WhiteboardNote) => Promise<void>;
+  deleteWhiteboardNote: (noteId: string) => Promise<void>;
+  saveLectureRecap: (recap: LectureRecap, keepAudio?: boolean) => Promise<void>;
+  deleteLectureRecap: (recapId: string) => Promise<void>;
+  // Data lifecycle (L10, S5, S7, X10)
   loadSampleWeek: () => Promise<void>;
   clearSampleData: () => Promise<void>;
-  exportJsonBackup: () => CadenceBackupPayload;
-  importJsonBackup: (payload: unknown) => Promise<{ ok: boolean; error?: string }>;
+  exportJsonBackup: (opts?: { includeWhiteboardImages?: boolean }) => CadenceBackupPayload;
+  importJsonBackup: (
+    payload: unknown,
+    strategy?: DriveRestoreStrategy
+  ) => Promise<{ ok: boolean; error?: string }>;
   deleteAllUserData: (alsoDeleteCadenceCalendar: boolean) => Promise<void>;
   // S3a / S3b: Typed Action Layer & 20-item Undo Stack
   dispatchAction: <K extends ActionName>(name: K, input: ActionInputMap[K]) => Promise<ActionDispatchResult>;
@@ -422,8 +578,33 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [habits, setHabits] = useState<DailyHabit[]>(initial.habits);
   const [calendarEvents, setCalendarEvents] = useState<GoogleCalendarEvent[]>(initial.calendarEvents);
   const [emailDigest, setEmailDigest] = useState<CollegeEmailDigestItem[]>(initial.emailDigest);
+  const [emailReviewQueue, setEmailReviewQueue] = useState<EmailReviewItem[]>(initial.emailReviewQueue ?? []);
+  const [processedEmailIds, setProcessedEmailIds] = useState<string[]>(initial.processedEmailIds ?? []);
+  const [processedPaymentEmailIds, setProcessedPaymentEmailIds] = useState<string[]>(
+    initial.processedPaymentEmailIds ?? []
+  );
+  const [gmailAccessError, setGmailAccessError] = useState<{
+    reason: GmailErrorReason;
+    message: string;
+  } | null>(null);
+  const [isPullingEmails, setIsPullingEmails] = useState(false);
+  const [isScanningBankAlerts, setIsScanningBankAlerts] = useState(false);
   const [classroomCourses, setClassroomCourses] = useState<ClassroomCourseSummary[]>(initial.classroomCourses);
   const [pendingShortcutExtracts, setPendingShortcutExtracts] = useState<PendingShortcutExtract[]>([]);
+  const [studyBlocks, setStudyBlocks] = useState<StudyBlock[]>(initial.studyBlocks ?? []);
+  const [focusSessions, setFocusSessions] = useState<FocusSession[]>(initial.focusSessions ?? []);
+  const [examPrepPlans, setExamPrepPlans] = useState<ExamPrepPlan[]>(initial.examPrepPlans ?? []);
+  const [courseGrades, setCourseGrades] = useState<CourseGradeRecord[]>(initial.courseGrades ?? []);
+  const [personalReminders, setPersonalReminders] = useState<PersonalReminder[]>(initial.personalReminders ?? []);
+  const [uiPrefs, setUiPrefs] = useState<UiPrefs>(() => validateUiPrefs(initial.uiPrefs, localClientId));
+  const [driveBackupMeta, setDriveBackupMeta] = useState<DriveBackupMeta>(
+    () => initial.driveBackupMeta ?? createDefaultDriveBackupMeta()
+  );
+  const [splitPeople, setSplitPeople] = useState<SplitPerson[]>(initial.splitPeople ?? []);
+  const [splitExpenses, setSplitExpenses] = useState<SplitExpense[]>(initial.splitExpenses ?? []);
+  const [splitSettlements, setSplitSettlements] = useState<SplitSettlement[]>(initial.splitSettlements ?? []);
+  const [whiteboardNotes, setWhiteboardNotes] = useState<WhiteboardNote[]>(initial.whiteboardNotes ?? []);
+  const [lectureRecaps, setLectureRecaps] = useState<LectureRecap[]>(initial.lectureRecaps ?? []);
 
   const [syncStatus, setSyncStatus] = useState<SyncStatusMap>({
     calendar: { state: 'disconnected' },
@@ -493,6 +674,21 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     habits,
     calendarEvents,
     emailDigest,
+    emailReviewQueue,
+    processedEmailIds,
+    processedPaymentEmailIds,
+    studyBlocks,
+    focusSessions,
+    examPrepPlans,
+    courseGrades,
+    personalReminders,
+    uiPrefs,
+    driveBackupMeta,
+    splitPeople,
+    splitExpenses,
+    splitSettlements,
+    whiteboardNotes,
+    lectureRecaps,
     activeTab,
     subtabHint,
     activeRestTimer,
@@ -519,6 +715,21 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     habits,
     calendarEvents,
     emailDigest,
+    emailReviewQueue,
+    processedEmailIds,
+    processedPaymentEmailIds,
+    studyBlocks,
+    focusSessions,
+    examPrepPlans,
+    courseGrades,
+    personalReminders,
+    uiPrefs,
+    driveBackupMeta,
+    splitPeople,
+    splitExpenses,
+    splitSettlements,
+    whiteboardNotes,
+    lectureRecaps,
     activeTab,
     subtabHint,
     activeRestTimer,
@@ -546,6 +757,11 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (patch.habits !== undefined) setHabits(patch.habits);
     if (patch.calendarEvents !== undefined) setCalendarEvents(patch.calendarEvents);
     if (patch.emailDigest !== undefined) setEmailDigest(patch.emailDigest);
+    if (patch.emailReviewQueue !== undefined) setEmailReviewQueue(patch.emailReviewQueue);
+    if (patch.processedEmailIds !== undefined) setProcessedEmailIds(patch.processedEmailIds);
+    if (patch.processedPaymentEmailIds !== undefined) {
+      setProcessedPaymentEmailIds(patch.processedPaymentEmailIds);
+    }
     if (patch.activeTab !== undefined) {
       setActiveTab(patch.activeTab);
       try {
@@ -560,6 +776,18 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if ('activeFocusTimer' in patch) setActiveFocusTimer(patch.activeFocusTimer ?? null);
     if ('activeWorkout' in patch) setActiveWorkout(patch.activeWorkout ?? null);
     if (patch.commandHistory !== undefined) setCommandHistory(patch.commandHistory);
+    if (patch.studyBlocks !== undefined) setStudyBlocks(patch.studyBlocks);
+    if (patch.focusSessions !== undefined) setFocusSessions(patch.focusSessions);
+    if (patch.examPrepPlans !== undefined) setExamPrepPlans(patch.examPrepPlans);
+    if (patch.courseGrades !== undefined) setCourseGrades(patch.courseGrades);
+    if (patch.personalReminders !== undefined) setPersonalReminders(patch.personalReminders);
+    if (patch.uiPrefs !== undefined) setUiPrefs(validateUiPrefs(patch.uiPrefs, stateRef.current.ownerId));
+    if (patch.driveBackupMeta !== undefined) setDriveBackupMeta(patch.driveBackupMeta);
+    if (patch.splitPeople !== undefined) setSplitPeople(patch.splitPeople);
+    if (patch.splitExpenses !== undefined) setSplitExpenses(patch.splitExpenses);
+    if (patch.splitSettlements !== undefined) setSplitSettlements(patch.splitSettlements);
+    if (patch.whiteboardNotes !== undefined) setWhiteboardNotes(patch.whiteboardNotes);
+    if (patch.lectureRecaps !== undefined) setLectureRecaps(patch.lectureRecaps);
   }, []);
 
   const showToast = useCallback((msg: string, opts?: { undoEntryId?: string }) => {
@@ -578,18 +806,19 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setToastUndoEntryId(null);
   }, []);
 
-  // Theme application (Adaptive Light/Dark + Tailwind v4 .dark class)
+  // Theme + Customization Pack UI Prefs application (Light/Dark + AA Accent CSS vars + Density/Text Size)
   useEffect(() => {
     const applyTheme = () => {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const shouldDark = profile.theme === 'dark' || (profile.theme === 'system' && prefersDark);
       document.documentElement.classList.toggle('dark', shouldDark);
+      applyUiPrefsToDocument(uiPrefs, shouldDark ? 'dark' : 'light');
     };
     applyTheme();
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', applyTheme);
     return () => mq.removeEventListener('change', applyTheme);
-  }, [profile.theme]);
+  }, [profile.theme, uiPrefs]);
 
   // Online/offline listeners
   useEffect(() => {
@@ -631,8 +860,23 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         habits,
         calendarEvents,
         emailDigest,
+        emailReviewQueue,
+        processedEmailIds,
+        processedPaymentEmailIds,
         classroomCourses,
         commandHistory,
+        studyBlocks,
+        focusSessions,
+        examPrepPlans,
+        courseGrades,
+        personalReminders,
+        uiPrefs,
+        driveBackupMeta,
+        splitPeople,
+        splitExpenses,
+        splitSettlements,
+        whiteboardNotes,
+        lectureRecaps,
       };
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snap));
     } catch {
@@ -656,8 +900,23 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     habits,
     calendarEvents,
     emailDigest,
+    emailReviewQueue,
+    processedEmailIds,
+    processedPaymentEmailIds,
     classroomCourses,
     commandHistory,
+    studyBlocks,
+    focusSessions,
+    examPrepPlans,
+    courseGrades,
+    personalReminders,
+    uiPrefs,
+    driveBackupMeta,
+    splitPeople,
+    splitExpenses,
+    splitSettlements,
+    whiteboardNotes,
+    lectureRecaps,
   ]);
 
   // Firebase Auth listener (deferred until after first paint so vendor-firebase never blocks Today render)
@@ -745,14 +1004,45 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [user]
   );
 
+  // S8b (DEF-03): Strictly bounded cold-open limits summing to 138 (< 150 worst-case reads including 2 single-doc listeners)
+  const COLD_OPEN_LISTENER_LIMITS = {
+    academicEvents: 15,
+    dayOrderOverrides: 4,
+    courses: 10,
+    attendanceLogs: 15,
+    tasks: 20,
+    gymDays: 7,
+    workoutLogs: 6,
+    payments: 8,
+    recurringDues: 5,
+    dailyMetrics: 14,
+    habits: 5,
+    studyBlocks: 5,
+    focusSessions: 4,
+    examPrepPlans: 3,
+    courseGrades: 4,
+    personalReminders: 4,
+    splitPeople: 2,
+    splitExpenses: 2,
+    splitSettlements: 1,
+    whiteboardNotes: 1,
+    lectureRecaps: 1,
+  } as const;
+
   // Scoped, bounded Firestore listeners deferred until after first paint (requestIdleCallback)
-  // One listener per collection max; bounded queries keep cold-open reads well under 150.
+  // One listener per collection max; bounded queries keep cold-open reads strictly under 150.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     const unsubs: Array<() => void> = [];
     const uid = user.uid;
     let initialSnapshotReads = 0;
+
+    const recordColdOpenRead = (count: number) => {
+      initialSnapshotReads += Math.max(1, count);
+      (window as Window & { __cadenceColdOpenReads?: number }).__cadenceColdOpenReads =
+        initialSnapshotReads;
+    };
 
     const attachListeners = () => {
       if (cancelled) return;
@@ -771,13 +1061,14 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
               if (firstBatch) {
                 firstBatch = false;
                 if (!snap.metadata.fromCache) {
-                  initialSnapshotReads += snap.size;
-                  (window as Window & { __cadenceColdOpenReads?: number }).__cadenceColdOpenReads =
-                    initialSnapshotReads;
+                  recordColdOpenRead(snap.size);
                 }
               }
               if (!snap.empty) {
                 setter(snap.docs.map((d) => d.data() as T));
+              } else if (!snap.metadata.fromCache) {
+                // Server confirmed empty collection: clear non-sample remote items without wiping local starter samples
+                setter((prev) => prev.filter((item) => (item as { isSample?: boolean }).isSample === true));
               }
             },
             (err) => {
@@ -789,33 +1080,78 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         const col = (name: string) => fs.collection(fb.db, 'users', uid, name);
 
-        watchQuery<AcademicEvent>('academicEvents', fs.query(col('academicEvents'), fs.limit(120)), setAcademicEvents);
-        watchQuery<DayOrderOverride>('dayOrderOverrides', fs.query(col('dayOrderOverrides'), fs.limit(40)), setDayOrderOverrides);
-        watchQuery<Course>('courses', fs.query(col('courses'), fs.limit(30)), setCourses);
-        watchQuery<AttendanceLog>(
-          'attendanceLogs',
-          fs.query(col('attendanceLogs'), fs.where('dateLocal', '>=', academicTerm.semesterStartDate)),
-          setAttendanceLogs
-        );
-        watchQuery<TaskItem>('tasks', fs.query(col('tasks'), fs.limit(120)), setTasks);
-        watchQuery<GymDay>('gymDays', fs.query(col('gymDays'), fs.limit(10)), setGymDays);
+        watchQuery<AcademicEvent>('academicEvents', fs.query(col('academicEvents'), fs.limit(COLD_OPEN_LISTENER_LIMITS.academicEvents)), setAcademicEvents);
+        watchQuery<DayOrderOverride>('dayOrderOverrides', fs.query(col('dayOrderOverrides'), fs.limit(COLD_OPEN_LISTENER_LIMITS.dayOrderOverrides)), setDayOrderOverrides);
+        watchQuery<Course>('courses', fs.query(col('courses'), fs.limit(COLD_OPEN_LISTENER_LIMITS.courses)), setCourses);
+        watchQuery<TaskItem>('tasks', fs.query(col('tasks'), fs.limit(COLD_OPEN_LISTENER_LIMITS.tasks)), setTasks);
+        watchQuery<GymDay>('gymDays', fs.query(col('gymDays'), fs.limit(COLD_OPEN_LISTENER_LIMITS.gymDays)), setGymDays);
         watchQuery<WorkoutLog>(
           'workoutLogs',
-          fs.query(col('workoutLogs'), fs.orderBy('dateLocal', 'desc'), fs.limit(45)),
+          fs.query(col('workoutLogs'), fs.orderBy('dateLocal', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.workoutLogs)),
           setWorkoutLogs
         );
         watchQuery<PaymentItem>(
           'payments',
-          fs.query(col('payments'), fs.orderBy('timestampUtc', 'desc'), fs.limit(60)),
+          fs.query(col('payments'), fs.orderBy('timestampUtc', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.payments)),
           setPayments
         );
-        watchQuery<RecurringDue>('recurringDues', fs.query(col('recurringDues'), fs.limit(30)), setRecurringDues);
+        watchQuery<RecurringDue>('recurringDues', fs.query(col('recurringDues'), fs.limit(COLD_OPEN_LISTENER_LIMITS.recurringDues)), setRecurringDues);
         watchQuery<DailyMetric>(
           'dailyMetrics',
-          fs.query(col('dailyMetrics'), fs.orderBy('dateLocal', 'desc'), fs.limit(30)),
+          fs.query(col('dailyMetrics'), fs.orderBy('dateLocal', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.dailyMetrics)),
           setDailyMetrics
         );
-        watchQuery<DailyHabit>('habits', fs.query(col('habits'), fs.limit(30)), setHabits);
+        watchQuery<DailyHabit>('habits', fs.query(col('habits'), fs.limit(COLD_OPEN_LISTENER_LIMITS.habits)), setHabits);
+        watchQuery<StudyBlock>('studyBlocks', fs.query(col('studyBlocks'), fs.limit(COLD_OPEN_LISTENER_LIMITS.studyBlocks)), setStudyBlocks);
+        watchQuery<FocusSession>('focusSessions', fs.query(col('focusSessions'), fs.limit(COLD_OPEN_LISTENER_LIMITS.focusSessions)), setFocusSessions);
+        watchQuery<ExamPrepPlan>('examPrepPlans', fs.query(col('examPrepPlans'), fs.limit(COLD_OPEN_LISTENER_LIMITS.examPrepPlans)), setExamPrepPlans);
+        watchQuery<CourseGradeRecord>('courseGrades', fs.query(col('courseGrades'), fs.limit(COLD_OPEN_LISTENER_LIMITS.courseGrades)), setCourseGrades);
+        watchQuery<PersonalReminder>('personalReminders', fs.query(col('personalReminders'), fs.limit(COLD_OPEN_LISTENER_LIMITS.personalReminders)), setPersonalReminders);
+        watchQuery<SplitPerson>('splitPeople', fs.query(col('splitPeople'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitPeople)), setSplitPeople);
+        watchQuery<SplitExpense>('splitExpenses', fs.query(col('splitExpenses'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitExpenses)), setSplitExpenses);
+        watchQuery<SplitSettlement>('splitSettlements', fs.query(col('splitSettlements'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitSettlements)), setSplitSettlements);
+        watchQuery<WhiteboardNote>('whiteboardNotes', fs.query(col('whiteboardNotes'), fs.limit(COLD_OPEN_LISTENER_LIMITS.whiteboardNotes)), setWhiteboardNotes);
+        watchQuery<LectureRecap>('lectureRecaps', fs.query(col('lectureRecaps'), fs.limit(COLD_OPEN_LISTENER_LIMITS.lectureRecaps)), setLectureRecaps);
+
+        // Single validated UI prefs doc (`users/{uid}/settings/uiPrefs`)
+        let uiFirst = true;
+        const unsubUiPrefs = fs.onSnapshot(
+          fs.doc(fb.db, 'users', uid, 'settings', 'uiPrefs'),
+          (snap) => {
+            if (uiFirst) {
+              uiFirst = false;
+              if (!snap.metadata.fromCache) recordColdOpenRead(1);
+            }
+            if (snap.exists()) {
+              setUiPrefs(validateUiPrefs(snap.data(), uid));
+            }
+          },
+          (err) => {
+            fb.handleFirestoreError(err, fb.OperationType.GET, `users/${uid}/settings/uiPrefs`, true);
+          }
+        );
+        unsubs.push(unsubUiPrefs);
+
+        let driveFirst = true;
+        const unsubDriveMeta = fs.onSnapshot(
+          fs.doc(fb.db, 'users', uid, 'settings', 'driveBackupMeta'),
+          (snap) => {
+            if (driveFirst) {
+              driveFirst = false;
+              if (!snap.metadata.fromCache) recordColdOpenRead(1);
+            }
+            if (snap.exists()) {
+              setDriveBackupMeta({
+                ...createDefaultDriveBackupMeta(),
+                ...(snap.data() as Partial<DriveBackupMeta>),
+              });
+            }
+          },
+          (err) => {
+            fb.handleFirestoreError(err, fb.OperationType.GET, `users/${uid}/settings/driveBackupMeta`, true);
+          }
+        );
+        unsubs.push(unsubDriveMeta);
       });
     };
 
@@ -838,6 +1174,47 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (idleHandle !== null && win?.cancelIdleCallback) win.cancelIdleCallback(idleHandle);
       if (timerHandle !== null && typeof window !== 'undefined') window.clearTimeout(timerHandle);
       unsubs.forEach((u) => u());
+    };
+  }, [user]);
+
+  // Isolated bounded attendanceLogs listener so changing semesterStartDate doesn't re-read all other collections
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    let unsub: (() => void) | null = null;
+    const uid = user.uid;
+    void loadFirebaseRuntime().then(({ fb, fs }) => {
+      if (cancelled || !fb.isFirestoreAvailable) return;
+      let firstBatch = true;
+      const q = fs.query(
+        fs.collection(fb.db, 'users', uid, 'attendanceLogs'),
+        fs.where('dateLocal', '>=', academicTerm.semesterStartDate),
+        fs.limit(COLD_OPEN_LISTENER_LIMITS.attendanceLogs)
+      );
+      unsub = fs.onSnapshot(
+        q,
+        (snap) => {
+          if (firstBatch) {
+            firstBatch = false;
+            if (!snap.metadata.fromCache) {
+              const winRef = window as Window & { __cadenceColdOpenReads?: number };
+              winRef.__cadenceColdOpenReads = (winRef.__cadenceColdOpenReads ?? 0) + Math.max(1, snap.size);
+            }
+          }
+          if (!snap.empty) {
+            setAttendanceLogs(snap.docs.map((d) => d.data() as AttendanceLog));
+          } else if (!snap.metadata.fromCache) {
+            setAttendanceLogs((prev) => prev.filter((item) => (item as { isSample?: boolean }).isSample === true));
+          }
+        },
+        (err) => {
+          fb.handleFirestoreError(err, fb.OperationType.LIST, `users/${uid}/attendanceLogs`, true);
+        }
+      );
+    });
+    return () => {
+      cancelled = true;
+      unsub?.();
     };
   }, [academicTerm.semesterStartDate, user]);
 
@@ -878,6 +1255,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const entries = data.entries ?? [];
       if (entries.length === 0) return;
 
+      const { mergeDailyMetricPayload } = await import('../lib/healthWebhook');
       setDailyMetrics((prev) => {
         const next = [...prev];
         for (const e of entries) {
@@ -970,11 +1348,12 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
 
     const nowIso = new Date().toISOString();
+    const gws = await import('./googleWorkspace');
 
     const [calRes, clsRes, gmailRes] = await Promise.allSettled([
-      fetchPrimaryCalendarEvents(token, 7),
-      fetchClassroomSync(token, ownerId, tasks, profile.timeZone),
-      fetchWhitelistedGmailDigest(token, profile.collegeSenderWhitelist, profile.bankAlertEnabled, emailDigest),
+      gws.fetchPrimaryCalendarEvents(token, 7),
+      gws.fetchClassroomSync(token, ownerId, tasks, profile.timeZone),
+      gws.fetchWhitelistedGmailDigest(token, profile.collegeSenderWhitelist, profile.bankAlertEnabled, emailDigest),
     ]);
 
     let anyAuthExpired = false;
@@ -983,7 +1362,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setCalendarEvents(calRes.value);
       setSyncStatus((s) => ({ ...s, calendar: { state: 'ok', lastSyncedAtUtc: nowIso } }));
     } else {
-      if (calRes.reason instanceof WorkspaceAuthError && calRes.reason.status === 401) anyAuthExpired = true;
+      if (calRes.reason instanceof gws.WorkspaceAuthError && calRes.reason.status === 401) anyAuthExpired = true;
       setSyncStatus((s) => ({
         ...s,
         calendar: { state: 'error', errorMessage: calRes.reason?.message || 'Calendar sync failed' },
@@ -1003,7 +1382,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       setSyncStatus((s) => ({ ...s, classroom: { state: 'ok', lastSyncedAtUtc: nowIso } }));
     } else {
-      if (clsRes.reason instanceof WorkspaceAuthError && clsRes.reason.status === 401) anyAuthExpired = true;
+      if (clsRes.reason instanceof gws.WorkspaceAuthError && clsRes.reason.status === 401) anyAuthExpired = true;
       setSyncStatus((s) => ({
         ...s,
         classroom: { state: 'error', errorMessage: clsRes.reason?.message || 'Classroom sync failed' },
@@ -1014,7 +1393,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setEmailDigest(gmailRes.value);
       setSyncStatus((s) => ({ ...s, gmail: { state: 'ok', lastSyncedAtUtc: nowIso } }));
     } else {
-      if (gmailRes.reason instanceof WorkspaceAuthError && gmailRes.reason.status === 401) anyAuthExpired = true;
+      if (gmailRes.reason instanceof gws.WorkspaceAuthError && gmailRes.reason.status === 401) anyAuthExpired = true;
       setSyncStatus((s) => ({
         ...s,
         gmail: { state: 'error', errorMessage: gmailRes.reason?.message || 'Gmail sync failed' },
@@ -1093,31 +1472,45 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const persistHabitsBatchRef = useRef(persistHabitsBatch);
   persistHabitsBatchRef.current = persistHabitsBatch;
 
-  const actionDispatcher = useMemo(
-    () =>
-      createActionDispatcher(
-        {
-          getState: () => stateRef.current,
-          applyPatch: applyStatePatch,
-          persistDoc: (col, id, data) => writeDocRef.current(col, id, data),
-          deleteDoc: (col, id) => deleteDocRef.current(col, id),
-          persistHabitsBatch: (list) => persistHabitsBatchRef.current(list),
-        },
-        undoStackRef.current,
-        () => setUndoStack(undoStackRef.current.listSummaries())
-      ),
-    [applyStatePatch]
-  );
+  const actionDispatcherPromiseRef = useRef<Promise<ReturnType<typeof import('../actions/registry')['createActionDispatcher']>> | null>(null);
+  const getActionDispatcher = useCallback(() => {
+    if (!actionDispatcherPromiseRef.current) {
+      actionDispatcherPromiseRef.current = import('../actions/registry').then(({ createActionDispatcher }) =>
+        createActionDispatcher(
+          {
+            getState: () => stateRef.current,
+            applyPatch: applyStatePatch,
+            persistDoc: (col, id, data) => writeDocRef.current(col, id, data),
+            deleteDoc: (col, id) => deleteDocRef.current(col, id),
+            persistHabitsBatch: (list) => persistHabitsBatchRef.current(list),
+          },
+          undoStackRef.current,
+          () => setUndoStack(undoStackRef.current.listSummaries())
+        )
+      );
+    }
+    return actionDispatcherPromiseRef.current;
+  }, [applyStatePatch]);
 
   const dispatchAction = useCallback(
-    <K extends ActionName>(name: K, input: ActionInputMap[K]) => actionDispatcher.dispatch(name, input),
-    [actionDispatcher]
+    async <K extends ActionName>(name: K, input: ActionInputMap[K]) => {
+      const dispatcher = await getActionDispatcher();
+      return dispatcher.dispatch(name, input);
+    },
+    [getActionDispatcher]
   );
 
-  const undoLastAction = useCallback(() => actionDispatcher.undoLast(), [actionDispatcher]);
+  const undoLastAction = useCallback(async () => {
+    const dispatcher = await getActionDispatcher();
+    return dispatcher.undoLast();
+  }, [getActionDispatcher]);
+
   const undoActionById = useCallback(
-    (undoEntryId: string) => actionDispatcher.undoById(undoEntryId),
-    [actionDispatcher]
+    async (undoEntryId: string) => {
+      const dispatcher = await getActionDispatcher();
+      return dispatcher.undoById(undoEntryId);
+    },
+    [getActionDispatcher]
   );
 
   const getStateSnapshot = useCallback((): CadenceStateSnapshot => stateRef.current, []);
@@ -1321,11 +1714,393 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [dispatchAction]
   );
 
+  // S5b: Accept / Dismiss detected bank-alert transaction with optional edits, merchant memory & Undo
+  const acceptTransaction = useCallback(
+    async (
+      id: string,
+      edits?: {
+        amount?: number;
+        merchant?: string;
+        category?: string;
+        paymentMethod?: PaymentItem['paymentMethod'];
+      }
+    ) => {
+      const target = stateRef.current.paymentReviewQueue.find((q) => q.id === id);
+      const res = await dispatchAction('acceptTransaction', { id, edits });
+      if (res.ok) {
+        const merchant = edits?.merchant || target?.merchant || 'Transaction';
+        const amount = edits?.amount ?? target?.amount ?? 0;
+        showToast(`Recorded ₹${amount} at ${merchant}`, { undoEntryId: res.undoEntryId });
+      }
+    },
+    [dispatchAction, showToast]
+  );
+
+  const dismissTransaction = useCallback(
+    async (id: string) => {
+      const res = await dispatchAction('dismissTransaction', { id });
+      if (res.ok) {
+        showToast('Dismissed detected bank transaction', { undoEntryId: res.undoEntryId });
+      }
+    },
+    [dispatchAction, showToast]
+  );
+
+  const queueParsedBankAlert = useCallback(
+    async (params: {
+      emailId: string;
+      from: string;
+      subject: string;
+      snippet: string;
+      timestampUtc: string;
+      amount: number;
+      merchant: string;
+      category: string;
+      paymentMethod: PaymentItem['paymentMethod'];
+      direction: 'debit' | 'credit';
+      parsedBy: 'regex' | 'ai';
+      confidence: 'high' | 'low';
+    }): Promise<boolean> => {
+      const [payMod, mailMod] = await Promise.all([
+        import('../lib/payments'),
+        import('../lib/emailDigest'),
+      ]);
+      const snap = stateRef.current;
+      const dup = payMod.findDuplicatePayment({
+        emailId: params.emailId,
+        amount: params.amount,
+        merchant: params.merchant,
+        timestampUtc: params.timestampUtc,
+        payments: snap.payments,
+        paymentReviewQueue: snap.paymentReviewQueue,
+        processedPaymentEmailIds: snap.processedPaymentEmailIds ?? [],
+        timeZone: snap.profile.timeZone,
+      });
+      if (dup.hardSkip) return false;
+
+      const reviewItem: PaymentReviewItem = {
+        id: `payrev_${params.emailId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28)}_${Date.now().toString(36)}`,
+        emailId: params.emailId,
+        amount: params.amount,
+        merchant: params.merchant,
+        category: params.category,
+        paymentMethod: params.paymentMethod,
+        timestampUtc: params.timestampUtc,
+        snippet: mailMod.sanitizePlainText(params.snippet || params.subject, 220),
+        from: mailMod.sanitizePlainText(params.from, 140),
+        direction: params.direction,
+        parsedBy: params.parsedBy,
+        confidence: params.confidence,
+        ...(dup.duplicateOfId ? { possibleDuplicateOfId: dup.duplicateOfId } : {}),
+      };
+      void dispatchAction('paymentReview.add', { item: reviewItem });
+      return true;
+    },
+    [dispatchAction]
+  );
+
+  const scanBankAlertEmails = useCallback(
+    async (opts?: { forceRefresh?: boolean }) => {
+      const token = getLoadedAccessToken();
+      if (!token) {
+        return {
+          scanned: 0,
+          queued: 0,
+          regexParsed: 0,
+          aiParsed: 0,
+          error: 'Sign in with Google to scan read-only bank alert emails, or paste an alert below.',
+        };
+      }
+      setIsScanningBankAlerts(true);
+      const [gws, payMod] = await Promise.all([
+        import('./googleWorkspace'),
+        import('../lib/payments'),
+      ]);
+      try {
+        const snap = stateRef.current;
+        const bankSenders =
+          snap.profile.bankSenderWhitelist && snap.profile.bankSenderWhitelist.length > 0
+            ? snap.profile.bankSenderWhitelist
+            : payMod.DEFAULT_BANK_SENDER_WHITELIST;
+        const headersResult = await gws.fetchGmailDigestHeaders(token, {
+          whitelist: bankSenders,
+          daysWindow: snap.profile.emailDigestDays ?? 14,
+          includeBankAlerts: true,
+          bankSenders,
+          existingDigest: snap.emailDigest,
+          forceRefresh: opts?.forceRefresh,
+          maxResults: 25,
+        });
+        setGmailAccessError(null);
+
+        const processedSet = new Set(snap.processedPaymentEmailIds ?? []);
+        const candidates = headersResult.items.filter(
+          (item) =>
+            !processedSet.has(item.id) &&
+            payMod.isConfiguredBankAlertSender(item.from, item.subject, bankSenders)
+        );
+
+        let queued = 0;
+        let regexParsed = 0;
+        let aiParsed = 0;
+
+        for (const msg of candidates.slice(0, 15)) {
+          // Fetch body ephemerally; never persisted
+          let bodyText = msg.snippet;
+          try {
+            const plain = await gws.fetchSingleEmailPlainBody(token, msg.id);
+            if (plain) bodyText = plain;
+          } catch {
+            // Fall back to snippet if body fetch fails
+          }
+
+          // 1. Local deterministic regex parser FIRST (zero AI cost)
+          const parsedLocal = payMod.parseBankAlertEmail({
+            from: msg.from,
+            subject: msg.subject,
+            bodyText,
+            merchantCategoryMemory: stateRef.current.profile.merchantCategoryMemory,
+          });
+          if (parsedLocal) {
+            regexParsed += 1;
+            if (
+              await queueParsedBankAlert({
+                emailId: msg.id,
+                from: msg.from,
+                subject: msg.subject,
+                snippet: msg.snippet || msg.subject,
+                timestampUtc: msg.dateUtc,
+                amount: parsedLocal.amount,
+                merchant: parsedLocal.merchant,
+                category: parsedLocal.category,
+                paymentMethod: parsedLocal.paymentMethod,
+                direction: parsedLocal.direction,
+                parsedBy: 'regex',
+                confidence: parsedLocal.confidence,
+              })
+            ) {
+              queued += 1;
+            }
+            continue;
+          }
+
+          // 2. AI fallback ONLY when regex did not match
+          try {
+            const authHeaders = await getServerAuthHeaders();
+            const res = await fetch('/api/ai/email-extract', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...authHeaders },
+              body: JSON.stringify({
+                mode: 'payment',
+                from: msg.from,
+                subject: msg.subject,
+                bodyText: bodyText.slice(0, 1800),
+              }),
+            });
+            if (res.ok) {
+              const raw = await res.json();
+              const parsedAi = payMod.BankAlertAiResponseSchema.safeParse({
+                isTransaction: Boolean(raw?.amount && Number(raw.amount) > 0),
+                amount: typeof raw?.amount === 'number' ? raw.amount : Number(raw?.amount || 0) || null,
+                merchant: raw?.merchant ?? null,
+                category: raw?.category ?? null,
+                paymentMethod: raw?.paymentMethod ?? 'UPI',
+                direction: raw?.direction === 'credit' ? 'credit' : 'debit',
+                confidence: raw?.confidence === 'high' ? 'high' : 'low',
+              });
+              if (parsedAi.success && parsedAi.data.isTransaction && parsedAi.data.amount) {
+                aiParsed += 1;
+                const merchant = parsedAi.data.merchant || 'Merchant';
+                const cat =
+                  parsedAi.data.category ||
+                  payMod.lookupMerchantCategory(
+                    merchant,
+                    stateRef.current.profile.merchantCategoryMemory,
+                    parsedAi.data.direction
+                  );
+                if (
+                  await queueParsedBankAlert({
+                    emailId: msg.id,
+                    from: msg.from,
+                    subject: msg.subject,
+                    snippet: msg.snippet || msg.subject,
+                    timestampUtc: msg.dateUtc,
+                    amount: parsedAi.data.amount,
+                    merchant,
+                    category: cat,
+                    paymentMethod: parsedAi.data.paymentMethod ?? 'UPI',
+                    direction: parsedAi.data.direction,
+                    parsedBy: 'ai',
+                    confidence: parsedAi.data.confidence,
+                  })
+                ) {
+                  queued += 1;
+                }
+              }
+            }
+          } catch {
+            // AI fallback failed cleanly; skip without crashing
+          }
+        }
+
+        if (queued > 0) {
+          showToast(
+            `Found ${queued} transaction${queued === 1 ? '' : 's'} to review (${regexParsed} local regex${aiParsed > 0 ? `, ${aiParsed} AI` : ''}).`
+          );
+        } else {
+          showToast(`Scanned ${candidates.length} bank alert email${candidates.length === 1 ? '' : 's'} — nothing new to review.`);
+        }
+        return { scanned: candidates.length, queued, regexParsed, aiParsed };
+      } catch (err) {
+        if (err instanceof gws.WorkspaceAuthError) {
+          setGmailAccessError({ reason: err.reason, message: err.message });
+          return { scanned: 0, queued: 0, regexParsed: 0, aiParsed: 0, error: err.message };
+        }
+        const msg = err instanceof Error ? err.message : 'Bank alert scan failed.';
+        return { scanned: 0, queued: 0, regexParsed: 0, aiParsed: 0, error: msg };
+      } finally {
+        setIsScanningBankAlerts(false);
+      }
+    },
+    [getServerAuthHeaders, queueParsedBankAlert, showToast]
+  );
+
+  const parsePastedBankAlertText = useCallback(
+    async (text: string, from = 'Pasted Bank Alert') => {
+      const [payMod, mailMod] = await Promise.all([
+        import('../lib/payments'),
+        import('../lib/emailDigest'),
+      ]);
+      const clean = mailMod.sanitizePlainText(text, 2000);
+      if (clean.length < 8) {
+        return { ok: false, queued: 0, error: 'Paste a bank or UPI alert message first.' };
+      }
+      const pasteId = `paste_bank_${Date.now().toString(36)}`;
+      const nowIso = new Date().toISOString();
+      const parsedLocal = payMod.parseBankAlertEmail({
+        from,
+        subject: 'Bank Alert',
+        bodyText: clean,
+        merchantCategoryMemory: stateRef.current.profile.merchantCategoryMemory,
+      });
+      if (parsedLocal) {
+        const added = await queueParsedBankAlert({
+          emailId: pasteId,
+          from,
+          subject: 'Pasted Bank Alert',
+          snippet: clean.slice(0, 180),
+          timestampUtc: nowIso,
+          amount: parsedLocal.amount,
+          merchant: parsedLocal.merchant,
+          category: parsedLocal.category,
+          paymentMethod: parsedLocal.paymentMethod,
+          direction: parsedLocal.direction,
+          parsedBy: 'regex',
+          confidence: parsedLocal.confidence,
+        });
+        if (added) {
+          showToast(`Parsed ₹${parsedLocal.amount} (${parsedLocal.merchant}) locally — review below.`);
+        }
+        return { ok: true, queued: added ? 1 : 0, parsedBy: 'regex' as const };
+      }
+
+      try {
+        const authHeaders = await getServerAuthHeaders();
+        const res = await fetch('/api/ai/email-extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({
+            mode: 'payment',
+            from,
+            subject: 'Pasted Bank Alert',
+            bodyText: clean,
+          }),
+        });
+        if (!res.ok) {
+          return {
+            ok: false,
+            queued: 0,
+            error: 'Could not match a standard Indian bank format locally and AI fallback is unavailable.',
+          };
+        }
+        const raw = await res.json();
+        const parsedAi = payMod.BankAlertAiResponseSchema.safeParse({
+          isTransaction: Boolean(raw?.amount && Number(raw.amount) > 0),
+          amount: typeof raw?.amount === 'number' ? raw.amount : Number(raw?.amount || 0) || null,
+          merchant: raw?.merchant ?? null,
+          category: raw?.category ?? null,
+          paymentMethod: raw?.paymentMethod ?? 'UPI',
+          direction: raw?.direction === 'credit' ? 'credit' : 'debit',
+          confidence: raw?.confidence === 'high' ? 'high' : 'low',
+        });
+        if (!parsedAi.success || !parsedAi.data.isTransaction || !parsedAi.data.amount) {
+          return { ok: false, queued: 0, error: 'No transaction amount detected in that text.' };
+        }
+        const merchant = parsedAi.data.merchant || 'Merchant';
+        const added = await queueParsedBankAlert({
+          emailId: pasteId,
+          from,
+          subject: 'Pasted Bank Alert',
+          snippet: clean.slice(0, 180),
+          timestampUtc: nowIso,
+          amount: parsedAi.data.amount,
+          merchant,
+          category:
+            parsedAi.data.category ||
+            payMod.lookupMerchantCategory(
+              merchant,
+              stateRef.current.profile.merchantCategoryMemory,
+              parsedAi.data.direction
+            ),
+          paymentMethod: parsedAi.data.paymentMethod ?? 'UPI',
+          direction: parsedAi.data.direction,
+          parsedBy: 'ai',
+          confidence: parsedAi.data.confidence,
+        });
+        if (added) {
+          showToast(`Extracted ₹${parsedAi.data.amount} (${merchant}) via AI — review below.`);
+        }
+        return { ok: true, queued: added ? 1 : 0, parsedBy: 'ai' as const };
+      } catch {
+        return { ok: false, queued: 0, error: 'Could not parse bank alert text.' };
+      }
+    },
+    [getServerAuthHeaders, queueParsedBankAlert, showToast]
+  );
+
   const saveRecurringDue = useCallback(
     async (due: RecurringDue) => {
       await dispatchAction('recurringDue.save', { due });
     },
     [dispatchAction]
+  );
+
+  const markRecurringDuePaid = useCallback(
+    async (dueId: string) => {
+      const existing = stateRef.current.recurringDues.find((d) => d.id === dueId);
+      if (!existing) return;
+      const nowIso = new Date().toISOString();
+      const { computeNextDueDateLocal } = await import('../lib/payments');
+      const nextDueDate = computeNextDueDateLocal(
+        existing.dueDateLocal,
+        existing.frequency ?? 'monthly',
+        existing.frequencyDays
+      );
+      const res = await dispatchAction('recurringDue.save', {
+        due: {
+          ...existing,
+          dueDateLocal: nextDueDate,
+          paid: false,
+          lastPaidAtUtc: nowIso,
+        },
+      });
+      if (res.ok) {
+        showToast(`Marked "${existing.title}" paid · Next due ${nextDueDate}`, {
+          undoEntryId: res.undoEntryId,
+        });
+      }
+    },
+    [dispatchAction, showToast]
   );
 
   const deleteRecurringDue = useCallback(
@@ -1376,6 +2151,304 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     },
     [dispatchAction]
   );
+
+  // S5a: Read-only Gmail digest pull (headers first, 15-min TTL, newsletter filter, <=10 batched AI call, discard bodies)
+  const pullGmailDigest = useCallback(
+    async (opts?: { forceRefresh?: boolean }) => {
+      const token = getLoadedAccessToken();
+      if (!token) {
+        if (user) {
+          setGmailAccessError({
+            reason: 'token_expired',
+            message:
+              'Your Google session expired. Tap Reconnect Google to refresh read-only Gmail access, or use Paste Email Text below.',
+          });
+        }
+        return {
+          fetchedHeaders: 0,
+          skippedNewsletters: 0,
+          queuedItems: 0,
+          error: 'Sign in with Google to refresh your read-only Gmail digest, or paste email text below.',
+        };
+      }
+
+      setIsPullingEmails(true);
+      setSyncStatus((s) => ({ ...s, gmail: { state: 'syncing' } }));
+      const [gws, mailMod] = await Promise.all([
+        import('./googleWorkspace'),
+        import('../lib/emailDigest'),
+      ]);
+      try {
+        const snap = stateRef.current;
+        const headersRes = await gws.fetchGmailDigestHeaders(token, {
+          whitelist: snap.profile.collegeSenderWhitelist,
+          daysWindow: snap.profile.emailDigestDays ?? 14,
+          includeBankAlerts: false,
+          existingDigest: snap.emailDigest,
+          forceRefresh: opts?.forceRefresh,
+          maxResults: 25,
+        });
+
+        setGmailAccessError(null);
+        setEmailDigest(headersRes.items);
+        setSyncStatus((s) => ({
+          ...s,
+          gmail: { state: 'ok', lastSyncedAtUtc: new Date().toISOString() },
+        }));
+
+        const processedSet = new Set(snap.processedEmailIds ?? []);
+        const queuedMsgSet = new Set((snap.emailReviewQueue ?? []).map((q) => q.messageId));
+        const toAnalyze = headersRes.items.filter(
+          (item) =>
+            item.senderCategory !== 'Bank/UPI' &&
+            !processedSet.has(item.id) &&
+            !queuedMsgSet.has(item.id)
+        );
+
+        let queuedItems = 0;
+        const newlyProcessedIds: string[] = [];
+        const newReviewItems: EmailReviewItem[] = [];
+
+        if (toAnalyze.length > 0) {
+          const authHeaders = await getServerAuthHeaders();
+          const batches = mailMod.chunkEmailsForBatch(toAnalyze, 10);
+          for (const batch of batches) {
+            // Fetch plain-text bodies ONLY for whitelisted unprocessed messages; discard immediately after AI call
+            const payloadEmails = await Promise.all(
+              batch.map(async (msg) => {
+                let bodyText = msg.snippet;
+                try {
+                  const plain = await gws.fetchSingleEmailPlainBody(token, msg.id);
+                  if (plain) bodyText = plain;
+                } catch {
+                  // Fall back to Gmail snippet
+                }
+                return {
+                  messageId: msg.id,
+                  from: msg.from,
+                  subject: msg.subject,
+                  receivedAtUtc: msg.dateUtc,
+                  bodyText: mailMod.sanitizePlainText(bodyText, 2400),
+                };
+              })
+            );
+
+            const res = await fetch('/api/ai/email-digest-batch', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...authHeaders },
+              body: JSON.stringify({
+                timeZone: snap.profile.timeZone,
+                courses: snap.courses.map((c) => ({
+                  id: c.id,
+                  code: c.code,
+                  name: c.name,
+                  professorEmail: c.professorEmail,
+                })),
+                emails: payloadEmails,
+              }),
+            });
+
+            if (res.ok) {
+              const rawJson = await res.json();
+              const parsed = mailMod.EmailDigestBatchResponseSchema.safeParse(rawJson);
+              if (parsed.success) {
+                const headerById = new Map(batch.map((m) => [m.id, m]));
+                for (const extracted of parsed.data.items) {
+                  if (!extracted.actionable) continue;
+                  const hdr = headerById.get(extracted.messageId);
+                  if (!hdr) continue;
+                  const reviewItem = mailMod.buildEmailReviewItemFromExtraction({
+                    extracted,
+                    from: hdr.from,
+                    subject: hdr.subject,
+                    receivedAtUtc: hdr.dateUtc,
+                    courses: snap.courses,
+                    tasks: snap.tasks,
+                    academicEvents: snap.academicEvents,
+                    emailReviewQueue: [...(snap.emailReviewQueue ?? []), ...newReviewItems],
+                    processedEmailIds: snap.processedEmailIds ?? [],
+                  });
+                  if (!reviewItem.duplicateOf) {
+                    newReviewItems.push(reviewItem);
+                    queuedItems += 1;
+                  }
+                }
+                for (const m of batch) {
+                  newlyProcessedIds.push(m.id);
+                }
+              }
+            }
+          }
+        }
+
+        if (newReviewItems.length > 0 || newlyProcessedIds.length > 0) {
+          const nextQueue = [...newReviewItems, ...(stateRef.current.emailReviewQueue ?? [])];
+          const nextProcessed = Array.from(
+            new Set([...(stateRef.current.processedEmailIds ?? []), ...newlyProcessedIds])
+          ).slice(-300);
+          applyStatePatch({
+            emailReviewQueue: nextQueue,
+            processedEmailIds: nextProcessed,
+          });
+        }
+
+        return {
+          fetchedHeaders: headersRes.items.length,
+          skippedNewsletters: headersRes.skippedNewsletters,
+          queuedItems,
+          cached: headersRes.fromCache,
+        };
+      } catch (err) {
+        if (err instanceof gws.WorkspaceAuthError) {
+          setGmailAccessError({ reason: err.reason, message: err.message });
+          if (err.reason === 'token_expired') {
+            setTokenExpiredNotice(true);
+            setHasGoogleToken(false);
+          }
+          setSyncStatus((s) => ({ ...s, gmail: { state: 'error', errorMessage: err.message } }));
+          return { fetchedHeaders: 0, skippedNewsletters: 0, queuedItems: 0, error: err.message };
+        }
+        const msg = err instanceof Error ? err.message : 'Failed to refresh Gmail digest.';
+        setSyncStatus((s) => ({ ...s, gmail: { state: 'error', errorMessage: msg } }));
+        return { fetchedHeaders: 0, skippedNewsletters: 0, queuedItems: 0, error: msg };
+      } finally {
+        setIsPullingEmails(false);
+      }
+    },
+    [applyStatePatch, getServerAuthHeaders, user]
+  );
+
+  // Non-blocking deferred email digest refresh on app open (respects 15-min TTL & emailAutoRefresh setting)
+  useEffect(() => {
+    if (!hasGoogleToken || !isOnline || profile.emailAutoRefresh === false) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const timer = window.setTimeout(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        void pullGmailDigest({ forceRefresh: false });
+      }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [hasGoogleToken, isOnline, profile.emailAutoRefresh, pullGmailDigest]);
+
+  const extractPastedEmailText = useCallback(
+    async (input: { from?: string; subject?: string; bodyText: string }) => {
+      const mailMod = await import('../lib/emailDigest');
+      const cleanBody = mailMod.sanitizePlainText(input.bodyText, 2400);
+      if (cleanBody.length < 10) {
+        return { ok: false, queued: 0, error: 'Paste at least a sentence of the email first.' };
+      }
+      const pasteId = `paste_${Date.now().toString(36)}`;
+      const nowIso = new Date().toISOString();
+      const from = mailMod.sanitizePlainText(input.from || 'Pasted College Email', 160);
+      const subject = mailMod.sanitizePlainText(input.subject || 'Pasted Email', 200);
+      const snap = stateRef.current;
+
+      try {
+        const authHeaders = await getServerAuthHeaders();
+        const res = await fetch('/api/ai/email-digest-batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({
+            timeZone: snap.profile.timeZone,
+            courses: snap.courses.map((c) => ({
+              id: c.id,
+              code: c.code,
+              name: c.name,
+              professorEmail: c.professorEmail,
+            })),
+            emails: [
+              {
+                messageId: pasteId,
+                from,
+                subject,
+                receivedAtUtc: nowIso,
+                bodyText: cleanBody,
+              },
+            ],
+          }),
+        });
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          return {
+            ok: false,
+            queued: 0,
+            error:
+              typeof errBody?.error === 'string'
+                ? errBody.error
+                : 'Email extraction failed (check server AI configuration).',
+          };
+        }
+        const rawJson = await res.json();
+        const parsed = mailMod.EmailDigestBatchResponseSchema.safeParse(rawJson);
+        if (!parsed.success) {
+          return { ok: false, queued: 0, error: 'AI returned an invalid extraction payload.' };
+        }
+        const newItems: EmailReviewItem[] = [];
+        for (const extracted of parsed.data.items) {
+          if (!extracted.actionable) continue;
+          const reviewItem = mailMod.buildEmailReviewItemFromExtraction({
+            extracted,
+            from,
+            subject,
+            receivedAtUtc: nowIso,
+            courses: snap.courses,
+            tasks: snap.tasks,
+            academicEvents: snap.academicEvents,
+            emailReviewQueue: [...(snap.emailReviewQueue ?? []), ...newItems],
+            processedEmailIds: snap.processedEmailIds ?? [],
+          });
+          newItems.push(reviewItem);
+        }
+        if (newItems.length > 0) {
+          applyStatePatch({
+            emailReviewQueue: [...newItems, ...(stateRef.current.emailReviewQueue ?? [])],
+          });
+          showToast(`Added ${newItems.length} item${newItems.length === 1 ? '' : 's'} to the Email Review Queue.`);
+          return { ok: true, queued: newItems.length };
+        }
+        showToast('No deadlines, exams, or fees found in that email.');
+        return { ok: true, queued: 0 };
+      } catch (err) {
+        return {
+          ok: false,
+          queued: 0,
+          error: err instanceof Error ? err.message : 'Failed to extract pasted email.',
+        };
+      }
+    },
+    [applyStatePatch, getServerAuthHeaders, showToast]
+  );
+
+  const acceptEmailItem = useCallback(
+    async (id: string, edits?: EmailReviewEdits) => {
+      const target = (stateRef.current.emailReviewQueue ?? []).find((e) => e.id === id);
+      const res = await dispatchAction('acceptEmailItem', { id, edits });
+      if (res.ok) {
+        showToast(`Added "${edits?.title || target?.title || 'email item'}" from Email Digest`, {
+          undoEntryId: res.undoEntryId,
+        });
+      }
+    },
+    [dispatchAction, showToast]
+  );
+
+  const dismissEmailItem = useCallback(
+    async (id: string) => {
+      const res = await dispatchAction('dismissEmailItem', { id });
+      if (res.ok) {
+        showToast('Dismissed email digest item', { undoEntryId: res.undoEntryId });
+      }
+    },
+    [dispatchAction, showToast]
+  );
+
+  const resetProcessedEmails = useCallback(() => {
+    applyStatePatch({
+      processedEmailIds: [],
+      processedPaymentEmailIds: [],
+    });
+    showToast('Reset processed email IDs. Next refresh will re-scan your selected date range.');
+  }, [applyStatePatch, showToast]);
 
   const linkCalendarEventToCourse = useCallback(
     (eventId: string, courseId: string) => {
@@ -1514,7 +2587,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       const executeWrite = async () => {
-        const calId = await ensureCadenceCalendar(token, profile.cadenceCalendarId, profile.timeZone);
+        const gws = await import('./googleWorkspace');
+        const calId = await gws.ensureCadenceCalendar(token, profile.cadenceCalendarId, profile.timeZone);
         if (calId !== profile.cadenceCalendarId) {
           await updateProfile({ cadenceCalendarId: calId });
         }
@@ -1528,7 +2602,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           existingEventId = recurringDues.find((x) => x.id === params.targetId)?.calendarEventId;
         }
 
-        const eventId = await upsertCadenceCalendarEvent(token, calId, {
+        const eventId = await gws.upsertCadenceCalendarEvent(token, calId, {
           eventId: existingEventId,
           summary: params.summary,
           description: params.description,
@@ -1606,7 +2680,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         actionLabel: 'Confirm Delete Alert',
         destructive: true,
         onConfirm: async () => {
-          await deleteCadenceCalendarEvent(token, profile.cadenceCalendarId!, params.calendarEventId);
+          const gws = await import('./googleWorkspace');
+          await gws.deleteCadenceCalendarEvent(token, profile.cadenceCalendarId!, params.calendarEventId);
           if (params.targetKind === 'task') {
             const t = tasks.find((x) => x.id === params.targetId);
             if (t) await saveTask({ ...t, calendarEventId: undefined });
@@ -1624,6 +2699,189 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [academicEvents, profile.cadenceCalendarId, recurringDues, saveAcademicEvent, saveRecurringDue, saveTask, showToast, tasks]
   );
 
+  // ---------------- S6a (X1–X6) Action Wrappers with Undo Toasts ----------------
+  const saveStudyBlock = useCallback(
+    async (block: StudyBlock) => {
+      const res = await dispatchAction('studyBlock.save', { block });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const deleteStudyBlock = useCallback(
+    async (blockId: string) => {
+      const res = await dispatchAction('studyBlock.delete', { blockId });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const logFocusSession = useCallback(
+    async (session: FocusSession) => {
+      const res = await dispatchAction('focusSession.log', { session });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const deleteFocusSession = useCallback(
+    async (sessionId: string) => {
+      const res = await dispatchAction('focusSession.delete', { sessionId });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const saveExamPrepPlan = useCallback(
+    async (plan: ExamPrepPlan) => {
+      const res = await dispatchAction('examPrep.save', { plan });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const saveCourseGradeRecord = useCallback(
+    async (record: CourseGradeRecord) => {
+      const res = await dispatchAction('courseGrade.save', { record });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const savePersonalReminder = useCallback(
+    async (reminder: PersonalReminder) => {
+      const res = await dispatchAction('personalReminder.save', { reminder });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const completePersonalReminder = useCallback(
+    async (reminderId: string, dateLocal?: string) => {
+      const res = await dispatchAction('personalReminder.complete', { reminderId, dateLocal });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const snoozePersonalReminder = useCallback(
+    async (reminderId: string, days?: number, untilDateLocal?: string) => {
+      const res = await dispatchAction('personalReminder.snooze', { reminderId, days, untilDateLocal });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const deletePersonalReminder = useCallback(
+    async (reminderId: string) => {
+      const res = await dispatchAction('personalReminder.delete', { reminderId });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const updateCourseContact = useCallback(
+    async (input: {
+      courseId: string;
+      professor?: string;
+      professorEmail?: string;
+      professorPhone?: string;
+      emailSubjectTemplate?: string;
+      officeHours?: CourseOfficeHour[];
+    }) => {
+      const res = await dispatchAction('course.updateContact', input);
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  // ---------------- S6b (X10, Customization Pack, X9, X8, X7) Routed Mutations ----------------
+  const updateDriveBackupMeta = useCallback(
+    async (meta: Partial<DriveBackupMeta>) => {
+      await dispatchAction('driveBackup.recordMeta', { meta });
+    },
+    [dispatchAction]
+  );
+
+  const updateUiPrefs = useCallback(
+    async (patch: Partial<UiPrefs>) => {
+      const res = await dispatchAction('uiPrefs.update', { patch });
+      if (res.ok && !('recentSearches' in patch)) {
+        showToast(res.summary, { undoEntryId: res.undoEntryId });
+      }
+    },
+    [dispatchAction, showToast]
+  );
+
+  const resetUiPrefs = useCallback(async () => {
+    const res = await dispatchAction('uiPrefs.reset', {});
+    if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+  }, [dispatchAction, showToast]);
+
+  const saveSplitPerson = useCallback(
+    async (person: SplitPerson) => {
+      const res = await dispatchAction('billSplit.savePerson', { person });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const saveSplitExpense = useCallback(
+    async (expense: SplitExpense) => {
+      const res = await dispatchAction('billSplit.saveExpense', { expense });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const deleteSplitExpense = useCallback(
+    async (expenseId: string) => {
+      const res = await dispatchAction('billSplit.deleteExpense', { expenseId });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const recordSplitSettlement = useCallback(
+    async (settlement: SplitSettlement) => {
+      const res = await dispatchAction('billSplit.recordSettlement', { settlement });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const saveWhiteboardNote = useCallback(
+    async (note: WhiteboardNote) => {
+      const res = await dispatchAction('whiteboardNote.save', { note });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const deleteWhiteboardNote = useCallback(
+    async (noteId: string) => {
+      const res = await dispatchAction('whiteboardNote.delete', { noteId });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const saveLectureRecap = useCallback(
+    async (recap: LectureRecap, keepAudio = false) => {
+      const res = await dispatchAction('lectureRecap.save', { recap, keepAudio });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
+  const deleteLectureRecap = useCallback(
+    async (recapId: string) => {
+      const res = await dispatchAction('lectureRecap.delete', { recapId });
+      if (res.ok) showToast(res.summary, { undoEntryId: res.undoEntryId });
+    },
+    [dispatchAction, showToast]
+  );
+
   // ---------------- L10: Sample Data Management ----------------
   const loadSampleWeek = useCallback(async () => {
     await dispatchAction('sampleData.loadWeek', {});
@@ -1635,61 +2893,303 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('Cleared all sample data.');
   }, [dispatchAction, showToast]);
 
-  // ---------------- S5: Schema-Versioned JSON Export & Import (Excludes Secrets) ----------------
-  const exportJsonBackup = useCallback((): CadenceBackupPayload => {
-    const { ownerId: _pO, ...cleanProfile } = profile;
-    const { ownerId: _tO, ...cleanTerm } = academicTerm;
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      exportedAtUtc: new Date().toISOString(),
-      profile: cleanProfile,
-      academicTerm: cleanTerm,
+  // ---------------- S5 + X10: Schema-Versioned JSON Export & Import (Excludes Secrets) ----------------
+  const exportJsonBackup = useCallback(
+    (opts?: { includeWhiteboardImages?: boolean }): CadenceBackupPayload => {
+      const includeImgs = opts?.includeWhiteboardImages ?? driveBackupMeta.includeWhiteboardImagesInBackup ?? false;
+      const { ownerId: _pO, ...cleanProfile } = profile;
+      const { ownerId: _tO, ...cleanTerm } = academicTerm;
+      const { ownerId: _uO, ...cleanUiPrefs } = uiPrefs;
+      const safeWhiteboardNotes = includeImgs
+        ? whiteboardNotes
+        : whiteboardNotes.map((n) => {
+            const { imageDataUrl: _omit, ...rest } = n;
+            return rest;
+          });
+      const safeRecaps = lectureRecaps.map((r) => {
+        if (r.audioKept) return r;
+        const { audioDataUrl: _omitAudio, ...rest } = r;
+        return rest;
+      });
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        exportedAtUtc: new Date().toISOString(),
+        profile: cleanProfile,
+        academicTerm: cleanTerm,
+        academicEvents,
+        dayOrderOverrides,
+        courses,
+        attendanceLogs,
+        tasks,
+        messSchedule,
+        gymDays,
+        workoutLogs,
+        payments,
+        paymentReviewQueue,
+        recurringDues,
+        dailyMetrics,
+        habits,
+        emailReviewQueue,
+        processedEmailIds,
+        processedPaymentEmailIds,
+        commandHistory,
+        studyBlocks,
+        focusSessions,
+        examPrepPlans,
+        courseGrades,
+        personalReminders,
+        uiPrefs: cleanUiPrefs,
+        driveBackupMeta,
+        splitPeople,
+        splitExpenses,
+        splitSettlements,
+        whiteboardNotes: safeWhiteboardNotes,
+        lectureRecaps: safeRecaps,
+      };
+    },
+    [
       academicEvents,
-      dayOrderOverrides,
-      courses,
+      academicTerm,
       attendanceLogs,
-      tasks,
-      messSchedule,
-      gymDays,
-      workoutLogs,
-      payments,
-      recurringDues,
-      dailyMetrics,
-      habits,
       commandHistory,
-    };
-  }, [academicEvents, academicTerm, attendanceLogs, commandHistory, courses, dailyMetrics, dayOrderOverrides, gymDays, habits, messSchedule, payments, profile, recurringDues, tasks, workoutLogs]);
+      courseGrades,
+      courses,
+      dailyMetrics,
+      dayOrderOverrides,
+      driveBackupMeta,
+      emailReviewQueue,
+      examPrepPlans,
+      focusSessions,
+      gymDays,
+      habits,
+      lectureRecaps,
+      messSchedule,
+      paymentReviewQueue,
+      payments,
+      personalReminders,
+      processedEmailIds,
+      processedPaymentEmailIds,
+      profile,
+      recurringDues,
+      splitExpenses,
+      splitPeople,
+      splitSettlements,
+      studyBlocks,
+      tasks,
+      uiPrefs,
+      whiteboardNotes,
+      workoutLogs,
+    ]
+  );
 
   const importJsonBackup = useCallback(
-    async (raw: unknown): Promise<{ ok: boolean; error?: string }> => {
+    async (
+      raw: unknown,
+      strategy: DriveRestoreStrategy = 'replace'
+    ): Promise<{ ok: boolean; error?: string }> => {
       if (!raw || typeof raw !== 'object') return { ok: false, error: 'Invalid JSON file.' };
-      const data = raw as Partial<CadenceBackupPayload>;
-      if (data.schemaVersion !== SCHEMA_VERSION) {
+      const incoming = raw as Partial<CadenceBackupPayload>;
+      if (incoming.schemaVersion !== SCHEMA_VERSION) {
         return {
           ok: false,
-          error: `Unsupported backup schemaVersion (${String(data.schemaVersion)}). Expected ${SCHEMA_VERSION}.`,
+          error: `Unsupported backup schemaVersion (${String(incoming.schemaVersion)}). Expected ${SCHEMA_VERSION}.`,
         };
       }
+      let data: Partial<CadenceBackupPayload> = incoming;
+      if (strategy === 'keep_newer') {
+        const { mergeBackupPayloads } = await import('../lib/driveBackup');
+        const currentBackup = exportJsonBackup({ includeWhiteboardImages: true });
+        data = mergeBackupPayloads(currentBackup, incoming as CadenceBackupPayload, 'keep_newer');
+      }
+
       if (data.profile) await updateProfile({ ...data.profile, ownerId });
       if (data.academicTerm) await updateAcademicTerm({ ...data.academicTerm, ownerId });
-      if (Array.isArray(data.academicEvents)) setAcademicEvents(data.academicEvents.map((e) => ({ ...e, ownerId })));
-      if (Array.isArray(data.dayOrderOverrides)) setDayOrderOverrides(data.dayOrderOverrides.map((o) => ({ ...o, ownerId })));
-      if (Array.isArray(data.courses)) setCourses(data.courses.map((c) => ({ ...c, ownerId })));
-      if (Array.isArray(data.attendanceLogs)) setAttendanceLogs(data.attendanceLogs.map((l) => ({ ...l, ownerId })));
-      if (Array.isArray(data.tasks)) setTasks(data.tasks.map((t) => ({ ...t, ownerId })));
-      if (data.messSchedule) setMessSchedule({ ...data.messSchedule, ownerId });
-      if (Array.isArray(data.gymDays)) setGymDays(data.gymDays.map((g) => ({ ...g, ownerId })));
-      if (Array.isArray(data.workoutLogs)) setWorkoutLogs(data.workoutLogs.map((w) => ({ ...w, ownerId })));
-      if (Array.isArray(data.payments)) setPayments(data.payments.map((p) => ({ ...p, ownerId })));
-      if (Array.isArray(data.recurringDues)) setRecurringDues(data.recurringDues.map((d) => ({ ...d, ownerId })));
-      if (Array.isArray(data.dailyMetrics)) setDailyMetrics(data.dailyMetrics.map((m) => ({ ...m, ownerId })));
-      if (Array.isArray(data.habits)) setHabits(data.habits.map((h) => ({ ...h, ownerId })));
+      const nextAcademicEvents = Array.isArray(data.academicEvents) ? data.academicEvents.map((e) => ({ ...e, ownerId })) : null;
+      const nextDayOrderOverrides = Array.isArray(data.dayOrderOverrides) ? data.dayOrderOverrides.map((o) => ({ ...o, ownerId })) : null;
+      const nextCourses = Array.isArray(data.courses) ? data.courses.map((c) => ({ ...c, ownerId })) : null;
+      const nextAttendanceLogs = Array.isArray(data.attendanceLogs) ? data.attendanceLogs.map((l) => ({ ...l, ownerId })) : null;
+      const nextTasks = Array.isArray(data.tasks) ? data.tasks.map((t) => ({ ...t, ownerId })) : null;
+      const nextMess = data.messSchedule ? { ...data.messSchedule, ownerId } : null;
+      const nextGymDays = Array.isArray(data.gymDays) ? data.gymDays.map((g) => ({ ...g, ownerId })) : null;
+      const nextWorkoutLogs = Array.isArray(data.workoutLogs) ? data.workoutLogs.map((w) => ({ ...w, ownerId })) : null;
+      const nextPayments = Array.isArray(data.payments) ? data.payments.map((p) => ({ ...p, ownerId })) : null;
+      const nextRecurringDues = Array.isArray(data.recurringDues) ? data.recurringDues.map((d) => ({ ...d, ownerId })) : null;
+      const nextDailyMetrics = Array.isArray(data.dailyMetrics) ? data.dailyMetrics.map((m) => ({ ...m, ownerId })) : null;
+      const nextHabits = Array.isArray(data.habits) ? data.habits.map((h) => ({ ...h, ownerId })) : null;
+      const nextStudyBlocks = Array.isArray(data.studyBlocks) ? data.studyBlocks.map((b) => ({ ...b, ownerId })) : null;
+      const nextFocusSessions = Array.isArray(data.focusSessions) ? data.focusSessions.map((s) => ({ ...s, ownerId })) : null;
+      const nextExamPrepPlans = Array.isArray(data.examPrepPlans) ? data.examPrepPlans.map((p) => ({ ...p, ownerId })) : null;
+      const nextCourseGrades = Array.isArray(data.courseGrades) ? data.courseGrades.map((g) => ({ ...g, ownerId })) : null;
+      const nextPersonalReminders = Array.isArray(data.personalReminders) ? data.personalReminders.map((r) => ({ ...r, ownerId })) : null;
+      const nextSplitPeople = Array.isArray(data.splitPeople) ? data.splitPeople.map((p) => ({ ...p, ownerId })) : null;
+      const nextSplitExpenses = Array.isArray(data.splitExpenses) ? data.splitExpenses.map((e) => ({ ...e, ownerId })) : null;
+      const nextSplitSettlements = Array.isArray(data.splitSettlements) ? data.splitSettlements.map((s) => ({ ...s, ownerId })) : null;
+      const nextWhiteboardNotes = Array.isArray(data.whiteboardNotes) ? data.whiteboardNotes.map((w) => ({ ...w, ownerId })) : null;
+      const nextLectureRecaps = Array.isArray(data.lectureRecaps) ? data.lectureRecaps.map((r) => ({ ...r, ownerId })) : null;
+
+      if (nextAcademicEvents) setAcademicEvents(nextAcademicEvents);
+      if (nextDayOrderOverrides) setDayOrderOverrides(nextDayOrderOverrides);
+      if (nextCourses) setCourses(nextCourses);
+      if (nextAttendanceLogs) setAttendanceLogs(nextAttendanceLogs);
+      if (nextTasks) setTasks(nextTasks);
+      if (nextMess) setMessSchedule(nextMess);
+      if (nextGymDays) setGymDays(nextGymDays);
+      if (nextWorkoutLogs) setWorkoutLogs(nextWorkoutLogs);
+      if (nextPayments) setPayments(nextPayments);
+      if (Array.isArray(data.paymentReviewQueue)) setPaymentReviewQueue(data.paymentReviewQueue);
+      if (nextRecurringDues) setRecurringDues(nextRecurringDues);
+      if (nextDailyMetrics) setDailyMetrics(nextDailyMetrics);
+      if (nextHabits) setHabits(nextHabits);
+      if (Array.isArray(data.emailReviewQueue)) setEmailReviewQueue(data.emailReviewQueue);
+      if (Array.isArray(data.processedEmailIds)) setProcessedEmailIds(data.processedEmailIds.slice(-300));
+      if (Array.isArray(data.processedPaymentEmailIds)) {
+        setProcessedPaymentEmailIds(data.processedPaymentEmailIds.slice(-300));
+      }
       if (Array.isArray(data.commandHistory)) setCommandHistory(data.commandHistory.slice(0, 50));
-      showToast('Backup restored successfully.');
+      if (nextStudyBlocks) setStudyBlocks(nextStudyBlocks);
+      if (nextFocusSessions) setFocusSessions(nextFocusSessions);
+      if (nextExamPrepPlans) setExamPrepPlans(nextExamPrepPlans);
+      if (nextCourseGrades) setCourseGrades(nextCourseGrades);
+      if (nextPersonalReminders) setPersonalReminders(nextPersonalReminders);
+      if (data.uiPrefs) {
+        const validatedPrefs = validateUiPrefs(data.uiPrefs, ownerId);
+        setUiPrefs(validatedPrefs);
+        void writeDocRef.current('settings', 'uiPrefs', validatedPrefs as unknown as Record<string, unknown>);
+      }
+      if (data.driveBackupMeta) {
+        const nextDrive = { ...createDefaultDriveBackupMeta(), ...data.driveBackupMeta };
+        setDriveBackupMeta(nextDrive);
+        void writeDocRef.current('settings', 'driveBackupMeta', nextDrive as unknown as Record<string, unknown>);
+      }
+      if (nextMess) {
+        void writeDocRef.current('settings', 'messSchedule', nextMess as unknown as Record<string, unknown>);
+      }
+      if (nextSplitPeople) setSplitPeople(nextSplitPeople);
+      if (nextSplitExpenses) setSplitExpenses(nextSplitExpenses);
+      if (nextSplitSettlements) setSplitSettlements(nextSplitSettlements);
+      if (nextWhiteboardNotes) setWhiteboardNotes(nextWhiteboardNotes);
+      if (nextLectureRecaps) setLectureRecaps(nextLectureRecaps);
+
+      // S8b (DEF-02): Persist restored collections to Firestore in chunked writeBatch (<= 450 ops/batch) when signed in
+      if (user) {
+        try {
+          const { fb, fs } = await loadFirebaseRuntime();
+          if (fb.isFirestoreAvailable) {
+            const toPersist: Array<{ col: string; items: Array<{ id?: string; dayOfWeek?: number; dateLocal?: string }> }> = [
+              { col: 'academicEvents', items: nextAcademicEvents ?? [] },
+              { col: 'dayOrderOverrides', items: nextDayOrderOverrides ?? [] },
+              { col: 'courses', items: nextCourses ?? [] },
+              { col: 'attendanceLogs', items: nextAttendanceLogs ?? [] },
+              { col: 'tasks', items: nextTasks ?? [] },
+              { col: 'gymDays', items: nextGymDays ?? [] },
+              { col: 'workoutLogs', items: nextWorkoutLogs ?? [] },
+              { col: 'payments', items: nextPayments ?? [] },
+              { col: 'recurringDues', items: nextRecurringDues ?? [] },
+              { col: 'dailyMetrics', items: nextDailyMetrics ?? [] },
+              { col: 'habits', items: nextHabits ?? [] },
+              { col: 'studyBlocks', items: nextStudyBlocks ?? [] },
+              { col: 'focusSessions', items: nextFocusSessions ?? [] },
+              { col: 'examPrepPlans', items: nextExamPrepPlans ?? [] },
+              { col: 'courseGrades', items: nextCourseGrades ?? [] },
+              { col: 'personalReminders', items: nextPersonalReminders ?? [] },
+              { col: 'splitPeople', items: nextSplitPeople ?? [] },
+              { col: 'splitExpenses', items: nextSplitExpenses ?? [] },
+              { col: 'splitSettlements', items: nextSplitSettlements ?? [] },
+              { col: 'whiteboardNotes', items: nextWhiteboardNotes ?? [] },
+              { col: 'lectureRecaps', items: nextLectureRecaps ?? [] },
+            ];
+            const ops: Array<{ col: string; id: string; doc: Record<string, unknown> }> = [];
+            for (const entry of toPersist) {
+              for (const item of entry.items) {
+                const docId =
+                  item.id ??
+                  (typeof item.dayOfWeek === 'number' ? String(item.dayOfWeek) : undefined) ??
+                  item.dateLocal;
+                if (docId) {
+                  ops.push({ col: entry.col, id: docId, doc: item as unknown as Record<string, unknown> });
+                }
+              }
+            }
+            for (let i = 0; i < ops.length; i += 450) {
+              const batch = fs.writeBatch(fb.db);
+              for (const op of ops.slice(i, i + 450)) {
+                batch.set(fs.doc(fb.db, 'users', user.uid, op.col, op.id), op.doc);
+              }
+              await batch.commit();
+            }
+          }
+        } catch (err) {
+          console.error('Failed to sync restored backup to Firestore:', err);
+        }
+      }
+
+      showToast(
+        strategy === 'keep_newer'
+          ? 'Backup merged (kept newer records by ID).'
+          : 'Backup restored successfully.'
+      );
       return { ok: true };
     },
-    [ownerId, showToast, updateAcademicTerm, updateProfile]
+    [exportJsonBackup, ownerId, showToast, updateAcademicTerm, updateProfile, user]
   );
+
+  // ---------------- X10: Google Drive Backup Runner + 24h Auto-Backup ----------------
+  const runDriveBackupNow = useCallback(
+    async (opts?: { silent?: boolean }): Promise<{ ok: boolean; fileName?: string; error?: string }> => {
+      const token = getLoadedAccessToken();
+      if (!token) {
+        const msg = 'Sign in with Google (Drive access) to back up to Google Drive, or download a local JSON copy.';
+        if (!opts?.silent) showToast(msg);
+        return { ok: false, error: msg };
+      }
+      try {
+        const { uploadDriveBackup } = await import('./driveBackupClient');
+        const payload = exportJsonBackup({
+          includeWhiteboardImages: driveBackupMeta.includeWhiteboardImagesInBackup,
+        });
+        const res = await uploadDriveBackup(token, payload, {
+          includeWhiteboardImages: driveBackupMeta.includeWhiteboardImagesInBackup,
+        });
+        await updateDriveBackupMeta({
+          lastBackupAtUtc: res.uploaded.createdTime,
+          lastBackupFileId: res.uploaded.fileId,
+          lastBackupFileName: res.uploaded.name,
+          recentBackups: res.allBackups,
+        });
+        if (!opts?.silent) {
+          showToast(`Backed up to Google Drive (${res.uploaded.name}).`);
+        }
+        return { ok: true, fileName: res.uploaded.name };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Google Drive backup failed.';
+        if (!opts?.silent) showToast(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [driveBackupMeta.includeWhiteboardImagesInBackup, exportJsonBackup, showToast, updateDriveBackupMeta]
+  );
+
+  // Auto-backup on app open if > 24h since last Drive backup
+  const autoDriveBackupRanRef = useRef(false);
+  useEffect(() => {
+    if (autoDriveBackupRanRef.current) return;
+    if (!hasGoogleToken || !isOnline || !isFeatureEnabled('driveBackupEnabled')) return;
+    if (!driveBackupMeta.autoBackupEnabled) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      if (cancelled || (typeof document !== 'undefined' && document.hidden)) return;
+      const { shouldRunAutoDriveBackup } = await import('../lib/driveBackup');
+      if (shouldRunAutoDriveBackup(driveBackupMeta.lastBackupAtUtc, new Date(), driveBackupMeta.autoBackupEnabled)) {
+        autoDriveBackupRanRef.current = true;
+        void runDriveBackupNow({ silent: true });
+      }
+    }, 2200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [driveBackupMeta, hasGoogleToken, isOnline, runDriveBackupNow]);
 
   // ---------------- S7 / B3: Delete All My Data ----------------
   const deleteAllUserData = useCallback(
@@ -1699,21 +3199,36 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // 1. Optionally delete entire dedicated Cadence Google Calendar (B3, S7)
       if (alsoDeleteCadenceCalendar && token && profile.cadenceCalendarId) {
         try {
-          await deleteEntireCadenceCalendar(token, profile.cadenceCalendarId);
+          const gws = await import('./googleWorkspace');
+          await gws.deleteEntireCadenceCalendar(token, profile.cadenceCalendarId);
         } catch {
           // Proceed even if calendar was already removed
         }
       }
 
-      // 2. Clear server-side Shortcut inbox
+      // 2. Unsubscribe this browser's Web Push subscription (best-effort)
+      try {
+        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = await reg?.pushManager?.getSubscription();
+          if (sub) {
+            await sub.unsubscribe();
+          }
+        }
+      } catch {
+        // Ignore when SW / PushManager unavailable
+      }
+
+      // 3. Clear server-side Shortcut inbox + /serverOnly/{uid}/docs/* (pushSubscriptions, alertState, reminderPlan)
       try {
         const headers = await getServerAuthHeaders();
-        await fetch('/api/inbox', { method: 'DELETE', headers });
+        await fetch('/api/account/delete-all', { method: 'DELETE', headers });
       } catch {
         // Ignore offline failure
       }
 
-      // 3. Delete Firestore documents if signed in
+      // 4. Delete Firestore documents if signed in (chunked at 450 ops/batch to stay strictly under Firestore's 500 limit)
+      const FIRESTORE_BATCH_LIMIT = 450;
       if (user && fb.isFirestoreAvailable) {
         const cols = [
           'settings',
@@ -1728,14 +3243,27 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           'recurringDues',
           'dailyMetrics',
           'habits',
+          'studyBlocks',
+          'focusSessions',
+          'examPrepPlans',
+          'courseGrades',
+          'personalReminders',
+          'splitPeople',
+          'splitExpenses',
+          'splitSettlements',
+          'whiteboardNotes',
+          'lectureRecaps',
         ];
         for (const colName of cols) {
           try {
             const snap = await fs.getDocs(fs.collection(fb.db, 'users', user.uid, colName));
             if (!snap.empty) {
-              const batch = fs.writeBatch(fb.db);
-              snap.docs.forEach((d) => batch.delete(d.ref));
-              await batch.commit();
+              for (let i = 0; i < snap.docs.length; i += FIRESTORE_BATCH_LIMIT) {
+                const chunk = snap.docs.slice(i, i + FIRESTORE_BATCH_LIMIT);
+                const batch = fs.writeBatch(fb.db);
+                chunk.forEach((d) => batch.delete(d.ref));
+                await batch.commit();
+              }
             }
           } catch (err) {
             fb.handleFirestoreError(err, fb.OperationType.DELETE, `users/${user.uid}/${colName}`, true);
@@ -1743,15 +3271,32 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       }
 
-      // 4. Revoke Google OAuth grant & sign out (S7)
+      // 5. Revoke Google OAuth grant & sign out (S7)
       await fb.revokeGoogleGrant();
       if (user) {
         await fb.logout();
       }
 
-      // 5. Wipe local storage and reset to clean empty state
+      // 6. Wipe IndexedDB voice recording queue and all cadence_* localStorage keys
+      try {
+        const { clearAllPendingVoiceRecordings } = await import('../lib/audioQueue');
+        await clearAllPendingVoiceRecordings();
+      } catch {
+        // Best-effort cleanup
+      }
+
       try {
         localStorage.removeItem(LOCAL_STORAGE_KEY);
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('cadence_')) {
+            keysToRemove.push(k);
+          }
+        }
+        for (const k of keysToRemove) {
+          localStorage.removeItem(k);
+        }
       } catch {}
 
       const freshProfile = { ...createDefaultProfile(localClientId), onboardingCompleted: true };
@@ -1776,8 +3321,24 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setHabits(createDefaultHabits(localClientId));
       setCalendarEvents([]);
       setEmailDigest([]);
+      setEmailReviewQueue([]);
+      setProcessedEmailIds([]);
+      setProcessedPaymentEmailIds([]);
+      setGmailAccessError(null);
       setClassroomCourses([]);
       setCommandHistory([]);
+      setStudyBlocks([]);
+      setFocusSessions([]);
+      setExamPrepPlans([]);
+      setCourseGrades([]);
+      setPersonalReminders([]);
+      setUiPrefs(createDefaultUiPrefs(localClientId));
+      setDriveBackupMeta(createDefaultDriveBackupMeta());
+      setSplitPeople([]);
+      setSplitExpenses([]);
+      setSplitSettlements([]);
+      setWhiteboardNotes([]);
+      setLectureRecaps([]);
       setActiveRestTimer(null);
       setActiveFocusTimer(null);
       setActiveWorkout(null);
@@ -1785,7 +3346,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setUser(null);
       undoStackRef.current.clear();
       setUndoStack([]);
-      showToast('All Cadence data, command history, capture token hashes, and Google grants have been removed.');
+      showToast('All Cadence local data, Firestore documents, push subscriptions, reminder plan, and Google grants have been removed.');
     },
     [getServerAuthHeaders, localClientId, profile.cadenceCalendarId, showToast, user]
   );
@@ -1813,8 +3374,26 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     habits,
     calendarEvents,
     emailDigest,
+    emailReviewQueue,
+    processedEmailIds,
+    processedPaymentEmailIds,
+    gmailAccessError,
+    isPullingEmails,
+    isScanningBankAlerts,
     classroomCourses,
     pendingShortcutExtracts,
+    studyBlocks,
+    focusSessions,
+    examPrepPlans,
+    courseGrades,
+    personalReminders,
+    uiPrefs,
+    driveBackupMeta,
+    splitPeople,
+    splitExpenses,
+    splitSettlements,
+    whiteboardNotes,
+    lectureRecaps,
     syncStatus,
     toastMessage,
     toastUndoEntryId,
@@ -1860,7 +3439,12 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     addPaymentReviewItem,
     approvePaymentReviewItem,
     dismissPaymentReviewItem,
+    acceptTransaction,
+    dismissTransaction,
+    scanBankAlertEmails,
+    parsePastedBankAlertText,
     saveRecurringDue,
+    markRecurringDuePaid,
     deleteRecurringDue,
     saveDailyMetric,
     saveHabit,
@@ -1868,6 +3452,11 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setAllHabitsForDate,
     deleteHabit,
     markEmailOpened,
+    pullGmailDigest,
+    extractPastedEmailText,
+    acceptEmailItem,
+    dismissEmailItem,
+    resetProcessedEmails,
     linkCalendarEventToCourse,
     navigateTo,
     setLayer,
@@ -1882,6 +3471,29 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     finishWorkout,
     scheduleCadenceAlert,
     removeCadenceAlert,
+    saveStudyBlock,
+    deleteStudyBlock,
+    logFocusSession,
+    deleteFocusSession,
+    saveExamPrepPlan,
+    saveCourseGradeRecord,
+    savePersonalReminder,
+    completePersonalReminder,
+    snoozePersonalReminder,
+    deletePersonalReminder,
+    updateCourseContact,
+    updateDriveBackupMeta,
+    runDriveBackupNow,
+    updateUiPrefs,
+    resetUiPrefs,
+    saveSplitPerson,
+    saveSplitExpense,
+    deleteSplitExpense,
+    recordSplitSettlement,
+    saveWhiteboardNote,
+    deleteWhiteboardNote,
+    saveLectureRecap,
+    deleteLectureRecap,
     loadSampleWeek,
     clearSampleData,
     exportJsonBackup,

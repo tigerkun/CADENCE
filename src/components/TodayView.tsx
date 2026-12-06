@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   BookOpen,
   Calendar,
   Check,
@@ -16,26 +17,45 @@ import {
   Mic,
   RefreshCw,
   RotateCcw,
+  Sparkles,
+  Trash2,
+  Users,
   Utensils,
 } from 'lucide-react';
 import {
   addDaysToLocalDate,
   buildMapsUrl,
+  dayOfWeekForLocalDate,
   formatInr,
   formatTimeDisplay,
   formatUtcForDisplay,
   getLocalDateParts,
   localWallClockToUtcIso,
 } from '../lib/dates';
+import { buildCourseMailtoUrl, getCoursesWithOfficeHoursToday } from '../lib/courseContacts';
+import {
+  buildGmailMessageUrl,
+  getDueSoonRecurringDues,
+  getTodayMessStatus,
+} from '../lib/todayLightHelpers';
+import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
 import {
   FITNESS_DISCLAIMER,
   computeRecoverySummary,
   selectBestExercisesForDay,
 } from '../lib/gymEngine';
-import { partitionAndRankTasks } from '../lib/priority';
-import { buildDailyTimeline, computeLiveBanner } from '../lib/timeline';
+import { listRemindersDueOnDate } from '../lib/personalReminders';
+import { partitionAndRankTasks, PRIORITY_PRESET_META } from '../lib/priority';
+import {
+  annotateTimelineTemporalStatus,
+  buildDailyTimeline,
+  computeLiveBanner,
+} from '../lib/timeline';
+import { formatTimeWithPref } from '../lib/uiPrefs';
 import { useCadence } from '../services/store';
-import { DEFAULT_GYM_EQUIPMENT, type AttendanceStatus } from '../types/cadence';
+import { DEFAULT_GYM_EQUIPMENT, type AttendanceStatus, type TodayCardId } from '../types/cadence';
+
+const StudyPlannerModal = lazy(() => import('./StudyPlannerModal'));
 
 interface TodayViewProps {
   onOpenVoiceCapture: (courseId?: string | null) => void;
@@ -54,6 +74,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     tokenExpiredNotice,
     isSigningIn,
     profile,
+    uiPrefs,
     academicTerm,
     courses,
     attendanceLogs,
@@ -64,9 +85,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
     gymDays,
     workoutLogs,
     payments,
+    recurringDues,
     dailyMetrics,
     calendarEvents,
     emailDigest,
+    emailReviewQueue,
+    studyBlocks,
+    personalReminders,
     syncStatus,
     signInWithGoogle,
     syncGoogleWorkspace,
@@ -74,8 +99,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
     saveTask,
     markTaskOpened,
     saveDailyMetric,
+    skipMeal,
     linkCalendarEventToCourse,
     startWorkout,
+    saveStudyBlock,
+    deleteStudyBlock,
+    completePersonalReminder,
+    snoozePersonalReminder,
     clearSampleData,
     showToast,
   } = useCadence();
@@ -83,6 +113,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [now, setNow] = useState(() => new Date());
   const [dayOffset, setDayOffset] = useState<0 | 1>(0);
   const [staleOpen, setStaleOpen] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [flags, setFlags] = useState(() => getFeatureFlags());
+
+  useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
 
   // Record time-to-useful-content once Today renders cached classes & tasks (used for automated perf checks; no UI telemetry)
   useEffect(() => {
@@ -112,7 +146,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [dayOffset, todayParts.dateLocal]
   );
 
-  const { activeRanked, staleOverdue } = useMemo(() => partitionAndRankTasks(tasks, now), [tasks, now]);
+  const { activeRanked, staleOverdue } = useMemo(
+    () => partitionAndRankTasks(tasks, now, uiPrefs.priorityPreset),
+    [tasks, now, uiPrefs.priorityPreset]
+  );
+  const priorityPresetMeta = PRIORITY_PRESET_META[uiPrefs.priorityPreset];
+  const isCardVisible = (cardId: TodayCardId) => !uiPrefs.hiddenTodayCards.includes(cardId);
+  const cardOrderStyle = (cardId: TodayCardId): React.CSSProperties => {
+    const idx = uiPrefs.todayCardOrder.indexOf(cardId);
+    return { order: idx >= 0 ? idx : 50 };
+  };
   const topTask = activeRanked[0]?.task;
 
   const timelineData = useMemo(
@@ -208,9 +251,62 @@ export const TodayView: React.FC<TodayViewProps> = ({
       .reduce((acc, p) => acc + p.amount, 0);
   }, [payments, profile.timeZone, todayParts.dateLocal]);
 
+  const dueSoonRecurring = useMemo(
+    () => getDueSoonRecurringDues(recurringDues, todayParts.dateLocal, 7),
+    [recurringDues, todayParts.dateLocal]
+  );
+
+  const todayMessStatus = useMemo(
+    () =>
+      getTodayMessStatus({
+        messSchedule,
+        dateLocal: selectedDateLocal,
+        now,
+        timeZone: profile.timeZone,
+        dietaryFilter: profile.messDietaryFilter ?? 'all',
+        favoriteDishes: profile.messFavoriteDishes ?? [],
+      }),
+    [
+      messSchedule,
+      now,
+      profile.messDietaryFilter,
+      profile.messFavoriteDishes,
+      profile.timeZone,
+      selectedDateLocal,
+    ]
+  );
+
+  const pendingEmailItems = useMemo(
+    () => emailReviewQueue.filter((e) => e.status === 'pending'),
+    [emailReviewQueue]
+  );
+  const pendingEmailCount = pendingEmailItems.length;
+  const newEmailCount = useMemo(
+    () => pendingEmailItems.filter((e) => !e.opened).length + emailDigest.filter((e) => !e.opened).length,
+    [emailDigest, pendingEmailItems]
+  );
+
   const hasSampleData = useMemo(
     () => courses.some((c) => c.isSample) || tasks.some((t) => t.isSample),
     [courses, tasks]
+  );
+
+  const selectedStudyBlocks = useMemo(
+    () =>
+      studyBlocks
+        .filter((b) => b.dateLocal === selectedDateLocal)
+        .sort((a, b) => a.startLocal.localeCompare(b.startLocal)),
+    [studyBlocks, selectedDateLocal]
+  );
+
+  const dueRemindersToday = useMemo(
+    () => listRemindersDueOnDate(personalReminders, selectedDateLocal),
+    [personalReminders, selectedDateLocal]
+  );
+
+  const officeHoursToday = useMemo(
+    () => getCoursesWithOfficeHoursToday(courses, dayOfWeekForLocalDate(selectedDateLocal)),
+    [courses, selectedDateLocal]
   );
 
   const handleQuickWater = async () => {
@@ -326,7 +422,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             {'mapsQuery' in liveBanner && liveBanner.mapsQuery && (
               <a
-                href={buildMapsUrl(liveBanner.mapsQuery)}
+                data-testid="open-in-maps-link"
+                href={buildMapsUrl(liveBanner.mapsQuery, { campusPrefix: profile.campusMapsPrefix })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
@@ -334,6 +431,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <MapPin className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
                 <span>Open in Maps</span>
               </a>
+            )}
+            {flags.planMyDayEnabled && (
+              <button
+                type="button"
+                data-testid="open-plan-my-day-btn"
+                onClick={() => setPlannerOpen(true)}
+                className="min-h-[44px] px-3.5 rounded-xl border border-[#2563EB]/40 bg-[#EFF6FF] dark:bg-[#172554]/50 text-[#1D4ED8] dark:text-[#93C5FD] text-xs font-semibold hover:opacity-90 inline-flex items-center gap-1.5"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Plan my day</span>
+              </button>
             )}
             <button
               type="button"
@@ -459,16 +567,48 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 Add courses in Timetable, configure your Mess Menu, or connect Google Calendar.
               </p>
             </div>
-          ) : (
-            <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
-              {timelineData.items.map((item) => {
+          ) : (() => {
+            const nowMin = todayParts.hour * 60 + todayParts.minute;
+            const temporal = annotateTimelineTemporalStatus(
+              timelineData.items,
+              nowMin,
+              dayOffset === 0
+            );
+
+            return (
+            <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]" data-testid="today-timeline-list">
+              {temporal.entries.map(({ item, temporalStatus, showNowNextMarker, markerLabel }) => {
                 const isCancelled = item.attendanceStatus === 'cancelled';
+                const isPast = temporalStatus === 'past';
+                const isNow = temporalStatus === 'now';
+                const isNext = temporalStatus === 'next';
 
                 return (
+                  <React.Fragment key={item.id}>
+                    {showNowNextMarker && (
+                      <div
+                        data-testid="timeline-now-next-marker"
+                        className="px-5 py-1.5 bg-[#EFF6FF] dark:bg-[#172554]/50 border-y border-[#2563EB]/30 flex items-center gap-2 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD]"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Now / Next · {formatTimeDisplay(temporal.nowTimeLocal)}</span>
+                        <span className="ml-auto font-mono text-[11px] uppercase tracking-wide">
+                          {markerLabel === 'Now' ? 'In Progress' : 'Up Next'}
+                        </span>
+                      </div>
+                    )}
                   <div
-                    key={item.id}
+                    data-testid={`timeline-item-${item.id}`}
+                    data-timeline-status={temporalStatus}
                     className={`px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 transition-colors ${
-                      isCancelled ? 'opacity-60' : ''
+                      isCancelled || isPast
+                        ? 'opacity-55 bg-[#F9FAFB]/70 dark:bg-[#10131B]/60'
+                        : isNow || isNext
+                          ? 'border-l-4 border-l-[#2563EB] bg-[#EFF6FF]/45 dark:bg-[#172554]/25'
+                          : ''
                     }`}
                   >
                     {/* Time Rail */}
@@ -485,7 +625,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span
                               className="w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ backgroundColor: item.color }}
@@ -498,6 +638,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             >
                               {item.title}
                             </h3>
+                            {isNow && (
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1D4ED8] dark:text-[#93C5FD]">
+                                · Now
+                              </span>
+                            )}
+                            {isNext && (
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1D4ED8] dark:text-[#93C5FD]">
+                                · Next
+                              </span>
+                            )}
                           </div>
 
                           <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -534,13 +684,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           </div>
                         </div>
 
-                        {item.mapsQuery && (
+                        {(item.mapsQuery || item.location) && (
                           <a
-                            href={buildMapsUrl(item.mapsQuery)}
+                            data-testid="open-in-maps-link"
+                            href={buildMapsUrl(item.mapsQuery || item.location || '', {
+                              campusPrefix: profile.campusMapsPrefix,
+                            })}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 shrink-0"
-                            title="Open location in Google Maps"
+                            title="Open in Maps"
                           >
                             <MapPin className="w-3.5 h-3.5" />
                             <span className="hidden sm:inline">Maps</span>
@@ -691,23 +844,234 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       )}
                     </div>
                   </div>
+                  </React.Fragment>
                 );
               })}
+              {temporal.allFinishedToday && (
+                <div
+                  data-testid="timeline-now-next-marker"
+                  className="px-5 py-2 bg-[#F6F7FA] dark:bg-[#0D0F14] border-t border-[#E4E7EF] dark:border-[#262B38] flex items-center gap-2 text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Now / Next · {formatTimeDisplay(temporal.nowTimeLocal)}</span>
+                  <span className="ml-auto font-mono text-[11px] uppercase tracking-wide">
+                    Day Complete
+                  </span>
+                </div>
+              )}
             </div>
-          )}
+            );
+          })()}
         </section>
 
-        {/* RIGHT COLUMN (5/12): Assignments Summary, Exam Countdown, Email Digest, Health & Spend */}
-        <div className="lg:col-span-5 space-y-5">
+        {/* RIGHT COLUMN (5/12): Assignments Summary, Study Blocks, Reminders, Office Hours, Exam Countdown, Email Digest, Health & Spend */}
+        <div className="lg:col-span-5 flex flex-col gap-5">
+          {/* X1: Planned Study Blocks for Selected Day */}
+          {flags.planMyDayEnabled && selectedStudyBlocks.length > 0 && isCardVisible('study_blocks') && (
+            <section
+              data-testid="today-study-blocks-card"
+              style={cardOrderStyle('study_blocks')}
+              className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                    <span>Planned Study Blocks ({selectedStudyBlocks.length})</span>
+                  </h2>
+                  <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                    Accepted blocks for {selectedDateLocal}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPlannerOpen(true)}
+                  className="min-h-[36px] px-2.5 text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                >
+                  Re-plan
+                </button>
+              </div>
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] text-xs">
+                {selectedStudyBlocks.map((blk) => (
+                  <div key={blk.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div
+                        className={`font-semibold text-[#111827] dark:text-[#F1F5F9] truncate ${
+                          blk.status === 'completed' ? 'line-through opacity-60' : ''
+                        }`}
+                      >
+                        {blk.title}
+                      </div>
+                      <div className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                        {formatTimeDisplay(blk.startLocal)}–{formatTimeDisplay(blk.endLocal)} ({blk.durationMinutes}m)
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void saveStudyBlock({
+                            ...blk,
+                            status: blk.status === 'completed' ? 'accepted' : 'completed',
+                          })
+                        }
+                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium text-[#15803D] dark:text-[#34D399]"
+                      >
+                        {blk.status === 'completed' ? 'Undo' : 'Done'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteStudyBlock(blk.id)}
+                        aria-label={`Remove study block ${blk.title}`}
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* X5: Personal Recurring Reminders Due Today (In-App Banner Only) */}
+          {flags.personalRemindersEnabled && dueRemindersToday.length > 0 && isCardVisible('reminders') && (
+            <section
+              data-testid="today-reminders-card"
+              style={cardOrderStyle('reminders')}
+              className="rounded-2xl bg-[#EFF6FF]/70 dark:bg-[#172554]/40 border border-[#2563EB]/30 p-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[#1D4ED8] dark:text-[#93C5FD] flex items-center gap-1.5">
+                  <Bell className="w-4 h-4" />
+                  <span>Reminders Due ({dueRemindersToday.length})</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('life', 'reminders')}
+                  className="text-xs font-medium text-[#1D4ED8] dark:text-[#93C5FD] hover:underline"
+                >
+                  Manage
+                </button>
+              </div>
+              <div className="divide-y divide-[#2563EB]/15 text-xs">
+                {dueRemindersToday.map((rem) => (
+                  <div key={rem.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                        {rem.title}
+                      </div>
+                      <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
+                        {rem.timeLocal ? formatTimeDisplay(rem.timeLocal) : 'Any time'} · In-app reminder only
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void completePersonalReminder(rem.id, selectedDateLocal)}
+                        className="min-h-[36px] px-2.5 rounded-lg bg-[#15803D] text-white text-[11px] font-semibold"
+                      >
+                        Done
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void snoozePersonalReminder(rem.id, 1, selectedDateLocal)}
+                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-[11px] font-medium"
+                      >
+                        +1d
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* X6: Office Hours Today Chips */}
+          {flags.courseContactsEnabled && officeHoursToday.length > 0 && isCardVisible('office_hours') && (
+            <section
+              data-testid="office-hours-today-card"
+              style={cardOrderStyle('office_hours')}
+              className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-[#059669] dark:text-[#34D399]" />
+                  <span>Office Hours Today</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('timetable', 'contacts')}
+                  className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                >
+                  All Contacts
+                </button>
+              </div>
+              <div className="space-y-2 text-xs">
+                {officeHoursToday.map(({ course, slots }) => {
+                  const mailto = buildCourseMailtoUrl(course);
+                  return (
+                    <div
+                      key={course.id}
+                      className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                          {course.code}
+                          {course.professor ? ` · ${course.professor}` : ''}
+                        </div>
+                        <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
+                          {slots
+                            .map((s) => `${s.startLocal}–${s.endLocal}${s.room ? ` (${s.room})` : ''}`)
+                            .join(', ')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {slots[0]?.room && (
+                          <a
+                            href={buildMapsUrl(slots[0].room, { campusPrefix: profile.campusMapsPrefix })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
+                          >
+                            <MapPin className="w-3 h-3" />
+                            <span>Maps</span>
+                          </a>
+                        )}
+                        {mailto && (
+                          <a
+                            href={mailto}
+                            className="min-h-[36px] px-2.5 rounded-lg bg-[#2563EB] text-white text-[11px] font-medium inline-flex items-center gap-1"
+                          >
+                            <Mail className="w-3 h-3" />
+                            <span>Email</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Today's Assignments Summary (Exact Priority Score + Visible Why Line L1) */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
+          {isCardVisible('assignments') && (
+          <section
+            data-testid="today-assignments-card"
+            style={cardOrderStyle('assignments')}
+            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden"
+          >
             <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
                   Today’s Assignments
                 </h2>
                 <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  {activeRanked.length} active · Ranked by exact 50/30/20 score
+                  {activeRanked.length} active · {priorityPresetMeta.label} ({priorityPresetMeta.weightsLabel})
                 </p>
               </div>
               <button
@@ -844,6 +1208,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
             )}
           </section>
+          )}
 
           {/* Next Exam Countdown (W2) */}
           {upcomingExams.length > 0 && (
@@ -879,14 +1244,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         <div className="font-mono text-sm font-bold tabular-nums text-[#B45309] dark:text-[#FBBF24]">
                           {daysLeft === 0 ? 'Today' : `${daysLeft}d`}
                         </div>
-                        {ex.mapsQuery && (
+                        {(ex.mapsQuery || ex.room) && (
                           <a
-                            href={buildMapsUrl(ex.mapsQuery)}
+                            data-testid="open-in-maps-link"
+                            href={buildMapsUrl(ex.mapsQuery || ex.room || '', {
+                              campusPrefix: profile.campusMapsPrefix,
+                            })}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-0.5"
                           >
-                            <span>Maps</span>
+                            <span>Open in Maps</span>
                             <ExternalLink className="w-2.5 h-2.5" />
                           </a>
                         )}
@@ -898,55 +1266,229 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </section>
           )}
 
-          {/* College Email Digest Preview (Pull-Only, S2) */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+          {/* Recurring Due-Soon Chip (S5b) */}
+          {dueSoonRecurring.length > 0 && (
+            <button
+              type="button"
+              data-testid="today-due-soon-chip"
+              onClick={() => onNavigateTab('life', 'payments')}
+              className="w-full text-left rounded-2xl bg-[#FEF3C7]/80 dark:bg-[#451A03]/70 border border-[#F59E0B]/40 px-4 py-3 flex items-center justify-between gap-3 hover:opacity-90 transition-opacity"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#B45309] dark:text-[#FBBF24]">
+                  {dueSoonRecurring.length} recurring due{dueSoonRecurring.length === 1 ? '' : 's'} coming up
+                </div>
+                <div className="text-xs text-[#92400E] dark:text-[#FDE68A] truncate">
+                  {dueSoonRecurring[0].due.title} · {formatInr(dueSoonRecurring[0].due.amount)} ·{' '}
+                  {dueSoonRecurring[0].daysUntilDue < 0
+                    ? `Overdue ${Math.abs(dueSoonRecurring[0].daysUntilDue)}d`
+                    : dueSoonRecurring[0].daysUntilDue === 0
+                      ? 'Due today'
+                      : `Due in ${dueSoonRecurring[0].daysUntilDue}d (${dueSoonRecurring[0].due.dueDateLocal})`}
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24] shrink-0" />
+            </button>
+          )}
+
+          {/* College Email Digest Card (S5a: pending review count, New badges, Open in Gmail) */}
+          {isCardVisible('email_digest') && (
+          <section
+            data-testid="today-email-digest-card"
+            style={cardOrderStyle('email_digest')}
+            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+          >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
-                <Mail className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
-                <span>College Email Digest</span>
-              </h2>
+              <div>
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                  <span>College Email Digest</span>
+                </h2>
+                <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                  {pendingEmailCount > 0
+                    ? `${pendingEmailCount} to review${newEmailCount > 0 ? ` · ${newEmailCount} new` : ''}`
+                    : `${emailDigest.length} recent header${emailDigest.length === 1 ? '' : 's'} · Read-only`}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('life', 'email')}
-                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                className="min-h-[36px] px-2 text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
               >
                 Open Digest
               </button>
             </div>
-            {emailDigest.length === 0 ? (
+            {pendingEmailItems.length > 0 ? (
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+                {pendingEmailItems.slice(0, 3).map((item) => (
+                  <div key={item.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                        {item.title}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!item.opened && (
+                          <span className="text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                            New
+                          </span>
+                        )}
+                        <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8] uppercase">
+                          {item.category.replace('_', ' ')}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-[#4B5563] dark:text-[#94A3B8] line-clamp-1">
+                      {item.summary}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                      <span className="truncate">
+                        {item.dateLocal ? `${item.dateLocal}${item.timeLocal ? ` · ${item.timeLocal}` : ''}` : item.from}
+                      </span>
+                      <a
+                        href={buildGmailMessageUrl(item.messageId)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-0.5 shrink-0"
+                      >
+                        <span>Open in Gmail</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : emailDigest.length === 0 ? (
               <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
                 {hasGoogleToken
                   ? 'No recent emails from your whitelisted college domains or professors.'
-                  : 'Connect Google to pull whitelisted college & professor announcements (pull-only, bodies never stored).'}
+                  : 'Connect Google for read-only college & professor digest, or paste an email in Life → Email.'}
               </p>
             ) : (
               <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
                 {emailDigest.slice(0, 3).map((em) => (
-                  <button
-                    key={em.id}
-                    type="button"
-                    onClick={() => onNavigateTab('life', 'email')}
-                    className="w-full text-left py-2.5 first:pt-0 last:pb-0 hover:opacity-80"
-                  >
+                  <div key={em.id} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
                     <div className="flex items-center justify-between gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
                       <span className="truncate font-medium text-[#111827] dark:text-[#F1F5F9]">
                         {em.senderCategory} · {em.from.split('<')[0].trim()}
                       </span>
-                      {!em.opened && (
-                        <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA] shrink-0">New</span>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {!em.opened && (
+                          <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">New</span>
+                        )}
+                        <a
+                          href={buildGmailMessageUrl(em.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                        >
+                          Open in Gmail
+                        </a>
+                      </div>
                     </div>
-                    <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9] truncate mt-0.5">
-                      {em.subject}
-                    </div>
-                    <div className="text-xs text-[#6B7280] dark:text-[#94A3B8] line-clamp-1">
-                      {em.snippet}
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('life', 'email')}
+                      className="w-full text-left hover:opacity-80"
+                    >
+                      <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
+                        {em.subject}
+                      </div>
+                      <div className="text-xs text-[#6B7280] dark:text-[#94A3B8] line-clamp-1">
+                        {em.snippet}
+                      </div>
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
           </section>
+          )}
+
+          {/* Today's Mess Meals Card (S5b: rotating menu, next-meal countdown, dietary filter, favorites, skip toggle) */}
+          {isCardVisible('mess_today') && (
+          <section
+            data-testid="today-mess-card"
+            style={cardOrderStyle('mess_today')}
+            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
+                  <Utensils className="w-4 h-4 text-[#15803D] dark:text-[#34D399]" />
+                  <span>{dayOffset === 0 ? 'Today’s Mess Menu' : 'Tomorrow’s Mess Menu'}</span>
+                </h2>
+                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  {todayMessStatus.weekLabel} · {todayMessStatus.countdownLabel}
+                  {profile.messDietaryFilter && profile.messDietaryFilter !== 'all'
+                    ? ` · Filter: ${profile.messDietaryFilter}`
+                    : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('gym_mess', 'mess')}
+                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline shrink-0"
+              >
+                Edit Menu
+              </button>
+            </div>
+            {todayMessStatus.isMessOff ? (
+              <p className="text-xs text-[#B45309] dark:text-[#FBBF24]">
+                Hostel mess is marked off / closed on {selectedDateLocal}.
+              </p>
+            ) : todayMessStatus.meals.length === 0 ? (
+              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                No mess meals configured for this day yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] text-xs">
+                {todayMessStatus.meals.map((entry) => (
+                  <div
+                    key={entry.meal.type}
+                    className={`py-2.5 first:pt-0 last:pb-0 space-y-1 ${entry.skipped ? 'opacity-60' : ''}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`font-semibold text-[#111827] dark:text-[#F1F5F9] ${entry.skipped ? 'line-through' : ''}`}>
+                          {entry.meal.type}
+                        </span>
+                        <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                          {formatTimeWithPref(entry.meal.startLocal, uiPrefs.timeFormat)}–{formatTimeWithPref(entry.meal.endLocal, uiPrefs.timeFormat)}
+                        </span>
+                        {entry.status === 'serving_now' && (
+                          <span className="text-[11px] font-semibold text-[#15803D] dark:text-[#34D399]">
+                            Serving
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`today-mess-skip-${entry.meal.type}`}
+                        onClick={() => void skipMeal(selectedDateLocal, entry.meal.type)}
+                        className="min-h-[32px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] shrink-0"
+                      >
+                        {entry.skipped ? 'Unskip' : 'Skip'}
+                      </button>
+                    </div>
+                    <p className="text-[#4B5563] dark:text-[#94A3B8]">
+                      {entry.visibleItems.length > 0
+                        ? entry.visibleItems
+                            .map((dish) => (entry.favoriteItems.includes(dish) ? `★ ${dish}` : dish))
+                            .join(', ')
+                        : 'No dishes match your dietary filter'}
+                      {entry.hiddenByDietCount > 0 && (
+                        <span className="text-[11px] text-[#6B7280]">
+                          {' '}
+                          (+{entry.hiddenByDietCount} hidden)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          )}
 
           {/* Today's Workout Focus (Deterministic Selection + Recovery Awareness) */}
           <section
@@ -1023,8 +1565,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </section>
 
           {/* Recovery & Today's Spend Card (14-Day Personal Baseline) */}
+          {isCardVisible('recovery_health') && (
           <section
             data-testid="today-recovery-card"
+            style={cardOrderStyle('recovery_health')}
             className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
@@ -1035,6 +1579,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
                   {recoverySummary.headline}
                 </p>
+                {recoverySummary.baselineProgressLabel && (
+                  <p
+                    data-testid="recovery-baseline-status"
+                    className="text-[11px] font-mono text-[#2563EB] dark:text-[#60A5FA] mt-0.5"
+                  >
+                    {recoverySummary.baselineProgressLabel}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -1051,7 +1603,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   {todayMetric?.sleepHours !== undefined ? `${todayMetric.sleepHours}h` : '—'}
                 </div>
                 <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-                  {recoverySummary.sleep.avg14d !== null ? `14d avg ${recoverySummary.sleep.avg14d}h` : 'Building baseline'}
+                  {recoverySummary.hasFull14DayBaseline && recoverySummary.sleep.avg14d !== null
+                    ? `14d avg ${recoverySummary.sleep.avg14d}h`
+                    : recoverySummary.baselineProgressLabel || 'Collecting data (0 of 14 days)'}
                 </div>
               </div>
               <div className="space-y-0.5">
@@ -1060,7 +1614,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   {todayMetric?.steps !== undefined ? todayMetric.steps.toLocaleString('en-IN') : '—'}
                 </div>
                 <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-                  {recoverySummary.steps.avg14d !== null ? `14d avg ${recoverySummary.steps.avg14d.toLocaleString('en-IN')}` : 'Building baseline'}
+                  {recoverySummary.hasFull14DayBaseline && recoverySummary.steps.avg14d !== null
+                    ? `14d avg ${recoverySummary.steps.avg14d.toLocaleString('en-IN')}`
+                    : recoverySummary.baselineProgressLabel || 'Collecting data (0 of 14 days)'}
                 </div>
               </div>
               <div className="space-y-0.5">
@@ -1069,7 +1625,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   {todayMetric?.restingHeartRateBpm !== undefined ? `${todayMetric.restingHeartRateBpm} bpm` : '—'}
                 </div>
                 <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-                  {recoverySummary.restingHr.avg14d !== null ? `14d avg ${recoverySummary.restingHr.avg14d} bpm` : 'Building baseline'}
+                  {recoverySummary.hasFull14DayBaseline && recoverySummary.restingHr.avg14d !== null
+                    ? `14d avg ${recoverySummary.restingHr.avg14d} bpm`
+                    : recoverySummary.baselineProgressLabel || 'Collecting data (0 of 14 days)'}
                 </div>
               </div>
               <div className="space-y-0.5">
@@ -1091,8 +1649,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </span>
             </p>
           </section>
+          )}
         </div>
       </div>
+
+      <Suspense fallback={null}>
+        {plannerOpen && flags.planMyDayEnabled && (
+          <StudyPlannerModal
+            mode="day"
+            initialDateLocal={selectedDateLocal}
+            onClose={() => setPlannerOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

@@ -82,6 +82,9 @@ export interface MetricVsBaseline {
 
 export interface RecoverySummary {
   dateLocal: string;
+  historyDays: number;
+  hasFull14DayBaseline: boolean;
+  baselineProgressLabel: string;
   sleep: MetricVsBaseline;
   steps: MetricVsBaseline;
   restingHr: MetricVsBaseline;
@@ -191,8 +194,29 @@ export function computeRecoverySummary(
     }
   }
 
+  const uniqueHistoryDates = new Set(
+    dailyMetrics
+      .filter(
+        (m) =>
+          m.dateLocal >= windowStart &&
+          m.dateLocal <= todayLocal &&
+          (typeof m.sleepHours === 'number' ||
+            typeof m.steps === 'number' ||
+            typeof m.restingHeartRateBpm === 'number')
+      )
+      .map((m) => m.dateLocal)
+  );
+  const historyDays = Math.min(14, uniqueHistoryDates.size);
+  const hasFull14DayBaseline = historyDays >= 14;
+  const baselineProgressLabel = hasFull14DayBaseline
+    ? '14-day baseline active'
+    : `Collecting data (${historyDays} of 14 days)`;
+
   return {
     dateLocal: todayLocal,
+    historyDays,
+    hasFull14DayBaseline,
+    baselineProgressLabel,
     sleep: { today: todaySleep, avg14d: sleepAvg, delta: sleepDelta, sampleDays: sleepVals.length, summary: sleepSummary },
     steps: { today: todaySteps, avg14d: stepsAvg, delta: stepsDelta, sampleDays: stepsVals.length, summary: stepsSummary },
     restingHr: { today: todayRhr, avg14d: rhrAvg, delta: rhrDelta, sampleDays: rhrVals.length, summary: rhrSummary },

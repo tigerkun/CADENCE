@@ -24,6 +24,7 @@ import {
   formatUtcForDisplay,
   validateAcademicEventFields,
 } from '../lib/dates';
+import { listRemindersDueOnDate } from '../lib/personalReminders';
 import type { CrunchBannerRange } from '../lib/semesterCalendar';
 import { useCadence } from '../services/store';
 import {
@@ -110,10 +111,14 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
     workoutLogs,
     messSchedule,
     calendarEvents,
+    studyBlocks,
+    personalReminders,
     setAttendanceStatus,
     saveTask,
     saveAcademicEvent,
     deleteAcademicEvent,
+    completePersonalReminder,
+    snoozePersonalReminder,
     showToast,
   } = useCadence();
 
@@ -238,10 +243,24 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
     showToast(`Added "${ev.title}" on ${dateLocal}.`);
   };
 
+  const dayStudyBlocks =
+    showHiddenLayers || layers.studyBlocks !== false
+      ? studyBlocks
+          .filter((b) => b.dateLocal === dateLocal)
+          .sort((a, b) => a.startLocal.localeCompare(b.startLocal))
+      : [];
+
+  const dayReminders =
+    showHiddenLayers || layers.reminders !== false
+      ? listRemindersDueOnDate(personalReminders, dateLocal)
+      : [];
+
   const hasAnyVisibleContent =
     allAcademicEventsForDay.length > 0 ||
     bundle.classes.length > 0 ||
     bundle.tasksDue.length > 0 ||
+    dayStudyBlocks.length > 0 ||
+    dayReminders.length > 0 ||
     bundle.gymDay !== null ||
     bundle.loggedWorkouts.length > 0 ||
     bundle.messMeals.length > 0 ||
@@ -393,17 +412,20 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                                 ev.endTimeLocal ? ` – ${formatTimeDisplay(ev.endTimeLocal)}` : ''
                               }`}
                         </span>
-                        {ev.room && (
+                        {(ev.mapsQuery || ev.room) && (
                           <>
                             <span aria-hidden="true">·</span>
                             <a
-                              href={buildMapsUrl(ev.mapsQuery || ev.room)}
+                              data-testid="open-in-maps-link"
+                              href={buildMapsUrl(ev.mapsQuery || ev.room || '', {
+                                campusPrefix: profile.campusMapsPrefix,
+                              })}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] hover:underline"
                             >
                               <MapPin className="w-3 h-3" />
-                              <span>{ev.room}</span>
+                              <span>{ev.room || 'Open in Maps'}</span>
                             </a>
                           </>
                         )}
@@ -478,10 +500,21 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                         <span className="font-mono tabular-nums">
                           {formatTimeDisplay(occ.block.startLocal)} – {formatTimeDisplay(occ.block.endLocal)}
                         </span>
-                        {occ.course.location && (
+                        {(occ.course.mapsQuery || occ.course.location) && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>{occ.course.location}</span>
+                            <a
+                              data-testid="open-in-maps-link"
+                              href={buildMapsUrl(occ.course.mapsQuery || occ.course.location || '', {
+                                campusPrefix: profile.campusMapsPrefix,
+                              })}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                            >
+                              <MapPin className="w-3 h-3" />
+                              <span>{occ.course.location || 'Open in Maps'}</span>
+                            </a>
                           </>
                         )}
                         {occ.isHoliday && occ.holidayLabel && (
@@ -701,6 +734,71 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                         <ExternalLink className="w-4 h-4" />
                       </a>
                     )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 7. Planned Study Blocks (X1) */}
+          {dayStudyBlocks.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+                Planned Study Blocks ({dayStudyBlocks.length})
+              </h3>
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+                {dayStudyBlocks.map((blk) => (
+                  <div key={blk.id} className="p-3 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                        {blk.title}
+                      </div>
+                      <div className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                        {formatTimeDisplay(blk.startLocal)} – {formatTimeDisplay(blk.endLocal)} ({blk.durationMinutes}m)
+                      </div>
+                    </div>
+                    <span className="font-mono text-[11px] uppercase text-[#2563EB] dark:text-[#60A5FA]">
+                      {blk.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 8. Personal Reminders (X5) */}
+          {dayReminders.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+                Personal Reminders ({dayReminders.length})
+              </h3>
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+                {dayReminders.map((rem) => (
+                  <div key={rem.id} className="p-3 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                        {rem.title}
+                      </div>
+                      <div className="text-[#6B7280] dark:text-[#94A3B8]">
+                        {rem.timeLocal ? formatTimeDisplay(rem.timeLocal) : 'Any time'} · In-app reminder
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void completePersonalReminder(rem.id, dateLocal)}
+                        className="min-h-[34px] px-2.5 rounded-lg bg-[#15803D] text-white font-medium"
+                      >
+                        Done
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void snoozePersonalReminder(rem.id, 1, dateLocal)}
+                        className="min-h-[34px] px-2 rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
+                      >
+                        +1d
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

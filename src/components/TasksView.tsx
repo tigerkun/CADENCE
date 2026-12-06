@@ -1,14 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   BellOff,
   Calendar,
+  CalendarRange,
   Check,
   Download,
   Loader2,
   Mic,
   Plus,
   Sparkles,
+  Timer,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -24,7 +26,8 @@ import {
   localWallClockToUtcIso,
   resolveRelativeDateExpression,
 } from '../lib/dates';
-import { clampSubtaskDeadlines, partitionAndRankTasks } from '../lib/priority';
+import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
+import { clampSubtaskDeadlines, partitionAndRankTasks, PRIORITY_PRESET_META } from '../lib/priority';
 import { useCadence } from '../services/store';
 import {
   SCHEMA_VERSION,
@@ -33,6 +36,11 @@ import {
   type TaskEffort,
   type TaskItem,
 } from '../types/cadence';
+
+const StudyPlannerModal = lazy(() => import('./StudyPlannerModal'));
+const FocusSessionModal = lazy(() => import('./FocusSessionModal'));
+const WhiteboardPhotosPanel = lazy(() => import('./WhiteboardPhotosPanel'));
+const LectureRecapPanel = lazy(() => import('./LectureRecapPanel'));
 
 interface TasksViewProps {
   onOpenVoiceCapture: (courseId?: string | null, pendingRec?: PendingVoiceRecording | null) => void;
@@ -45,6 +53,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 }) => {
   const {
     profile,
+    uiPrefs,
     courses,
     tasks,
     pendingShortcutExtracts,
@@ -66,6 +75,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [showExtractBox, setShowExtractBox] = useState(false);
   const [splittingId, setSplittingId] = useState<string | null>(null);
   const [pendingVoice, setPendingVoice] = useState<PendingVoiceRecording[]>([]);
+  const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
+  const [focusModalTask, setFocusModalTask] = useState<TaskItem | null | undefined>(undefined);
+  const [flags, setFlags] = useState(() => getFeatureFlags());
+
+  useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
 
   // Quick manual add
   const [newTitle, setNewTitle] = useState('');
@@ -90,9 +104,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
   }, [loadPendingVoice, queueRefreshTrigger]);
 
   const { activeRanked, staleOverdue, completed } = useMemo(
-    () => partitionAndRankTasks(tasks, new Date()),
-    [tasks]
+    () => partitionAndRankTasks(tasks, new Date(), uiPrefs.priorityPreset),
+    [tasks, uiPrefs.priorityPreset]
   );
+  const activePriorityMeta = PRIORITY_PRESET_META[uiPrefs.priorityPreset];
 
   const filteredList = useMemo(() => {
     const base = tab === 'active' ? activeRanked : tab === 'stale' ? staleOverdue : completed;
@@ -172,7 +187,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
       // L2: Clamp subtask deadlines strictly <= parent due date
       const clamped = clampSubtaskDeadlines(rawSubtasks, task.dueAtUtc);
-      const subtasksById: Record<string, Subtask> = { ...task.subtasksById };
+      const subtasksById: Record<string, Subtask> = { ...(task.subtasksById || {}) };
       for (const st of clamped) {
         subtasksById[st.id] = st;
       }
@@ -186,12 +201,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   const handleToggleSubtask = async (task: TaskItem, stId: string) => {
-    const cur = task.subtasksById[stId];
+    const existingSubtasks = task.subtasksById || {};
+    const cur = existingSubtasks[stId];
     if (!cur) return;
     await saveTask({
       ...task,
       subtasksById: {
-        ...task.subtasksById,
+        ...existingSubtasks,
         [stId]: { ...cur, done: !cur.done },
       },
     });
@@ -303,6 +319,28 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {flags.planMyDayEnabled && (
+            <button
+              type="button"
+              data-testid="open-plan-my-week-btn"
+              onClick={() => setWeekPlannerOpen(true)}
+              className="min-h-[44px] px-3.5 rounded-xl border border-[#2563EB]/40 bg-[#EFF6FF] dark:bg-[#172554]/50 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD] inline-flex items-center gap-1.5"
+            >
+              <CalendarRange className="w-4 h-4" />
+              <span>Plan my week</span>
+            </button>
+          )}
+          {flags.focusSessionsEnabled && (
+            <button
+              type="button"
+              data-testid="open-focus-timer-btn"
+              onClick={() => setFocusModalTask(null)}
+              className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+            >
+              <Timer className="w-4 h-4 text-[#059669] dark:text-[#34D399]" />
+              <span>Focus</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowExtractBox((v) => !v)}
@@ -661,7 +699,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         ) : (
           filteredList.map(({ task, priority }) => {
             const course = courses.find((c) => c.id === task.courseId);
-            const subtasks = Object.values(task.subtasksById);
+            const subtasks = Object.values(task.subtasksById || {});
             const isNew = Boolean(task.firstSeenAt && !task.openedAt);
             const scoreColor =
               priority.total >= 75
@@ -778,6 +816,21 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <option value="medium">Med effort</option>
                       <option value="high">High effort</option>
                     </select>
+
+                    {flags.focusSessionsEnabled && (
+                      <button
+                        type="button"
+                        data-testid="task-focus-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFocusModalTask(task);
+                        }}
+                        className="min-h-[34px] px-2.5 rounded-lg border border-[#059669]/40 text-[#059669] dark:text-[#34D399] hover:bg-[#ECFDF5] dark:hover:bg-[#052E16]/40 inline-flex items-center gap-1 font-medium"
+                      >
+                        <Timer className="w-3.5 h-3.5" />
+                        <span>Focus</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -905,6 +958,48 @@ export const TasksView: React.FC<TasksViewProps> = ({
           })
         )}
       </section>
+
+      {(flags.whiteboardPhotosEnabled || flags.lectureRecapEnabled) && (
+        <div className="space-y-4">
+          <div className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
+            Active priority preset: {activePriorityMeta.label} ({activePriorityMeta.weightsLabel})
+          </div>
+          {flags.whiteboardPhotosEnabled && (
+            <Suspense
+              fallback={
+                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280]">
+                  Loading whiteboard notes…
+                </div>
+              }
+            >
+              <WhiteboardPhotosPanel />
+            </Suspense>
+          )}
+          {flags.lectureRecapEnabled && (
+            <Suspense
+              fallback={
+                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280]">
+                  Loading lecture recap…
+                </div>
+              }
+            >
+              <LectureRecapPanel />
+            </Suspense>
+          )}
+        </div>
+      )}
+
+      <Suspense fallback={null}>
+        {weekPlannerOpen && flags.planMyDayEnabled && (
+          <StudyPlannerModal mode="week" onClose={() => setWeekPlannerOpen(false)} />
+        )}
+        {focusModalTask !== undefined && flags.focusSessionsEnabled && (
+          <FocusSessionModal
+            initialTask={focusModalTask}
+            onClose={() => setFocusModalTask(undefined)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

@@ -54,6 +54,7 @@ interface VoiceCaptureSheetProps {
   pendingRecordToProcess?: PendingVoiceRecording | null;
   initialTypedText?: string | null;
   launchedFromShortcut?: boolean;
+  activeScreen?: string;
   onPendingQueueChanged?: () => void;
 }
 
@@ -64,6 +65,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
   pendingRecordToProcess = null,
   initialTypedText = null,
   launchedFromShortcut = false,
+  activeScreen = 'today',
   onPendingQueueChanged,
 }) => {
   const {
@@ -78,18 +80,36 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
     saveTask,
     saveAcademicEvent,
     scheduleCadenceAlert,
+    dispatchAction,
+    undoLastAction,
+    getStateSnapshot,
+    commandHistory,
+    recordCommandHistory,
     showToast,
   } = useCadence();
 
   const openedInBrowserViaShortcut = launchedFromShortcut && !isStandalonePwa();
 
-  const [mode, setMode] = useState<'voice' | 'type'>('voice');
+  const [mode, setMode] = useState<'voice' | 'type' | 'command'>('voice');
   const [phase, setPhase] = useState<'capture' | 'extracting' | 'review'>('capture');
   const [selectedCourseId, setSelectedCourseId] = useState<string>(preselectedCourseId ?? '');
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [audioLevel, setAudioLevel] = useState(0);
   const [typedText, setTypedText] = useState('');
+  const [commandText, setCommandText] = useState('');
+  const [commandBusy, setCommandBusy] = useState(false);
+  const [commandResult, setCommandResult] = useState<import('../voice/executor').VoiceExecutionResult | null>(null);
+  const [activeCommandPlan, setActiveCommandPlan] = useState<import('../voice/executor').VoiceCommandPlan | null>(null);
+  const [commandOverrides, setCommandOverrides] = useState<Record<string, string>>({});
+  const [ConfirmCardComp, setConfirmCardComp] = useState<React.ComponentType<{
+    reason: string;
+    pendingActions: import('../voice/executor').VoicePendingActionPreview[];
+    onConfirm: () => void;
+    onCancel: () => void;
+    busy?: boolean;
+  }> | null>(null);
+  const [latencySummary, setLatencySummary] = useState<{ count: number; p50Ms: number | null; p95Ms: number | null } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [transcript, setTranscript] = useState('');
   const [reviewItems, setReviewItems] = useState<EditableReviewItem[]>([]);
@@ -388,6 +408,116 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
     await runExtraction({ text: typedText.trim(), courseId: selectedCourseId || null });
   };
 
+  const executePlanWithEngine = useCallback(
+    async (
+      plan: import('../voice/executor').VoiceCommandPlan,
+      opts: { overrideSelections?: Record<string, string>; confirmedByUser?: boolean; latencyMs?: number } = {}
+    ) => {
+      setCommandBusy(true);
+      setErrorMsg(null);
+      try {
+        const [{ executeVoiceCommandPlan }, { computeVoiceLatencyStats }, { VoiceConfirmCard }] = await Promise.all([
+          import('../voice/executor'),
+          import('../voice/intentRouter'),
+          import('./VoiceConfirmCard'),
+        ]);
+        setConfirmCardComp(() => VoiceConfirmCard);
+        const res = await executeVoiceCommandPlan(
+          plan,
+          {
+            getState: getStateSnapshot,
+            dispatcher: { dispatch: dispatchAction } as unknown as import('../voice/executor').ActionDispatcherInstance,
+          },
+          {
+            overrideSelections: opts.overrideSelections ?? {},
+            confirmedByUser: opts.confirmedByUser === true,
+          }
+        );
+        setCommandResult(res);
+        setActiveCommandPlan(plan);
+        if (res.status === 'executed') {
+          const entry = {
+            id: `cmd_${Date.now()}`,
+            timestampUtc: new Date().toISOString(),
+            transcript: plan.transcript,
+            source: 'typed' as const,
+            status: res.answerCards.length > 0 && res.undoEntryIds.length === 0 ? ('answered' as const) : ('executed' as const),
+            summary: res.summary || res.toastMessage || 'Executed command',
+            actions: res.completedSteps.map((s) => ({
+              actionName: s.toolName,
+              summary: s.summary,
+              ok: true,
+              undoEntryId: s.undoEntryId,
+            })),
+            undoEntryId: res.undoEntryIds[res.undoEntryIds.length - 1],
+            undone: false,
+            latencyMs: opts.latencyMs,
+          };
+          recordCommandHistory(entry);
+          const nextStats = computeVoiceLatencyStats([entry, ...commandHistory]);
+          setLatencySummary({ count: nextStats.count, p50Ms: nextStats.p50Ms, p95Ms: nextStats.p95Ms });
+          if (typeof window !== 'undefined') {
+            (window as Window & { __cadenceVoiceLatencyStats?: typeof nextStats }).__cadenceVoiceLatencyStats = nextStats;
+          }
+          if (res.toastMessage) {
+            showToast(res.toastMessage);
+          }
+        }
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Command execution failed.');
+      } finally {
+        setCommandBusy(false);
+      }
+    },
+    [commandHistory, dispatchAction, getStateSnapshot, recordCommandHistory, showToast]
+  );
+
+  const handleCommandSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const utterance = commandText.trim();
+    if (!utterance) return;
+    setErrorMsg(null);
+    setCommandBusy(true);
+    setCommandResult(null);
+    setCommandOverrides({});
+    const t0 = performance.now();
+    try {
+      const headers = await getServerAuthHeaders();
+      const todayLocal = getLocalDateParts(new Date(), profile.timeZone).dateLocal;
+      const snap = getStateSnapshot();
+      const res = await fetch('/api/ai/voice-command', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          text: utterance,
+          activeScreen,
+          todayLocal,
+          timeZone: profile.timeZone,
+          courseCodes: snap.courses.map((c) => c.code),
+          friendNames: (snap.splitPeople ?? []).map((p) => p.name),
+          habitNames: (snap.habits ?? []).map((h) => h.title),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Voice command request failed.');
+        return;
+      }
+      const latencyMs = Math.max(1, Math.round(performance.now() - t0));
+      const plan: import('../voice/executor').VoiceCommandPlan = {
+        transcript: data.transcript || utterance,
+        calls: Array.isArray(data.calls) ? data.calls : [],
+        overallConfidence: typeof data.overallConfidence === 'number' ? data.overallConfidence : 0.9,
+        assistantNote: data.assistantNote,
+      };
+      await executePlanWithEngine(plan, { latencyMs });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Voice command request failed.');
+    } finally {
+      setCommandBusy(false);
+    }
+  };
+
   const handleDiscard = async () => {
     // B5: Delete raw audio blob immediately on discard
     recordedBlobRef.current = null;
@@ -619,31 +749,43 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                 </select>
               </div>
 
-              {/* Mode toggle: Voice vs Type Instead */}
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#0D0F14]">
+              {/* Mode toggle: Voice vs Type Instead vs Command */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#0D0F14]">
                 <button
                   type="button"
                   onClick={() => setMode('voice')}
-                  className={`min-h-[44px] rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                  className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     mode === 'voice'
                       ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
                       : 'text-[#4B5563] dark:text-[#94A3B8]'
                   }`}
                 >
                   <Mic className="w-4 h-4" />
-                  <span>Voice Dictation</span>
+                  <span>Dictate</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('type')}
-                  className={`min-h-[44px] rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                  className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     mode === 'type'
                       ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
                       : 'text-[#4B5563] dark:text-[#94A3B8]'
                   }`}
                 >
                   <Keyboard className="w-4 h-4" />
-                  <span>Type Instead</span>
+                  <span>Type Task</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="voice-mode-command"
+                  onClick={() => setMode('command')}
+                  className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                    mode === 'command'
+                      ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
+                      : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  <span>Command</span>
                 </button>
               </div>
 
@@ -700,7 +842,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                     </p>
                   )}
                 </div>
-              ) : (
+              ) : mode === 'type' ? (
                 <form onSubmit={(e) => void handleTypeSubmit(e)} className="space-y-3">
                   <textarea
                     rows={4}
@@ -717,6 +859,158 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                     Extract Tasks & Deadlines
                   </button>
                 </form>
+              ) : (
+                <div className="space-y-3">
+                  <form onSubmit={(e) => void handleCommandSubmit(e)} className="space-y-3">
+                    <textarea
+                      rows={3}
+                      data-testid="voice-command-input"
+                      value={commandText}
+                      onChange={(e) => setCommandText(e.target.value)}
+                      placeholder='Ask or act: e.g. "What is my next class?", "Log bench press 8 reps at 60 kg", "Update Lab Report weight to 20%"'
+                      className="w-full rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 text-[#111827] dark:text-[#F1F5F9] placeholder:text-[#6B7280]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={commandBusy || !commandText.trim()}
+                      data-testid="voice-command-submit"
+                      className="w-full min-h-[44px] rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    >
+                      {commandBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>{commandBusy ? 'Running command…' : 'Run Cadence Command'}</span>
+                    </button>
+                  </form>
+
+                  {/* Disambiguation Choice Chips */}
+                  {commandResult?.status === 'needs_disambiguation' && (
+                    <div
+                      data-testid="voice-disambiguation-box"
+                      className="rounded-2xl border border-[#2563EB]/30 bg-[#EFF6FF] dark:bg-[#172554]/40 p-4 space-y-3"
+                    >
+                      <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                        {commandResult.disambiguation.prompt}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {commandResult.disambiguation.options.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid="voice-choice-chip"
+                            onClick={() => {
+                              const nextOverrides = {
+                                ...commandOverrides,
+                                [`${commandResult.disambiguation.callIndex}:${commandResult.disambiguation.field}`]: opt.id,
+                              };
+                              setCommandOverrides(nextOverrides);
+                              if (activeCommandPlan) {
+                                void executePlanWithEngine(activeCommandPlan, {
+                                  overrideSelections: nextOverrides,
+                                });
+                              }
+                            }}
+                            className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#161922] border border-[#2563EB]/40 text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/50 text-left"
+                          >
+                            <div>{opt.label}</div>
+                            {opt.sublabel && (
+                              <div className="text-[11px] font-normal text-[#6B7280] dark:text-[#94A3B8]">
+                                {opt.sublabel}
+                              </div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Overwrite / Destructive / Review 1-Tap Confirmation Card */}
+                  {(commandResult?.status === 'needs_confirmation' || commandResult?.status === 'needs_review') &&
+                    ConfirmCardComp && (
+                      <ConfirmCardComp
+                        reason={commandResult.reason}
+                        pendingActions={commandResult.pendingActions}
+                        busy={commandBusy}
+                        onConfirm={() => {
+                          if (activeCommandPlan) {
+                            void executePlanWithEngine(activeCommandPlan, {
+                              overrideSelections: commandOverrides,
+                              confirmedByUser: true,
+                            });
+                          }
+                        }}
+                        onCancel={() => {
+                          setCommandResult(null);
+                          showToast('Command cancelled.');
+                        }}
+                      />
+                    )}
+
+                  {/* Executed Answer Cards & Action Results */}
+                  {commandResult?.status === 'executed' && (
+                    <div className="space-y-2.5">
+                      {commandResult.answerCards.map((card, i) => (
+                        <div
+                          key={`${card.queryName}_${i}`}
+                          data-testid="voice-answer-card"
+                          className="rounded-2xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-2"
+                        >
+                          <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                            {card.title}
+                          </div>
+                          <p className="text-xs text-[#4B5563] dark:text-[#CBD5E1]">{card.headline}</p>
+                          {card.subtitle && (
+                            <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{card.subtitle}</p>
+                          )}
+                          {card.rows.length > 0 && (
+                            <ul className="space-y-1 text-xs text-[#111827] dark:text-[#F1F5F9]">
+                              {card.rows.map((row, idx) => (
+                                <li key={idx} className="flex justify-between gap-2">
+                                  <span>{row.label}</span>
+                                  <span className="font-mono text-[#6B7280] dark:text-[#94A3B8] text-right">
+                                    {row.value}
+                                    {row.sublabel ? ` · ${row.sublabel}` : ''}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+
+                      {commandResult.completedSteps.some((s) => s.kind === 'action') && (
+                        <div
+                          data-testid="voice-command-done"
+                          className="rounded-xl bg-[#DCFCE7] dark:bg-[#052E16]/50 border border-[#15803D]/30 p-3 flex items-center justify-between gap-2 text-xs text-[#15803D] dark:text-[#34D399]"
+                        >
+                          <span>{commandResult.toastMessage || commandResult.summary || 'Command completed.'}</span>
+                          {commandResult.undoEntryIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => void undoLastAction()}
+                              className="min-h-[44px] px-3 rounded-lg bg-white dark:bg-[#161922] text-[#111827] dark:text-[#F1F5F9] font-semibold border border-[#15803D]/30 shrink-0"
+                            >
+                              Undo
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {commandResult?.status === 'rejected' && (
+                    <div className="rounded-xl bg-[#FEE2E2] dark:bg-[#450A0A] border border-[#B91C1C]/30 p-3 text-xs text-[#B91C1C] dark:text-[#F87171]">
+                      {commandResult.error}
+                    </div>
+                  )}
+
+                  {latencySummary && latencySummary.count > 0 && (
+                    <div
+                      data-testid="voice-latency-stats"
+                      className="text-[11px] font-mono tabular-nums text-[#6B7280] dark:text-[#94A3B8] text-right"
+                    >
+                      Local voice latency ({latencySummary.count}): p50 {latencySummary.p50Ms}ms · p95 {latencySummary.p95Ms}ms
+                    </div>
+                  )}
+                </div>
               )}
             </>
           )}

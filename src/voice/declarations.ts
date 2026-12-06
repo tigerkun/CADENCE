@@ -58,6 +58,36 @@ export const VOICE_ACTION_POLICY: Record<ActionName, VoiceActionPolicy> = {
   startWorkout: 'safe',
   logWorkoutSet: 'safe',
   finishWorkout: 'safe',
+  acceptEmailItem: 'safe',
+  dismissEmailItem: 'safe',
+  acceptTransaction: 'safe',
+  dismissTransaction: 'safe',
+
+  // S6a (X1–X6): destructive deletes require explicit 1-tap confirmation; mutations are safe & undoable
+  'studyBlock.save': 'safe',
+  'studyBlock.delete': 'confirm',
+  'focusSession.log': 'safe',
+  'focusSession.delete': 'confirm',
+  'examPrep.save': 'safe',
+  'courseGrade.save': 'safe',
+  'personalReminder.save': 'safe',
+  'personalReminder.complete': 'safe',
+  'personalReminder.snooze': 'safe',
+  'personalReminder.delete': 'confirm',
+  'course.updateContact': 'safe',
+
+  // S6b (X10, Customization Pack, X9, X8, X7)
+  'driveBackup.recordMeta': 'blocked',
+  'uiPrefs.update': 'safe',
+  'uiPrefs.reset': 'confirm',
+  'billSplit.savePerson': 'safe',
+  'billSplit.saveExpense': 'safe',
+  'billSplit.deleteExpense': 'confirm',
+  'billSplit.recordSettlement': 'safe',
+  'whiteboardNote.save': 'safe',
+  'whiteboardNote.delete': 'confirm',
+  'lectureRecap.save': 'safe',
+  'lectureRecap.delete': 'confirm',
 };
 
 export interface VoiceToolDeclaration {
@@ -228,19 +258,92 @@ function cloneEnrichedSchema(
       type: 'string',
       description: 'Optional room/location.',
     };
+  } else if (registryName === 'studyBlock.save') {
+    properties.title = { type: 'string', description: 'Study block title.' };
+    properties.dateLocal = { type: 'string', description: 'Date YYYY-MM-DD or relative.' };
+    properties.startLocal = { type: 'string', description: 'HH:mm start.' };
+    properties.endLocal = { type: 'string', description: 'HH:mm end.' };
+    properties.courseId = { type: 'string', description: 'Optional course.' };
+  } else if (registryName === 'focusSession.log') {
+    properties.title = { type: 'string', description: 'Task or subject studied.' };
+    properties.actualMinutes = { type: 'integer', description: 'Actual minutes studied.' };
+    properties.courseId = { type: 'string', description: 'Optional course.' };
+    properties.mode = { type: 'string', enum: ['pomodoro_25_5', 'deep_50_10', 'custom'] };
+  } else if (registryName === 'examPrep.save') {
+    properties.examQuery = { type: 'string', description: 'Exam title or ID.' };
+    properties.addTopicTitle = { type: 'string', description: 'Topic to add.' };
+    properties.toggleTopicTitle = { type: 'string', description: 'Topic to mark done.' };
+    properties.confidence = { type: 'string', enum: ['low', 'medium', 'high'] };
+  } else if (registryName === 'courseGrade.save') {
+    properties.courseId = { type: 'string', description: 'Course code/name/ID.' };
+    properties.componentName = { type: 'string', description: 'Component e.g. Midsem.' };
+    properties.score = { type: 'number', description: 'Score earned.' };
+    properties.maxScore = { type: 'number', description: 'Max score (default 100).' };
+    properties.weightPct = { type: 'number', description: 'Weight % (0..100).' };
+  } else if (registryName === 'personalReminder.save') {
+    properties.title = { type: 'string', description: 'Reminder title.' };
+    properties.timeLocal = { type: 'string', description: 'HH:mm time.' };
+    properties.recurrence = {
+      type: 'string',
+      enum: ['daily', 'weekdays', 'specific_weekdays', 'every_n_days', 'monthly_day'],
+    };
+    properties.nextDueDateLocal = { type: 'string', description: 'Start date YYYY-MM-DD or relative.' };
+    properties.dayOfMonth = { type: 'integer', description: 'Day 1..31 for monthly_day.' };
+    properties.intervalDays = { type: 'integer', description: 'Days interval for every_n_days.' };
+  } else if (registryName === 'uiPrefs.update') {
+    properties.accentPreset = { type: 'string', enum: ['blue', 'emerald', 'violet', 'amber', 'rose'] };
+    properties.textSize = { type: 'string', enum: ['small', 'normal', 'large'] };
+    properties.density = { type: 'string', enum: ['compact', 'comfortable'] };
+    properties.timeFormat = { type: 'string', enum: ['12h', '24h'] };
+    properties.priorityPreset = { type: 'string', enum: ['balanced', 'deadline_heavy', 'grade_heavy'] };
+    properties.defaultTimetableView = { type: 'string', enum: ['week', 'month', 'semester'] };
+  } else if (registryName === 'billSplit.savePerson') {
+    properties.name = { type: 'string', description: 'Friend name.' };
+    properties.upiId = { type: 'string', description: 'Optional UPI ID.' };
+  } else if (registryName === 'billSplit.saveExpense') {
+    properties.title = { type: 'string', description: 'Expense title.' };
+    properties.amountInr = { type: 'number', description: 'Total INR.' };
+    properties.paidBy = { type: 'string', description: 'Payer name or "me".' };
+    properties.participants = { type: 'string', description: 'Comma-separated names.' };
+    properties.splitMode = { type: 'string', enum: ['equal', 'exact', 'percentage', 'shares'] };
+  } else if (registryName === 'billSplit.recordSettlement') {
+    properties.fromPerson = { type: 'string', description: 'Who paid.' };
+    properties.toPerson = { type: 'string', description: 'Who received.' };
+    properties.amountInr = { type: 'number', description: 'Amount in INR.' };
+  } else if (registryName === 'whiteboardNote.save') {
+    properties.title = { type: 'string', description: 'Note title.' };
+    properties.extractedText = { type: 'string', description: 'Note text.' };
+    properties.courseId = { type: 'string', description: 'Optional course.' };
+  } else if (registryName === 'lectureRecap.save') {
+    properties.title = { type: 'string', description: 'Lecture title.' };
+    properties.summaryText = { type: 'string', description: 'Summary text.' };
+    properties.courseId = { type: 'string', description: 'Optional course.' };
   }
+
+  const flatVoiceAction =
+    registryName === 'task.save' ||
+    registryName === 'payment.save' ||
+    registryName === 'academicEvent.save' ||
+    registryName === 'studyBlock.save' ||
+    registryName === 'focusSession.log' ||
+    registryName === 'examPrep.save' ||
+    registryName === 'courseGrade.save' ||
+    registryName === 'personalReminder.save' ||
+    registryName === 'uiPrefs.update' ||
+    registryName === 'billSplit.savePerson' ||
+    registryName === 'billSplit.saveExpense' ||
+    registryName === 'billSplit.recordSettlement' ||
+    registryName === 'whiteboardNote.save' ||
+    registryName === 'lectureRecap.save';
 
   return {
     type: 'object',
     properties,
-    required:
-      registryName === 'task.save' ||
-      registryName === 'payment.save' ||
-      registryName === 'academicEvent.save'
-        ? undefined
-        : schema.required
-          ? [...schema.required]
-          : undefined,
+    required: flatVoiceAction
+      ? undefined
+      : schema.required
+        ? [...schema.required]
+        : undefined,
   };
 }
 

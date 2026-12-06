@@ -1,4 +1,44 @@
-import type { Subtask, TaskEffort, TaskItem } from '../types/cadence';
+import type { PriorityPresetId, Subtask, TaskEffort, TaskItem } from '../types/cadence';
+
+export interface PriorityPresetMeta {
+  id: PriorityPresetId;
+  label: string;
+  weightsLabel: string;
+  urgencyMax: number;
+  weightMax: number;
+  effortMax: number;
+  description: string;
+}
+
+export const PRIORITY_PRESET_META: Record<PriorityPresetId, PriorityPresetMeta> = {
+  balanced: {
+    id: 'balanced',
+    label: 'Balanced',
+    weightsLabel: '50 / 30 / 20',
+    urgencyMax: 50,
+    weightMax: 30,
+    effortMax: 20,
+    description: 'Default mix of deadline urgency, grade weight, and effort.',
+  },
+  deadline_heavy: {
+    id: 'deadline_heavy',
+    label: 'Deadline-heavy',
+    weightsLabel: '65 / 20 / 15',
+    urgencyMax: 65,
+    weightMax: 20,
+    effortMax: 15,
+    description: 'Pushes imminent due dates ahead of lower-urgency tasks.',
+  },
+  grade_heavy: {
+    id: 'grade_heavy',
+    label: 'Grade-heavy',
+    weightsLabel: '35 / 50 / 15',
+    urgencyMax: 35,
+    weightMax: 50,
+    effortMax: 15,
+    description: 'Elevates high-weight exams, projects, and graded labs.',
+  },
+};
 
 export interface PriorityBreakdown {
   total: number;
@@ -8,6 +48,7 @@ export interface PriorityBreakdown {
   weightLabel: string;
   effortPts: number;
   effortLabel: string;
+  preset: PriorityPresetId;
   isOverdue: boolean;
   isStale: boolean; // L1: Overdue by >= 14 days moves to collapsed Stale list
   excluded: boolean; // L1: Completed and TURNED_IN excluded from ranking/scoring
@@ -18,26 +59,24 @@ const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 /**
- * L1: Exact Priority Scoring Engine (0–100)
- * Inclusive-exclusive urgency boundaries:
- *   Overdue (x < 0)            -> 50 pts (if overdue >= 14d -> moved to Stale)
- *   0 <= x < 12h               -> 46 pts
- *   12h <= x < 48h             -> 36 pts
- *   48h <= x < 7d              -> 24 pts
- *   7d <= x < 14d              -> 12 pts
- *   x >= 14d                   -> 5 pts
- *   No due date                -> 10 pts
- * Weight (0–30): 0% is real (0 pts); only null/undefined defaults to 10 pts.
- * Effort (0–20): low=6, medium=13, high=20.
+ * L1 + S6b Customization: Exact Priority Scoring Engine (0–100)
+ * Balanced (default): Urgency 0–50, Weight 0–30, Effort 0–20.
+ * Deadline-heavy: Urgency 0–65, Weight 0–20, Effort 0–15.
+ * Grade-heavy: Urgency 0–35, Weight 0–50, Effort 0–15.
+ * The Why line ALWAYS prints the exact component points that sum to `total`.
  */
-export function computeTaskPriority(task: TaskItem, now: Date = new Date()): PriorityBreakdown {
+export function computeTaskPriority(
+  task: TaskItem,
+  now: Date = new Date(),
+  preset: PriorityPresetId = 'balanced'
+): PriorityBreakdown {
   const excluded =
     task.completed ||
     task.archived === true ||
     task.classroomSubmissionState === 'TURNED_IN' ||
     task.classroomSubmissionState === 'RETURNED';
 
-  let urgencyPts = 10;
+  let baseUrgencyPts = 10;
   let urgencyLabel = 'No due date';
   let isOverdue = false;
   let isStale = false;
@@ -51,7 +90,7 @@ export function computeTaskPriority(task: TaskItem, now: Date = new Date()): Pri
 
       if (diffMs < 0) {
         isOverdue = true;
-        urgencyPts = 50;
+        baseUrgencyPts = 50;
         const overdueDays = Math.abs(diffDays);
         if (overdueDays >= 14) {
           isStale = true;
@@ -60,40 +99,63 @@ export function computeTaskPriority(task: TaskItem, now: Date = new Date()): Pri
           urgencyLabel = 'Overdue';
         }
       } else if (diffHours < 12) {
-        urgencyPts = 46;
+        baseUrgencyPts = 46;
         urgencyLabel = diffHours < 1 ? 'Due <1h' : `Due in ${Math.max(1, Math.floor(diffHours))}h`;
       } else if (diffHours < 48) {
-        urgencyPts = 36;
+        baseUrgencyPts = 36;
         urgencyLabel = `Due in ${Math.floor(diffHours)}h`;
       } else if (diffDays < 7) {
-        urgencyPts = 24;
+        baseUrgencyPts = 24;
         urgencyLabel = `Due in ${Math.floor(diffDays)}d`;
       } else if (diffDays < 14) {
-        urgencyPts = 12;
+        baseUrgencyPts = 12;
         urgencyLabel = `Due in ${Math.floor(diffDays)}d`;
       } else {
-        urgencyPts = 5;
+        baseUrgencyPts = 5;
         urgencyLabel = `Due in ${Math.floor(diffDays)}d`;
       }
     }
+  }
+
+  let urgencyPts: number;
+  if (preset === 'deadline_heavy') {
+    urgencyPts = Math.round((baseUrgencyPts * 65) / 50);
+  } else if (preset === 'grade_heavy') {
+    urgencyPts = Math.round((baseUrgencyPts * 35) / 50);
+  } else {
+    urgencyPts = baseUrgencyPts;
   }
 
   let weightPts: number;
   let weightLabel: string;
   if (typeof task.weightPct === 'number' && !Number.isNaN(task.weightPct)) {
     const clamped = Math.max(0, Math.min(100, task.weightPct));
-    weightPts = Math.min(30, Math.round(clamped));
+    if (preset === 'deadline_heavy') {
+      const baseWeight = Math.min(30, Math.round(clamped));
+      weightPts = Math.round((baseWeight * 20) / 30);
+    } else if (preset === 'grade_heavy') {
+      weightPts = Math.min(50, Math.round(clamped));
+    } else {
+      weightPts = Math.min(30, Math.round(clamped));
+    }
     weightLabel = `Weight ${Math.round(clamped)}%`;
   } else {
-    weightPts = 10;
+    weightPts = preset === 'deadline_heavy' ? 7 : preset === 'grade_heavy' ? 17 : 10;
     weightLabel = 'Default wt';
   }
 
-  const effortMap: Record<TaskEffort, { pts: number; label: string }> = {
-    low: { pts: 6, label: 'Low effort' },
-    medium: { pts: 13, label: 'Med effort' },
-    high: { pts: 20, label: 'High effort' },
-  };
+  const effortMap: Record<TaskEffort, { pts: number; label: string }> =
+    preset === 'balanced'
+      ? {
+          low: { pts: 6, label: 'Low effort' },
+          medium: { pts: 13, label: 'Med effort' },
+          high: { pts: 20, label: 'High effort' },
+        }
+      : {
+          low: { pts: 5, label: 'Low effort' },
+          medium: { pts: 10, label: 'Med effort' },
+          high: { pts: 15, label: 'High effort' },
+        };
   const { pts: effortPts, label: effortLabel } = effortMap[task.effort] ?? effortMap.medium;
 
   const total = excluded ? 0 : urgencyPts + weightPts + effortPts;
@@ -109,6 +171,7 @@ export function computeTaskPriority(task: TaskItem, now: Date = new Date()): Pri
     weightLabel,
     effortPts,
     effortLabel,
+    preset,
     isOverdue,
     isStale,
     excluded,
@@ -122,13 +185,17 @@ export interface PartitionedTasks {
   completed: Array<{ task: TaskItem; priority: PriorityBreakdown }>;
 }
 
-export function partitionAndRankTasks(tasks: TaskItem[], now: Date = new Date()): PartitionedTasks {
+export function partitionAndRankTasks(
+  tasks: TaskItem[],
+  now: Date = new Date(),
+  preset: PriorityPresetId = 'balanced'
+): PartitionedTasks {
   const activeRanked: Array<{ task: TaskItem; priority: PriorityBreakdown }> = [];
   const staleOverdue: Array<{ task: TaskItem; priority: PriorityBreakdown }> = [];
   const completed: Array<{ task: TaskItem; priority: PriorityBreakdown }> = [];
 
   for (const task of tasks) {
-    const priority = computeTaskPriority(task, now);
+    const priority = computeTaskPriority(task, now, preset);
     if (priority.excluded) {
       completed.push({ task, priority });
     } else if (priority.isStale) {

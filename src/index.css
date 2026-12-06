@@ -6,12 +6,49 @@
     --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --cadence-accent: #1D4ED8;
+    --cadence-accent-hover: #1E40AF;
+    --cadence-accent-fg: #FFFFFF;
+    --cadence-accent-text: #1D4ED8;
+  }
+
+  .dark {
+    --cadence-accent: #2563EB;
+    --cadence-accent-hover: #3B82F6;
+    --cadence-accent-fg: #FFFFFF;
+    --cadence-accent-text: #60A5FA;
   }
 
   html {
     font-family: var(--font-body);
     height: 100%;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html[data-text-size="small"] {
+    font-size: 15px;
+  }
+
+  html[data-text-size="large"] {
+    font-size: 17.5px;
+  }
+
+  html[data-density="compact"] main {
+    padding-top: 0.75rem;
+    padding-bottom: 6rem;
+  }
+
+  .cadence-accent-bg {
+    background-color: var(--cadence-accent);
+    color: var(--cadence-accent-fg);
+  }
+
+  .cadence-accent-bg:hover:not(:disabled) {
+    background-color: var(--cadence-accent-hover);
+  }
+
+  .cadence-accent-text {
+    color: var(--cadence-accent-text);
   }
 
   body {

@@ -36,6 +36,13 @@ import {
   selectBestExercisesForDay,
 } from '../lib/gymEngine';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
+import {
+  dishMatchesDietaryFilter,
+  isFavoriteDish,
+  mergeMessImportRowsIntoSchedule,
+  parseMessImportDraft,
+  type MessImportRow,
+} from '../lib/mess';
 import { partitionAndRankTasks } from '../lib/priority';
 import { useCadence } from '../services/store';
 import {
@@ -45,6 +52,7 @@ import {
   type GymExerciseSlot,
   type GymSplitPreset,
   type MealType,
+  type MessDietaryFilter,
   type MessMeal,
   type WeightUnit,
   type WorkoutLogExercise,
@@ -85,6 +93,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
     startWorkout,
     updateActiveWorkout,
     finishWorkout,
+    skipMeal,
     scheduleCadenceAlert,
     getServerAuthHeaders,
     showToast,
@@ -555,6 +564,15 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
   const [messWeekIdx, setMessWeekIdx] = useState(0);
   const [offDateInput, setOffDateInput] = useState('');
   const [messImporting, setMessImporting] = useState(false);
+  const [messImportDraft, setMessImportDraft] = useState<{
+    cycleWeeks: number;
+    rows: MessImportRow[];
+  } | null>(null);
+  const [favoriteDishInput, setFavoriteDishInput] = useState('');
+
+  const messDietaryFilter: MessDietaryFilter = profile.messDietaryFilter ?? 'all';
+  const messFavoriteDishes = profile.messFavoriteDishes ?? [];
+  const todaySkippedMeals = messSchedule.skippedMealsByDate?.[todayParts.dateLocal] ?? [];
 
   const messDayKey = `w${messWeekIdx}_d${selectedDow}`;
   const dayMeals: MessMeal[] = useMemo(() => {
@@ -606,44 +624,37 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(err.error || 'Mess photo OCR failed.');
       }
-      const data = (await res.json()) as {
-        rows: Array<{
-          dayOfWeek: number;
-          type: MealType;
-          startLocal: string;
-          endLocal: string;
-          items: string[];
-          proteinGrams?: number;
-          confidence: 'high' | 'low';
-        }>;
-      };
-      const nextDays = { ...messSchedule.days };
-      for (const r of data.rows) {
-        const k = `w${messWeekIdx}_d${r.dayOfWeek}`;
-        const cur = nextDays[k] ?? [];
-        nextDays[k] = [
-          ...cur.filter((m) => m.type !== r.type),
-          {
-            type: r.type,
-            startLocal: r.startLocal,
-            endLocal: r.endLocal,
-            items: r.items,
-            proteinGrams: r.proteinGrams ?? 18,
-            reminderEnabled: true,
-            reminderMinutesBefore: 15,
-          },
-        ];
+      const rawData = await res.json();
+      const parsed = parseMessImportDraft(rawData);
+      if (!parsed.ok) {
+        throw new Error(parsed.error);
       }
-      await saveMessSchedule({ ...messSchedule, days: nextDays, isSample: false });
-      const lowCount = data.rows.filter((r) => r.confidence === 'low').length;
+      // S5b: Never auto-save — open review sheet with low-confidence rows flagged
+      setMessImportDraft({
+        cycleWeeks: parsed.cycleWeeks,
+        rows: parsed.rows.map((r) => ({ ...r, weekIndex: r.weekIndex ?? messWeekIdx })),
+      });
+      const lowCount = parsed.rows.filter((r) => r.confidence === 'low').length;
       showToast(
-        `Imported ${data.rows.length} mess meals.${lowCount > 0 ? ` Review ${lowCount} low-confidence meal(s).` : ''}`
+        `Extracted ${parsed.rows.length} mess meal(s) for review.${lowCount > 0 ? ` ${lowCount} low-confidence row(s) flagged.` : ''}`
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Mess menu import failed.');
     } finally {
       setMessImporting(false);
     }
+  };
+
+  const handleConfirmMessImport = async () => {
+    if (!messImportDraft || messImportDraft.rows.length === 0) return;
+    const merged = mergeMessImportRowsIntoSchedule(
+      messSchedule,
+      messImportDraft.rows,
+      messImportDraft.cycleWeeks
+    );
+    await saveMessSchedule(merged);
+    setMessImportDraft(null);
+    showToast(`Saved ${messImportDraft.rows.length} confirmed mess meal(s).`);
   };
 
   const handleScheduleMealAlert = (meal: MessMeal) => {
@@ -1074,36 +1085,53 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
               </div>
             )}
 
-            {/* Quick Rest Timer Presets + Custom Duration */}
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
-              <span>Rest timer:</span>
-              {[45, 60, 90, 120].map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => triggerRestTimer(sec)}
-                  className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-mono text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
-                >
-                  {sec}s
-                </button>
-              ))}
-              <div className="inline-flex items-center gap-1 ml-auto">
-                <input
-                  type="number"
-                  min={10}
-                  max={600}
-                  value={customRestInput}
-                  onChange={(e) => setCustomRestInput(e.target.value)}
-                  aria-label="Custom rest seconds"
-                  className="w-16 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
-                />
-                <button
-                  type="button"
-                  onClick={() => triggerRestTimer(Number(customRestInput) || defaultRestSec, 'Custom Rest')}
-                  className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium"
-                >
-                  Start
-                </button>
+            {/* Quick Rest Timer Presets + Custom Duration + S4 Fix (a) iOS Screen-Lock Note */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <span>Rest timer:</span>
+                {[45, 60, 90, 120].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => triggerRestTimer(sec)}
+                    className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-mono text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                  >
+                    {sec}s
+                  </button>
+                ))}
+                <div className="inline-flex items-center gap-1 ml-auto">
+                  <input
+                    type="number"
+                    min={10}
+                    max={600}
+                    value={customRestInput}
+                    onChange={(e) => setCustomRestInput(e.target.value)}
+                    aria-label="Custom rest seconds"
+                    className="w-16 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => triggerRestTimer(Number(customRestInput) || defaultRestSec, 'Custom Rest')}
+                    className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium"
+                  >
+                    Start
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 py-2 text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
+                <label className="inline-flex items-center gap-2 font-medium text-[#111827] dark:text-[#F1F5F9]">
+                  <input
+                    type="checkbox"
+                    data-testid="gym-wakelock-toggle"
+                    checked={wakeLockEnabled}
+                    onChange={(e) => void updateProfile({ wakeLockEnabled: e.target.checked })}
+                    className="h-4 w-4 rounded accent-[#2563EB]"
+                  />
+                  <span>Keep screen on during workouts</span>
+                </label>
+                <span>
+                  On iOS, the rest-timer chime may not play while the screen is locked; keeping the screen on keeps the sound cue active.
+                </span>
               </div>
             </div>
           </section>
@@ -1281,14 +1309,15 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
       {/* ---------------- HOSTEL MESS TAB ---------------- */}
       {subtab === 'mess' && (
         <div className="space-y-4">
-          {/* Mess Controls: Cycle Weeks (W4), Photo Import, Hydration/Protein Bar */}
+          {/* Mess Controls: 1–4 Week Rotation, Dietary Filter, Photo/PDF Import, Hydration/Protein Bar */}
           <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
                   <span>Rotation:</span>
                   <select
-                    value={messSchedule.cycleWeeks}
+                    aria-label="Mess menu rotation weeks"
+                    value={Math.max(1, Math.min(4, messSchedule.cycleWeeks || 1))}
                     onChange={(e) => {
                       const cw = Number(e.target.value);
                       setMessWeekIdx(0);
@@ -1297,13 +1326,46 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 md-compact"
                   >
                     <option value={1}>1-week menu</option>
-                    <option value={2}>2-week alternating</option>
+                    <option value={2}>2-week rotating</option>
+                    <option value={3}>3-week rotating</option>
+                    <option value={4}>4-week rotating</option>
+                  </select>
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
+                  <span>Cycle start:</span>
+                  <input
+                    type="date"
+                    value={messSchedule.cycleStartDate}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        void saveMessSchedule({ ...messSchedule, cycleStartDate: e.target.value });
+                      }
+                    }}
+                    className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-xs md-compact"
+                  />
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
+                  <span>Diet:</span>
+                  <select
+                    aria-label="Dietary filter"
+                    value={messDietaryFilter}
+                    onChange={(e) =>
+                      void updateProfile({ messDietaryFilter: e.target.value as MessDietaryFilter })
+                    }
+                    className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 md-compact"
+                  >
+                    <option value="all">All dishes</option>
+                    <option value="veg">Veg only</option>
+                    <option value="eggetarian">Eggetarian</option>
+                    <option value="non_veg">Non-veg</option>
                   </select>
                 </label>
 
                 {messSchedule.cycleWeeks > 1 && (
                   <div className="inline-flex gap-1 p-0.5 rounded-lg bg-[#ECEFF5] dark:bg-[#0D0F14]">
-                    {[0, 1].map((w) => (
+                    {Array.from({ length: Math.max(1, Math.min(4, messSchedule.cycleWeeks)) }, (_, w) => (
                       <button
                         key={w}
                         type="button"
@@ -1325,15 +1387,67 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 {messImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 text-[#15803D]" />}
                 <span>Import Mess Photo / PDF</span>
                 <input
+                  data-testid="mess-photo-import-input"
                   type="file"
                   accept="image/*,application/pdf"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) void handleMessPhotoImport(f);
+                    e.target.value = '';
                   }}
                 />
               </label>
+            </div>
+
+            {/* Favorite Dishes Quick Bar */}
+            <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] space-y-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-[#4B5563] dark:text-[#94A3B8]">Favorite dishes (★ highlighted):</span>
+                <input
+                  value={favoriteDishInput}
+                  onChange={(e) => setFavoriteDishInput(e.target.value)}
+                  placeholder="e.g. Paneer, Dosa, Biryani"
+                  className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 text-xs md-compact"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = favoriteDishInput.trim();
+                    if (!clean) return;
+                    if (!messFavoriteDishes.some((d) => d.toLowerCase() === clean.toLowerCase())) {
+                      void updateProfile({ messFavoriteDishes: [...messFavoriteDishes, clean] });
+                    }
+                    setFavoriteDishInput('');
+                  }}
+                  className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium"
+                >
+                  Add Favorite
+                </button>
+              </div>
+              {messFavoriteDishes.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {messFavoriteDishes.map((fav) => (
+                    <span
+                      key={fav}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#F59E0B]/40 bg-[#FEF3C7]/60 dark:bg-[#451A03]/50 px-2 py-0.5 text-[#B45309] dark:text-[#FBBF24]"
+                    >
+                      <span>★ {fav}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove favorite ${fav}`}
+                        onClick={() =>
+                          void updateProfile({
+                            messFavoriteDishes: messFavoriteDishes.filter((x) => x !== fav),
+                          })
+                        }
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Today's Hydration & Protein Quick Bar */}
@@ -1368,58 +1482,192 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
             </div>
           </section>
 
-          {/* 4 Meal Cards for Selected Day */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
-            {dayMeals.map((meal) => (
-              <div key={meal.type} className="p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">{meal.type}</h3>
-                    <span className="font-mono text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                      {formatTimeDisplay(meal.startLocal)} – {formatTimeDisplay(meal.endLocal)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="time"
-                      value={meal.startLocal}
-                      onChange={(e) => void updateMeal(meal.type, { startLocal: e.target.value })}
-                      className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
-                    />
-                    <input
-                      type="time"
-                      value={meal.endLocal}
-                      onChange={(e) => void updateMeal(meal.type, { endLocal: e.target.value })}
-                      className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
-                    />
-                    {hasGoogleToken && (
+          {/* Mess Photo/PDF Import Review Sheet (S5b: Never auto-saves, flags low-confidence rows) */}
+          {messImportDraft && (
+            <section
+              data-testid="mess-import-review-sheet"
+              className="rounded-2xl bg-white dark:bg-[#161922] border-2 border-[#2563EB] p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    Review Imported Mess Menu ({messImportDraft.rows.length} meal{messImportDraft.rows.length === 1 ? '' : 's'})
+                  </h2>
+                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    Nothing has been saved yet. Check any flagged low-confidence rows and confirm to merge into your menu.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMessImportDraft(null)}
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mess-import-confirm-btn"
+                    onClick={() => void handleConfirmMessImport()}
+                    className="min-h-[40px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534]"
+                  >
+                    Save Confirmed Menu
+                  </button>
+                </div>
+              </div>
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] max-h-[420px] overflow-y-auto">
+                {messImportDraft.rows.map((row, rIdx) => (
+                  <div key={`${row.weekIndex}_${row.dayOfWeek}_${row.type}_${rIdx}`} className="py-3 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                          Week {row.weekIndex + 1} · {DAY_LABELS[row.dayOfWeek]} · {row.type}
+                        </span>
+                        <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                          {row.startLocal}–{row.endLocal}
+                        </span>
+                        {row.confidence === 'low' && (
+                          <span
+                            data-testid="mess-import-low-confidence"
+                            className="font-semibold text-[#B45309] dark:text-[#FBBF24]"
+                          >
+                            Low confidence · Check
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        onClick={() => handleScheduleMealAlert(meal)}
-                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
-                        title="Create recurring native alert on Cadence Google Calendar"
+                        onClick={() =>
+                          setMessImportDraft((prev) =>
+                            prev ? { ...prev, rows: prev.rows.filter((_, idx) => idx !== rIdx) } : null
+                          )
+                        }
+                        className="text-[#B91C1C] hover:underline"
                       >
-                        <Bell className="w-3.5 h-3.5 text-[#15803D]" />
-                        <span>Cal Alert</span>
+                        Remove
                       </button>
-                    )}
+                    </div>
+                    <input
+                      value={row.items.join(', ')}
+                      onChange={(e) => {
+                        const nextItems = e.target.value
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        setMessImportDraft((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                rows: prev.rows.map((item, idx) =>
+                                  idx === rIdx ? { ...item, items: nextItems, confidence: 'high' } : item
+                                ),
+                              }
+                            : null
+                        );
+                      }}
+                      className="w-full min-h-[38px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs md-compact"
+                    />
                   </div>
-                </div>
-                <input
-                  value={meal.items.join(', ')}
-                  onChange={(e) =>
-                    void updateMeal(meal.type, {
-                      items: e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                  placeholder="Comma-separated dishes (e.g. Poha, Boiled Eggs, Chai)"
-                  className="w-full min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm md-compact"
-                />
+                ))}
               </div>
-            ))}
+            </section>
+          )}
+
+          {/* 4 Meal Cards for Selected Day */}
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+            {dayMeals.map((meal) => {
+              const isSkippedToday = selectedDow === todayParts.weekday && todaySkippedMeals.includes(meal.type);
+              const filteredItems = meal.items.filter((d) => dishMatchesDietaryFilter(d, messDietaryFilter));
+              const hiddenDietCount = meal.items.length - filteredItems.length;
+
+              return (
+                <div key={meal.type} className={`p-4 space-y-2.5 ${isSkippedToday ? 'opacity-65' : ''}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h3 className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] ${isSkippedToday ? 'line-through' : ''}`}>
+                        {meal.type}
+                      </h3>
+                      <span className="font-mono text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                        {formatTimeDisplay(meal.startLocal)} – {formatTimeDisplay(meal.endLocal)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedDow === todayParts.weekday && (
+                        <button
+                          type="button"
+                          data-testid={`mess-skip-toggle-${meal.type}`}
+                          onClick={() => void skipMeal(todayParts.dateLocal, meal.type)}
+                          className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-medium ${
+                            isSkippedToday
+                              ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#F59E0B]/40 text-[#B45309] dark:text-[#FBBF24]'
+                              : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]'
+                          }`}
+                        >
+                          {isSkippedToday ? 'Skipped Today (Undo)' : 'Skip Today'}
+                        </button>
+                      )}
+                      <input
+                        type="time"
+                        value={meal.startLocal}
+                        onChange={(e) => void updateMeal(meal.type, { startLocal: e.target.value })}
+                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
+                      />
+                      <input
+                        type="time"
+                        value={meal.endLocal}
+                        onChange={(e) => void updateMeal(meal.type, { endLocal: e.target.value })}
+                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
+                      />
+                      {hasGoogleToken && (
+                        <button
+                          type="button"
+                          onClick={() => handleScheduleMealAlert(meal)}
+                          className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
+                          title="Create recurring native alert on Cadence Google Calendar"
+                        >
+                          <Bell className="w-3.5 h-3.5 text-[#15803D]" />
+                          <span>Cal Alert</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    value={meal.items.join(', ')}
+                    onChange={(e) =>
+                      void updateMeal(meal.type, {
+                        items: e.target.value
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    placeholder="Comma-separated dishes (e.g. Poha, Boiled Eggs, Chai)"
+                    className="w-full min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm md-compact"
+                  />
+                  {meal.items.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                      {filteredItems.map((dish, dIdx) => {
+                        const fav = isFavoriteDish(dish, messFavoriteDishes);
+                        return (
+                          <span
+                            key={`${dish}_${dIdx}`}
+                            className={fav ? 'font-semibold text-[#B45309] dark:text-[#FBBF24]' : ''}
+                          >
+                            {fav ? `★ ${dish}` : dish}
+                            {dIdx < filteredItems.length - 1 ? ',' : ''}
+                          </span>
+                        );
+                      })}
+                      {hiddenDietCount > 0 && (
+                        <span className="text-[11px] text-[#6B7280]">
+                          ({hiddenDietCount} hidden by {messDietaryFilter} filter)
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </section>
 
           {/* Mess Off-Dates Manager (W4) */}

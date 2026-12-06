@@ -228,5 +228,39 @@ describe('N1 Firestore Rules Smoke Test (Personal-Use Mode)', () => {
     assert.equal(r3.usedToday, 2);
     assert.equal(r3.source, 'firestore');
   });
+
+  it('7. explicitly denies all client read/write/list/delete access to /serverOnly/** (owner, other, anon)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `serverOnly/${OWNER_UID}/docs/googleTokens`), {
+        ivB64: 'fakeiv',
+        ctB64: 'fakect',
+        tagB64: 'faketag',
+      });
+      await setDoc(doc(ctx.firestore(), `serverOnly/${OWNER_UID}/docs/alertState`), {
+        googleGrantStatus: 'connected',
+      });
+      await setDoc(doc(ctx.firestore(), `serverOnly/${OWNER_UID}/docs/reminderPlan`), {
+        entries: [],
+      });
+    });
+
+    const ownerDb = testEnv
+      .authenticatedContext(OWNER_UID, { email: OWNER_EMAIL, email_verified: true })
+      .firestore();
+    const otherDb = testEnv
+      .authenticatedContext(OTHER_UID, { email: OTHER_EMAIL, email_verified: true })
+      .firestore();
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+
+    for (const db of [ownerDb, otherDb, anonDb]) {
+      await assertFails(getDoc(doc(db, `serverOnly/${OWNER_UID}/docs/googleTokens`)));
+      await assertFails(setDoc(doc(db, `serverOnly/${OWNER_UID}/docs/googleTokens`), { ctB64: 'hijack' }));
+      await assertFails(updateDoc(doc(db, `serverOnly/${OWNER_UID}/docs/alertState`), { googleGrantStatus: 'hacked' }));
+      await assertFails(deleteDoc(doc(db, `serverOnly/${OWNER_UID}/docs/reminderPlan`)));
+      await assertFails(getDocs(collection(db, `serverOnly/${OWNER_UID}/docs`)));
+      await assertFails(setDoc(doc(db, `serverOnly/${OWNER_UID}`), { direct: true }));
+    }
+  });
 });
+
 

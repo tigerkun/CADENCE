@@ -26,6 +26,8 @@ import {
   timeLocalToMinutes,
   validateAcademicEventFields,
 } from '../lib/dates';
+import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
+import { formatTimeWithPref } from '../lib/uiPrefs';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
 import { useCadence } from '../services/store';
 import {
@@ -43,8 +45,20 @@ const AcademicCalendarImportModal = lazy(() =>
 const SemesterCalendarView = lazy(() =>
   import('./SemesterCalendarView').then((m) => ({ default: m.SemesterCalendarView }))
 );
+const ExamPrepPanel = lazy(() => import('./ExamPrepPanel'));
+const GradesTrackerPanel = lazy(() => import('./GradesTrackerPanel'));
+const CourseContactsPanel = lazy(() => import('./CourseContactsPanel'));
 
-export type TimetableSubtab = 'grid' | 'month' | 'semester' | 'attendance' | 'exams' | 'term';
+export type TimetableSubtab =
+  | 'grid'
+  | 'month'
+  | 'semester'
+  | 'attendance'
+  | 'exams'
+  | 'exam_prep'
+  | 'grades'
+  | 'contacts'
+  | 'term';
 
 interface TimetableViewProps {
   onOpenVoiceCapture: (courseId?: string | null) => void;
@@ -85,6 +99,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     courses,
     attendanceLogs,
     tasks,
+    uiPrefs,
     academicEvents,
     dayOrderOverrides,
     classroomCourses,
@@ -108,7 +123,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     [academicEvents]
   );
 
-  const [subtab, setSubtab] = useState<TimetableSubtab>('grid');
+  const [subtab, setSubtab] = useState<TimetableSubtab>(() => {
+    if (uiPrefs.defaultTimetableView === 'month') return 'month';
+    if (uiPrefs.defaultTimetableView === 'semester') return 'semester';
+    return 'grid';
+  });
+  const [flags, setFlags] = useState(() => getFeatureFlags());
+
+  useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
 
   useEffect(() => {
     if (
@@ -117,6 +139,9 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       initialSubtab === 'semester' ||
       initialSubtab === 'attendance' ||
       initialSubtab === 'exams' ||
+      initialSubtab === 'exam_prep' ||
+      initialSubtab === 'grades' ||
+      initialSubtab === 'contacts' ||
       initialSubtab === 'term'
     ) {
       setSubtab(initialSubtab);
@@ -539,27 +564,33 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       <div className="no-print inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
         {(
           [
-            ['grid', 'Weekly Grid'],
-            ['month', 'Month'],
-            ['semester', 'Semester'],
-            ['attendance', 'Attendance & Skips'],
-            ['exams', `Exams (${exams.length})`],
-            ['term', 'Term & Holidays'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSubtab(key)}
-            className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-              subtab === key
-                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                : 'text-[#4B5563] dark:text-[#94A3B8]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+            ['grid', 'Weekly Grid', true],
+            ['month', 'Month', true],
+            ['semester', 'Semester', true],
+            ['attendance', 'Attendance & Skips', true],
+            ['exams', `Exams (${exams.length})`, true],
+            ['exam_prep', 'Exam Prep', flags.examPrepEnabled],
+            ['grades', 'Grades', flags.gradesTrackerEnabled],
+            ['contacts', 'Contacts', flags.courseContactsEnabled],
+            ['term', 'Term & Holidays', true],
+          ] as Array<[TimetableSubtab, string, boolean]>
+        )
+          .filter(([, , enabled]) => enabled)
+          .map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              data-testid={`timetable-subtab-${key}`}
+              onClick={() => setSubtab(key)}
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                subtab === key
+                  ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
+                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
       </div>
 
       {/* SUBTAB: MONTH & SEMESTER CALENDAR VIEWS (M1c) */}
@@ -577,6 +608,45 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             onOpenImportModal={() => setShowAcademicCalendarImport(true)}
             onOpenVoiceCapture={onOpenVoiceCapture}
           />
+        </Suspense>
+      )}
+
+      {/* SUBTAB: X3 EXAM PREP MODE */}
+      {subtab === 'exam_prep' && flags.examPrepEnabled && (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+              Loading Exam Prep…
+            </div>
+          }
+        >
+          <ExamPrepPanel />
+        </Suspense>
+      )}
+
+      {/* SUBTAB: X4 GRADES TRACKER */}
+      {subtab === 'grades' && flags.gradesTrackerEnabled && (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+              Loading Grades Tracker…
+            </div>
+          }
+        >
+          <GradesTrackerPanel />
+        </Suspense>
+      )}
+
+      {/* SUBTAB: X6 COURSE CONTACTS */}
+      {subtab === 'contacts' && flags.courseContactsEnabled && (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+              Loading Course Contacts…
+            </div>
+          }
+        >
+          <CourseContactsPanel />
         </Suspense>
       )}
 
@@ -766,14 +836,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 >
                   <div
                     className="w-3 h-10 rounded-full shrink-0"
-                    style={{ backgroundColor: course.color }}
+                    style={{ backgroundColor: uiPrefs.courseStylesById[course.id]?.color || course.color }}
                   />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
                       {course.code} · {course.name}
                     </div>
                     <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] font-mono tabular-nums">
-                      {formatTimeDisplay(block.startLocal)} – {formatTimeDisplay(block.endLocal)}
+                      {formatTimeWithPref(block.startLocal, uiPrefs.timeFormat)} – {formatTimeWithPref(block.endLocal, uiPrefs.timeFormat)}
                       {course.location ? ` · ${course.location}` : ''}
                     </div>
                   </div>
@@ -811,7 +881,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                         <div className="flex items-center gap-1.5">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: course.color }}
+                            style={{ backgroundColor: uiPrefs.courseStylesById[course.id]?.color || course.color }}
                           />
                           <span className="text-xs font-bold text-[#111827] dark:text-[#F1F5F9] truncate">
                             {course.code}
@@ -821,7 +891,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           {course.name}
                         </div>
                         <div className="font-mono text-[10px] tabular-nums text-[#6B7280] dark:text-[#64748B]">
-                          {block.startLocal}–{block.endLocal}
+                          {formatTimeWithPref(block.startLocal, uiPrefs.timeFormat)}–{formatTimeWithPref(block.endLocal, uiPrefs.timeFormat)}
                         </div>
                         {course.location && (
                           <div className="text-[10px] text-[#6B7280] dark:text-[#64748B] truncate">
@@ -1014,15 +1084,18 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      {ex.mapsQuery && (
+                      {(ex.mapsQuery || ex.room) && (
                         <a
-                          href={buildMapsUrl(ex.mapsQuery)}
+                          data-testid="open-in-maps-link"
+                          href={buildMapsUrl(ex.mapsQuery || ex.room || '', {
+                            campusPrefix: profile.campusMapsPrefix,
+                          })}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
                         >
                           <MapPin className="w-3.5 h-3.5" />
-                          <span>Maps</span>
+                          <span>Open in Maps</span>
                         </a>
                       )}
                       {hasGoogleToken && (
@@ -1444,9 +1517,12 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   <Mic className="w-3.5 h-3.5" />
                   <span>Dictate HW for {selectedCourse.code}</span>
                 </button>
-                {selectedCourse.mapsQuery && (
+                {(selectedCourse.mapsQuery || selectedCourse.location) && (
                   <a
-                    href={buildMapsUrl(selectedCourse.mapsQuery)}
+                    data-testid="open-in-maps-link"
+                    href={buildMapsUrl(selectedCourse.mapsQuery || selectedCourse.location || '', {
+                      campusPrefix: profile.campusMapsPrefix,
+                    })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"

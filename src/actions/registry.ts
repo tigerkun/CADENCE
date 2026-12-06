@@ -1,10 +1,15 @@
 import { CURATED_EXERCISES } from '../data/exercises';
 import { createSampleCampusData } from '../data/sampleCampus';
 import { buildAttendanceLogId } from '../lib/attendance';
-import { dayOfWeekForLocalDate, getLocalDateParts, isValidCalendarDate } from '../lib/dates';
+import { addDaysToLocalDate, dayOfWeekForLocalDate, getLocalDateParts, isValidCalendarDate } from '../lib/dates';
+import { buildAcceptedEntityFromEmail, type EmailReviewEdits } from '../lib/emailDigest';
 import { detectExercisePR, lbToKg } from '../lib/gymEngine';
 import { setHabitDateCompletion, toggleHabitDate } from '../lib/habits';
+import { buildPaymentFromReviewItem, learnMerchantCategory } from '../lib/payments';
+import { computeNextReminderDateLocal } from '../lib/personalReminders';
 import { getNextWorkoutSessionIndex } from '../lib/semesterCalendar';
+import { createDefaultUiPrefs, validateUiPrefs } from '../lib/uiPrefs';
+import { prepareLectureRecapForSave } from '../lib/lectureRecap';
 import {
   DEFAULT_CALENDAR_LAYER_PREFS,
   SCHEMA_VERSION,
@@ -17,18 +22,32 @@ import {
   type AttendanceStatus,
   type CalendarLayerPrefs,
   type Course,
+  type CourseGradeRecord,
+  type CourseOfficeHour,
   type DailyHabit,
   type DailyMetric,
   type DayOrderOverride,
+  type DriveBackupMeta,
+  type EmailReviewItem,
+  type ExamPrepPlan,
+  type FocusSession,
   type GymDay,
   type HubTab,
+  type LectureRecap,
   type MealType,
   type MessSchedule,
   type PaymentItem,
   type PaymentReviewItem,
+  type PersonalReminder,
   type RecurringDue,
+  type SplitExpense,
+  type SplitPerson,
+  type SplitSettlement,
+  type StudyBlock,
   type TaskItem,
+  type UiPrefs,
   type UserProfile,
+  type WhiteboardNote,
   type WorkoutLog,
   type WorkoutLogExercise,
 } from '../types/cadence';
@@ -145,6 +164,49 @@ export interface ActionInputMap {
     focusTitle?: string;
     dayOfWeek?: number;
   };
+  acceptEmailItem: { id: string; edits?: EmailReviewEdits };
+  dismissEmailItem: { id: string };
+  acceptTransaction: {
+    id: string;
+    edits?: {
+      amount?: number;
+      merchant?: string;
+      category?: string;
+      paymentMethod?: PaymentItem['paymentMethod'];
+    };
+  };
+  dismissTransaction: { id: string };
+  // S6a (X1–X6)
+  'studyBlock.save': { block: StudyBlock };
+  'studyBlock.delete': { blockId: string };
+  'focusSession.log': { session: FocusSession };
+  'focusSession.delete': { sessionId: string };
+  'examPrep.save': { plan: ExamPrepPlan };
+  'courseGrade.save': { record: CourseGradeRecord };
+  'personalReminder.save': { reminder: PersonalReminder };
+  'personalReminder.complete': { reminderId: string; dateLocal?: string };
+  'personalReminder.snooze': { reminderId: string; days?: number; untilDateLocal?: string };
+  'personalReminder.delete': { reminderId: string };
+  'course.updateContact': {
+    courseId: string;
+    professor?: string;
+    professorEmail?: string;
+    professorPhone?: string;
+    emailSubjectTemplate?: string;
+    officeHours?: CourseOfficeHour[];
+  };
+  // S6b (X10, Customization Pack, X9, X8, X7)
+  'driveBackup.recordMeta': { meta: Partial<DriveBackupMeta> };
+  'uiPrefs.update': { patch: Partial<UiPrefs> };
+  'uiPrefs.reset': Record<string, never>;
+  'billSplit.savePerson': { person: SplitPerson };
+  'billSplit.saveExpense': { expense: SplitExpense };
+  'billSplit.deleteExpense': { expenseId: string };
+  'billSplit.recordSettlement': { settlement: SplitSettlement };
+  'whiteboardNote.save': { note: WhiteboardNote };
+  'whiteboardNote.delete': { noteId: string };
+  'lectureRecap.save': { recap: LectureRecap; keepAudio?: boolean };
+  'lectureRecap.delete': { recapId: string };
 }
 
 const VALID_ATTENDANCE_STATUSES = new Set<string>(['attended', 'missed', 'cancelled']);
@@ -1671,7 +1733,7 @@ export const ACTION_REGISTRY: {
         properties: {
           layer: {
             type: 'string',
-            enum: ['classes', 'deadlines', 'homework', 'exams', 'gym', 'meals', 'holidays', 'dues', 'googleEvents'],
+            enum: ['classes', 'deadlines', 'homework', 'exams', 'gym', 'meals', 'holidays', 'dues', 'googleEvents', 'studyBlocks', 'reminders'],
           },
           enabled: { type: 'boolean' },
         },
@@ -2307,6 +2369,1394 @@ export const ACTION_REGISTRY: {
             workoutLogs: ctx.getState().workoutLogs.filter((w) => w.id !== savedLog.id),
           });
           await ctx.deleteDoc('workoutLogs', savedLog.id);
+        },
+      };
+    },
+  },
+
+  acceptEmailItem: {
+    name: 'acceptEmailItem',
+    description: 'Accept a pending college email review item (with optional edits) to create a task or calendar event.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Email review item id or spoken title query.' },
+          edits: { type: 'object', description: 'Optional edits (title, category, dateLocal, timeLocal, location, linkedCourseId).' },
+        },
+        required: ['id'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'acceptEmailItem', (obj) => {
+          if (!isNonEmptyString(obj.id)) return 'id is required.';
+          if (obj.edits !== undefined && !isPlainObject(obj.edits)) {
+            return 'edits must be an object when provided.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ id, edits }, state) => {
+      const target = (state.emailReviewQueue ?? []).find((e) => e.id === id);
+      const title = edits?.title || target?.title || id;
+      return `Accept email item "${title}"`;
+    },
+    execute: async ({ id, edits }, ctx) => {
+      const state = ctx.getState();
+      const prevQueue = [...(state.emailReviewQueue ?? [])];
+      const prevProcessed = [...(state.processedEmailIds ?? [])];
+      const target = prevQueue.find((e) => e.id === id);
+      if (!target) {
+        throw new Error(`Email review item "${id}" not found.`);
+      }
+      const nowIso = getNowIso(ctx);
+      const built = buildAcceptedEntityFromEmail({
+        item: target,
+        edits,
+        ownerId: state.ownerId,
+        courses: state.courses,
+        timeZone: state.profile.timeZone,
+        nowIso,
+      });
+      const nextProcessed = prevProcessed.includes(target.messageId)
+        ? prevProcessed
+        : [...prevProcessed, target.messageId];
+
+      if (built.kind === 'academicEvent') {
+        const nextEvent = built.event;
+        const prevEvent = state.academicEvents.find((e) => e.id === nextEvent.id) ?? null;
+        const updatedItem: EmailReviewItem = {
+          ...target,
+          opened: true,
+          status: 'accepted',
+          createdEntityKind: 'academicEvent',
+          createdEntityId: nextEvent.id,
+        };
+        ctx.applyPatch({
+          academicEvents: upsertById(state.academicEvents, nextEvent, true),
+          emailReviewQueue: prevQueue.map((q) => (q.id === id ? updatedItem : q)),
+          processedEmailIds: nextProcessed,
+        });
+        await ctx.persistDoc('academicEvents', nextEvent.id, nextEvent as unknown as Record<string, unknown>);
+        return {
+          result: { kind: 'academicEvent' as const, event: nextEvent, reviewItem: updatedItem },
+          undo: async () => {
+            const latest = ctx.getState();
+            const restoredEvents = prevEvent
+              ? upsertById(latest.academicEvents, prevEvent)
+              : latest.academicEvents.filter((e) => e.id !== nextEvent.id);
+            ctx.applyPatch({
+              academicEvents: restoredEvents,
+              emailReviewQueue: (latest.emailReviewQueue ?? []).map((q) => (q.id === id ? target : q)),
+              processedEmailIds: prevProcessed,
+            });
+            if (prevEvent) {
+              await ctx.persistDoc('academicEvents', prevEvent.id, prevEvent as unknown as Record<string, unknown>);
+            } else {
+              await ctx.deleteDoc('academicEvents', nextEvent.id);
+            }
+          },
+        };
+      }
+
+      const nextTask = built.task;
+      const prevTask = state.tasks.find((t) => t.id === nextTask.id) ?? null;
+      const updatedItem: EmailReviewItem = {
+        ...target,
+        opened: true,
+        status: 'accepted',
+        createdEntityKind: 'task',
+        createdEntityId: nextTask.id,
+      };
+      ctx.applyPatch({
+        tasks: upsertById(state.tasks, nextTask, true),
+        emailReviewQueue: prevQueue.map((q) => (q.id === id ? updatedItem : q)),
+        processedEmailIds: nextProcessed,
+      });
+      await ctx.persistDoc('tasks', nextTask.id, nextTask as unknown as Record<string, unknown>);
+      return {
+        result: { kind: 'task' as const, task: nextTask, reviewItem: updatedItem },
+        undo: async () => {
+          const latest = ctx.getState();
+          const restoredTasks = prevTask
+            ? upsertById(latest.tasks, prevTask)
+            : latest.tasks.filter((t) => t.id !== nextTask.id);
+          ctx.applyPatch({
+            tasks: restoredTasks,
+            emailReviewQueue: (latest.emailReviewQueue ?? []).map((q) => (q.id === id ? target : q)),
+            processedEmailIds: prevProcessed,
+          });
+          if (prevTask) {
+            await ctx.persistDoc('tasks', prevTask.id, prevTask as unknown as Record<string, unknown>);
+          } else {
+            await ctx.deleteDoc('tasks', nextTask.id);
+          }
+        },
+      };
+    },
+  },
+
+  dismissEmailItem: {
+    name: 'dismissEmailItem',
+    description: 'Dismiss a pending college email review item without creating a task or calendar event.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Email review item id or spoken title query.' },
+        },
+        required: ['id'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'dismissEmailItem', (obj) => {
+          if (!isNonEmptyString(obj.id)) return 'id is required.';
+          return null;
+        }),
+    },
+    summarize: ({ id }, state) => {
+      const target = (state.emailReviewQueue ?? []).find((e) => e.id === id);
+      return `Dismiss email item "${target?.title ?? id}"`;
+    },
+    execute: async ({ id }, ctx) => {
+      const state = ctx.getState();
+      const prevQueue = [...(state.emailReviewQueue ?? [])];
+      const prevProcessed = [...(state.processedEmailIds ?? [])];
+      const target = prevQueue.find((e) => e.id === id);
+      if (!target) {
+        throw new Error(`Email review item "${id}" not found.`);
+      }
+      const nextProcessed = prevProcessed.includes(target.messageId)
+        ? prevProcessed
+        : [...prevProcessed, target.messageId];
+      const updatedItem: EmailReviewItem = {
+        ...target,
+        opened: true,
+        status: 'dismissed',
+      };
+      ctx.applyPatch({
+        emailReviewQueue: prevQueue.map((q) => (q.id === id ? updatedItem : q)),
+        processedEmailIds: nextProcessed,
+      });
+      return {
+        result: updatedItem,
+        undo: async () => {
+          const latest = ctx.getState();
+          ctx.applyPatch({
+            emailReviewQueue: (latest.emailReviewQueue ?? []).map((q) => (q.id === id ? target : q)),
+            processedEmailIds: prevProcessed,
+          });
+        },
+      };
+    },
+  },
+
+  acceptTransaction: {
+    name: 'acceptTransaction',
+    description: 'Accept a pending detected bank-alert transaction (with optional edits), record it into payments, and remember its merchant category.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Pending bank-alert transaction id or spoken merchant query.' },
+          edits: {
+            type: 'object',
+            description: 'Optional overrides for amount, merchant, category, or paymentMethod.',
+          },
+        },
+        required: ['id'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'acceptTransaction', (obj) => {
+          if (!isNonEmptyString(obj.id)) return 'id is required.';
+          if (obj.edits !== undefined && !isPlainObject(obj.edits)) {
+            return 'edits must be an object when provided.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ id, edits }, state) => {
+      const target = state.paymentReviewQueue.find((p) => p.id === id);
+      const merchant = edits?.merchant || target?.merchant || id;
+      const amount = edits?.amount ?? target?.amount;
+      return amount
+        ? `Accept ₹${amount} transaction at ${merchant}`
+        : `Accept bank transaction "${merchant}"`;
+    },
+    execute: async ({ id, edits }, ctx) => {
+      const state = ctx.getState();
+      const target = state.paymentReviewQueue.find((p) => p.id === id);
+      if (!target) {
+        throw new Error(`Pending bank transaction "${id}" not found.`);
+      }
+      const prevQueue = [...state.paymentReviewQueue];
+      const prevProcessed = [...(state.processedPaymentEmailIds ?? [])];
+      const prevProfile = state.profile;
+      const nextPayment = buildPaymentFromReviewItem({
+        review: target,
+        ownerId: state.ownerId,
+        edits,
+      });
+      const prevPayment = state.payments.find((p) => p.id === nextPayment.id) ?? null;
+      const nextMemory = learnMerchantCategory(
+        prevProfile.merchantCategoryMemory,
+        nextPayment.merchant,
+        nextPayment.category
+      );
+      const nextProfile: UserProfile = {
+        ...prevProfile,
+        merchantCategoryMemory: nextMemory,
+        updatedAtUtc: getNowIso(ctx),
+      };
+      const nextProcessed = prevProcessed.includes(target.emailId)
+        ? prevProcessed
+        : [...prevProcessed, target.emailId];
+
+      ctx.applyPatch({
+        payments: upsertById(state.payments, nextPayment, true),
+        paymentReviewQueue: prevQueue.filter((q) => q.id !== id),
+        processedPaymentEmailIds: nextProcessed,
+        profile: nextProfile,
+      });
+      await ctx.persistDoc('payments', nextPayment.id, nextPayment as unknown as Record<string, unknown>);
+      await ctx.persistDoc('settings', 'profile', nextProfile as unknown as Record<string, unknown>);
+
+      return {
+        result: { payment: nextPayment, learnedCategory: nextPayment.category },
+        undo: async () => {
+          const latest = ctx.getState();
+          const restoredPayments = prevPayment
+            ? upsertById(latest.payments, prevPayment)
+            : latest.payments.filter((p) => p.id !== nextPayment.id);
+          ctx.applyPatch({
+            payments: restoredPayments,
+            paymentReviewQueue: prevQueue,
+            processedPaymentEmailIds: prevProcessed,
+            profile: prevProfile,
+          });
+          if (prevPayment) {
+            await ctx.persistDoc('payments', prevPayment.id, prevPayment as unknown as Record<string, unknown>);
+          } else {
+            await ctx.deleteDoc('payments', nextPayment.id);
+          }
+          await ctx.persistDoc('settings', 'profile', prevProfile as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  dismissTransaction: {
+    name: 'dismissTransaction',
+    description: 'Dismiss a pending detected bank-alert transaction without recording a payment.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Pending bank-alert transaction id or spoken merchant query.' },
+        },
+        required: ['id'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'dismissTransaction', (obj) => {
+          if (!isNonEmptyString(obj.id)) return 'id is required.';
+          return null;
+        }),
+    },
+    summarize: ({ id }, state) => {
+      const target = state.paymentReviewQueue.find((p) => p.id === id);
+      return `Dismiss detected transaction "${target?.merchant ?? id}"`;
+    },
+    execute: async ({ id }, ctx) => {
+      const state = ctx.getState();
+      const target = state.paymentReviewQueue.find((p) => p.id === id);
+      if (!target) {
+        throw new Error(`Pending bank transaction "${id}" not found.`);
+      }
+      const prevQueue = [...state.paymentReviewQueue];
+      const prevProcessed = [...(state.processedPaymentEmailIds ?? [])];
+      const nextProcessed = prevProcessed.includes(target.emailId)
+        ? prevProcessed
+        : [...prevProcessed, target.emailId];
+      ctx.applyPatch({
+        paymentReviewQueue: prevQueue.filter((q) => q.id !== id),
+        processedPaymentEmailIds: nextProcessed,
+      });
+      return {
+        result: { dismissedId: id, emailId: target.emailId },
+        undo: async () => {
+          ctx.applyPatch({
+            paymentReviewQueue: prevQueue,
+            processedPaymentEmailIds: prevProcessed,
+          });
+        },
+      };
+    },
+  },
+
+  // ---------------- S6a Actions (X1–X6) ----------------
+
+  'studyBlock.save': {
+    name: 'studyBlock.save',
+    description: 'Save or update an accepted study block.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          block: { type: 'object', description: 'StudyBlock document.' },
+        },
+        required: ['block'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'studyBlock.save', (obj) => {
+          if (!isPlainObject(obj.block)) return 'block object is required.';
+          if (!isNonEmptyString(obj.block.id)) return 'block.id is required.';
+          if (!isNonEmptyString(obj.block.title)) return 'block.title is required.';
+          if (typeof obj.block.dateLocal !== 'string' || !isValidCalendarDate(obj.block.dateLocal)) {
+            return 'block.dateLocal must be YYYY-MM-DD.';
+          }
+          if (typeof obj.block.startLocal !== 'string' || !/^\d{2}:\d{2}$/.test(obj.block.startLocal)) {
+            return 'block.startLocal must be HH:mm.';
+          }
+          if (typeof obj.block.endLocal !== 'string' || !/^\d{2}:\d{2}$/.test(obj.block.endLocal)) {
+            return 'block.endLocal must be HH:mm.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ block }) => `Save study block "${block.title}" (${block.dateLocal} ${block.startLocal})`,
+    execute: async ({ block }, ctx) => {
+      const state = ctx.getState();
+      const current = state.studyBlocks ?? [];
+      const prev = current.find((b) => b.id === block.id) ?? null;
+      const saved: StudyBlock = {
+        ...block,
+        ownerId: state.ownerId,
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ studyBlocks: upsertById(current, saved) });
+      await ctx.persistDoc('studyBlocks', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().studyBlocks ?? [];
+          if (prev) {
+            ctx.applyPatch({ studyBlocks: upsertById(latest, prev) });
+            await ctx.persistDoc('studyBlocks', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ studyBlocks: latest.filter((b) => b.id !== saved.id) });
+            await ctx.deleteDoc('studyBlocks', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'studyBlock.delete': {
+    name: 'studyBlock.delete',
+    description: 'Delete a saved study block.',
+    riskLevel: 'medium',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          blockId: { type: 'string', description: 'Study block ID.' },
+        },
+        required: ['blockId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'studyBlock.delete', (obj) =>
+          isNonEmptyString(obj.blockId) ? null : 'blockId is required.'
+        ),
+    },
+    summarize: ({ blockId }, state) => {
+      const target = (state.studyBlocks ?? []).find((b) => b.id === blockId);
+      return `Delete study block "${target?.title ?? blockId}"`;
+    },
+    execute: async ({ blockId }, ctx) => {
+      const current = ctx.getState().studyBlocks ?? [];
+      const prev = current.find((b) => b.id === blockId) ?? null;
+      if (!prev) throw new Error(`Study block "${blockId}" not found.`);
+      ctx.applyPatch({ studyBlocks: current.filter((b) => b.id !== blockId) });
+      await ctx.deleteDoc('studyBlocks', blockId);
+      return {
+        result: { deletedId: blockId },
+        undo: async () => {
+          const latest = ctx.getState().studyBlocks ?? [];
+          ctx.applyPatch({ studyBlocks: upsertById(latest, prev) });
+          await ctx.persistDoc('studyBlocks', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'focusSession.log': {
+    name: 'focusSession.log',
+    description: 'Log a completed study focus session.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          session: { type: 'object', description: 'FocusSession document.' },
+        },
+        required: ['session'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'focusSession.log', (obj) => {
+          if (!isPlainObject(obj.session)) return 'session object is required.';
+          if (!isNonEmptyString(obj.session.id)) return 'session.id is required.';
+          if (!isNonEmptyString(obj.session.title)) return 'session.title is required.';
+          if (typeof obj.session.actualMinutes !== 'number' || obj.session.actualMinutes < 1 || obj.session.actualMinutes > 480) {
+            return 'session.actualMinutes must be between 1 and 480.';
+          }
+          if (typeof obj.session.dateLocal !== 'string' || !isValidCalendarDate(obj.session.dateLocal)) {
+            return 'session.dateLocal must be YYYY-MM-DD.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ session }) => `Log ${session.actualMinutes}m focus session (${session.title})`,
+    execute: async ({ session }, ctx) => {
+      const state = ctx.getState();
+      const current = state.focusSessions ?? [];
+      const prev = current.find((s) => s.id === session.id) ?? null;
+      const saved: FocusSession = {
+        ...session,
+        ownerId: state.ownerId,
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ focusSessions: upsertById(current, saved, true) });
+      await ctx.persistDoc('focusSessions', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().focusSessions ?? [];
+          if (prev) {
+            ctx.applyPatch({ focusSessions: upsertById(latest, prev) });
+            await ctx.persistDoc('focusSessions', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ focusSessions: latest.filter((s) => s.id !== saved.id) });
+            await ctx.deleteDoc('focusSessions', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'focusSession.delete': {
+    name: 'focusSession.delete',
+    description: 'Delete a logged focus session.',
+    riskLevel: 'medium',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          sessionId: { type: 'string', description: 'Focus session ID.' },
+        },
+        required: ['sessionId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'focusSession.delete', (obj) =>
+          isNonEmptyString(obj.sessionId) ? null : 'sessionId is required.'
+        ),
+    },
+    summarize: ({ sessionId }, state) => {
+      const target = (state.focusSessions ?? []).find((s) => s.id === sessionId);
+      return `Delete focus session "${target?.title ?? sessionId}"`;
+    },
+    execute: async ({ sessionId }, ctx) => {
+      const current = ctx.getState().focusSessions ?? [];
+      const prev = current.find((s) => s.id === sessionId) ?? null;
+      if (!prev) throw new Error(`Focus session "${sessionId}" not found.`);
+      ctx.applyPatch({ focusSessions: current.filter((s) => s.id !== sessionId) });
+      await ctx.deleteDoc('focusSessions', sessionId);
+      return {
+        result: { deletedId: sessionId },
+        undo: async () => {
+          const latest = ctx.getState().focusSessions ?? [];
+          ctx.applyPatch({ focusSessions: upsertById(latest, prev, true) });
+          await ctx.persistDoc('focusSessions', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'examPrep.save': {
+    name: 'examPrep.save',
+    description: 'Save or update an exam preparation topic checklist.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          plan: { type: 'object', description: 'ExamPrepPlan document.' },
+        },
+        required: ['plan'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'examPrep.save', (obj) => {
+          if (!isPlainObject(obj.plan)) return 'plan object is required.';
+          if (!isNonEmptyString(obj.plan.examEventId)) return 'plan.examEventId is required.';
+          if (!Array.isArray(obj.plan.topics)) return 'plan.topics array is required.';
+          return null;
+        }),
+    },
+    summarize: ({ plan }, state) => {
+      const ev = state.academicEvents.find((e) => e.id === plan.examEventId);
+      return `Update exam prep for "${ev?.title ?? plan.examEventId}" (${plan.topics.length} topics)`;
+    },
+    execute: async ({ plan }, ctx) => {
+      const state = ctx.getState();
+      const current = state.examPrepPlans ?? [];
+      const docId = plan.id || plan.examEventId;
+      const prev = current.find((p) => p.id === docId || p.examEventId === plan.examEventId) ?? null;
+      const saved: ExamPrepPlan = {
+        ...plan,
+        id: docId,
+        ownerId: state.ownerId,
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ examPrepPlans: upsertById(current, saved) });
+      await ctx.persistDoc('examPrepPlans', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().examPrepPlans ?? [];
+          if (prev) {
+            ctx.applyPatch({ examPrepPlans: upsertById(latest, prev) });
+            await ctx.persistDoc('examPrepPlans', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ examPrepPlans: latest.filter((p) => p.id !== saved.id) });
+            await ctx.deleteDoc('examPrepPlans', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'courseGrade.save': {
+    name: 'courseGrade.save',
+    description: 'Save or update grade components and scores for a course.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          record: { type: 'object', description: 'CourseGradeRecord document.' },
+        },
+        required: ['record'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'courseGrade.save', (obj) => {
+          if (!isPlainObject(obj.record)) return 'record object is required.';
+          if (!isNonEmptyString(obj.record.courseId)) return 'record.courseId is required.';
+          if (!Array.isArray(obj.record.components)) return 'record.components array is required.';
+          return null;
+        }),
+    },
+    summarize: ({ record }, state) => {
+      const course = state.courses.find((c) => c.id === record.courseId);
+      return `Update grades for ${course?.code ?? record.courseId}`;
+    },
+    execute: async ({ record }, ctx) => {
+      const state = ctx.getState();
+      const current = state.courseGrades ?? [];
+      const docId = record.id || record.courseId;
+      const prev = current.find((r) => r.id === docId || r.courseId === record.courseId) ?? null;
+      const saved: CourseGradeRecord = {
+        ...record,
+        id: docId,
+        ownerId: state.ownerId,
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ courseGrades: upsertById(current, saved) });
+      await ctx.persistDoc('courseGrades', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().courseGrades ?? [];
+          if (prev) {
+            ctx.applyPatch({ courseGrades: upsertById(latest, prev) });
+            await ctx.persistDoc('courseGrades', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ courseGrades: latest.filter((r) => r.id !== saved.id) });
+            await ctx.deleteDoc('courseGrades', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'personalReminder.save': {
+    name: 'personalReminder.save',
+    description: 'Create or update a personal recurring reminder.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          reminder: { type: 'object', description: 'PersonalReminder document.' },
+        },
+        required: ['reminder'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'personalReminder.save', (obj) => {
+          if (!isPlainObject(obj.reminder)) return 'reminder object is required.';
+          if (!isNonEmptyString(obj.reminder.id)) return 'reminder.id is required.';
+          if (!isNonEmptyString(obj.reminder.title)) return 'reminder.title is required.';
+          if (
+            typeof obj.reminder.nextDueDateLocal !== 'string' ||
+            !isValidCalendarDate(obj.reminder.nextDueDateLocal)
+          ) {
+            return 'reminder.nextDueDateLocal must be YYYY-MM-DD.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ reminder }) => `Save reminder "${reminder.title}" (${reminder.timeLocal})`,
+    execute: async ({ reminder }, ctx) => {
+      const state = ctx.getState();
+      const current = state.personalReminders ?? [];
+      const prev = current.find((r) => r.id === reminder.id) ?? null;
+      const saved: PersonalReminder = {
+        ...reminder,
+        ownerId: state.ownerId,
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ personalReminders: upsertById(current, saved) });
+      await ctx.persistDoc('personalReminders', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().personalReminders ?? [];
+          if (prev) {
+            ctx.applyPatch({ personalReminders: upsertById(latest, prev) });
+            await ctx.persistDoc('personalReminders', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ personalReminders: latest.filter((r) => r.id !== saved.id) });
+            await ctx.deleteDoc('personalReminders', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'personalReminder.complete': {
+    name: 'personalReminder.complete',
+    description: 'Mark a personal recurring reminder done and advance it to its next due date.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          reminderId: { type: 'string', description: 'Reminder ID or title query.' },
+          dateLocal: { type: 'string', description: 'Optional YYYY-MM-DD completion date.' },
+        },
+        required: ['reminderId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'personalReminder.complete', (obj) => {
+          if (!isNonEmptyString(obj.reminderId)) return 'reminderId is required.';
+          if (obj.dateLocal !== undefined && (typeof obj.dateLocal !== 'string' || !isValidCalendarDate(obj.dateLocal))) {
+            return 'dateLocal must be YYYY-MM-DD.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ reminderId }, state) => {
+      const r = (state.personalReminders ?? []).find((x) => x.id === reminderId);
+      return `Complete reminder "${r?.title ?? reminderId}"`;
+    },
+    execute: async ({ reminderId, dateLocal }, ctx) => {
+      const state = ctx.getState();
+      const current = state.personalReminders ?? [];
+      const prev = current.find((r) => r.id === reminderId) ?? null;
+      if (!prev) throw new Error(`Personal reminder "${reminderId}" not found.`);
+      const nowDate = ctx.now ? ctx.now() : new Date();
+      const todayLocal = dateLocal ?? getLocalDateParts(nowDate, state.profile.timeZone).dateLocal;
+      const baseDate = todayLocal >= prev.nextDueDateLocal ? todayLocal : prev.nextDueDateLocal;
+      const nextDueDateLocal = computeNextReminderDateLocal(prev, baseDate);
+      const completedDates = prev.completedDates.includes(todayLocal)
+        ? prev.completedDates
+        : [...prev.completedDates, todayLocal].sort();
+      const updated: PersonalReminder = {
+        ...prev,
+        nextDueDateLocal,
+        snoozedUntilLocal: null,
+        lastCompletedDateLocal: todayLocal,
+        completedDates,
+        updatedAtUtc: nowDate.toISOString(),
+      };
+      ctx.applyPatch({ personalReminders: upsertById(current, updated) });
+      await ctx.persistDoc('personalReminders', updated.id, updated as unknown as Record<string, unknown>);
+      return {
+        result: updated,
+        undo: async () => {
+          const latest = ctx.getState().personalReminders ?? [];
+          ctx.applyPatch({ personalReminders: upsertById(latest, prev) });
+          await ctx.persistDoc('personalReminders', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'personalReminder.snooze': {
+    name: 'personalReminder.snooze',
+    description: 'Snooze a personal reminder by N days (default 1) or until a date.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          reminderId: { type: 'string', description: 'Reminder ID or title query.' },
+          days: { type: 'integer', description: 'Days to snooze (1..30, default 1).' },
+          untilDateLocal: { type: 'string', description: 'Optional YYYY-MM-DD snooze target.' },
+        },
+        required: ['reminderId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'personalReminder.snooze', (obj) => {
+          if (!isNonEmptyString(obj.reminderId)) return 'reminderId is required.';
+          if (obj.days !== undefined && (typeof obj.days !== 'number' || obj.days < 1 || obj.days > 30)) {
+            return 'days must be 1..30.';
+          }
+          if (obj.untilDateLocal !== undefined && (typeof obj.untilDateLocal !== 'string' || !isValidCalendarDate(obj.untilDateLocal))) {
+            return 'untilDateLocal must be YYYY-MM-DD.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ reminderId, days, untilDateLocal }, state) => {
+      const r = (state.personalReminders ?? []).find((x) => x.id === reminderId);
+      return `Snooze "${r?.title ?? reminderId}" ${untilDateLocal ? `until ${untilDateLocal}` : `by ${days ?? 1}d`}`;
+    },
+    execute: async ({ reminderId, days = 1, untilDateLocal }, ctx) => {
+      const state = ctx.getState();
+      const current = state.personalReminders ?? [];
+      const prev = current.find((r) => r.id === reminderId) ?? null;
+      if (!prev) throw new Error(`Personal reminder "${reminderId}" not found.`);
+      const nowDate = ctx.now ? ctx.now() : new Date();
+      const todayLocal = getLocalDateParts(nowDate, state.profile.timeZone).dateLocal;
+      const base = prev.snoozedUntilLocal && prev.snoozedUntilLocal > todayLocal
+        ? prev.snoozedUntilLocal
+        : todayLocal > prev.nextDueDateLocal
+          ? todayLocal
+          : prev.nextDueDateLocal;
+      const targetSnooze = untilDateLocal ?? addDaysToLocalDate(base, Math.max(1, Math.round(days)));
+      const updated: PersonalReminder = {
+        ...prev,
+        snoozedUntilLocal: targetSnooze,
+        updatedAtUtc: nowDate.toISOString(),
+      };
+      ctx.applyPatch({ personalReminders: upsertById(current, updated) });
+      await ctx.persistDoc('personalReminders', updated.id, updated as unknown as Record<string, unknown>);
+      return {
+        result: updated,
+        undo: async () => {
+          const latest = ctx.getState().personalReminders ?? [];
+          ctx.applyPatch({ personalReminders: upsertById(latest, prev) });
+          await ctx.persistDoc('personalReminders', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'personalReminder.delete': {
+    name: 'personalReminder.delete',
+    description: 'Delete a personal recurring reminder.',
+    riskLevel: 'medium',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          reminderId: { type: 'string', description: 'Reminder ID or title query.' },
+        },
+        required: ['reminderId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'personalReminder.delete', (obj) =>
+          isNonEmptyString(obj.reminderId) ? null : 'reminderId is required.'
+        ),
+    },
+    summarize: ({ reminderId }, state) => {
+      const r = (state.personalReminders ?? []).find((x) => x.id === reminderId);
+      return `Delete reminder "${r?.title ?? reminderId}"`;
+    },
+    execute: async ({ reminderId }, ctx) => {
+      const current = ctx.getState().personalReminders ?? [];
+      const prev = current.find((r) => r.id === reminderId) ?? null;
+      if (!prev) throw new Error(`Personal reminder "${reminderId}" not found.`);
+      ctx.applyPatch({ personalReminders: current.filter((r) => r.id !== reminderId) });
+      await ctx.deleteDoc('personalReminders', reminderId);
+      return {
+        result: { deletedId: reminderId },
+        undo: async () => {
+          const latest = ctx.getState().personalReminders ?? [];
+          ctx.applyPatch({ personalReminders: upsertById(latest, prev) });
+          await ctx.persistDoc('personalReminders', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'course.updateContact': {
+    name: 'course.updateContact',
+    description: 'Update professor contact info, office hours, or email subject template for a course.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          courseId: { type: 'string', description: 'Course ID.' },
+          professor: { type: 'string', description: 'Professor name.' },
+          professorEmail: { type: 'string', description: 'Professor email.' },
+          professorPhone: { type: 'string', description: 'Optional phone.' },
+          emailSubjectTemplate: { type: 'string', description: 'Subject template e.g. "[CODE] ".' },
+          officeHours: { type: 'array', description: 'Office hours array.' },
+        },
+        required: ['courseId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'course.updateContact', (obj) => {
+          if (!isNonEmptyString(obj.courseId)) return 'courseId is required.';
+          if (obj.officeHours !== undefined && !Array.isArray(obj.officeHours)) {
+            return 'officeHours must be an array.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ courseId }, state) => {
+      const c = state.courses.find((x) => x.id === courseId);
+      return `Update contact info for ${c?.code ?? courseId}`;
+    },
+    execute: async ({ courseId, professor, professorEmail, professorPhone, emailSubjectTemplate, officeHours }, ctx) => {
+      const state = ctx.getState();
+      const prev = state.courses.find((c) => c.id === courseId) ?? null;
+      if (!prev) throw new Error(`Course "${courseId}" not found.`);
+      const updated: Course = {
+        ...prev,
+        ...(professor !== undefined ? { professor: professor.trim() } : {}),
+        ...(professorEmail !== undefined ? { professorEmail: professorEmail.trim() || undefined } : {}),
+        ...(professorPhone !== undefined ? { professorPhone: professorPhone.trim() || undefined } : {}),
+        ...(emailSubjectTemplate !== undefined ? { emailSubjectTemplate: emailSubjectTemplate.trim() || undefined } : {}),
+        ...(officeHours !== undefined ? { officeHours } : {}),
+        updatedAtUtc: getNowIso(ctx),
+      };
+      ctx.applyPatch({ courses: upsertById(state.courses, updated) });
+      await ctx.persistDoc('courses', updated.id, updated as unknown as Record<string, unknown>);
+      return {
+        result: updated,
+        undo: async () => {
+          const latest = ctx.getState().courses;
+          ctx.applyPatch({ courses: upsertById(latest, prev) });
+          await ctx.persistDoc('courses', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  // ---------------- S6b Actions (X10, Customization Pack, X9, X8, X7) ----------------
+
+  'driveBackup.recordMeta': {
+    name: 'driveBackup.recordMeta',
+    description: 'Update Google Drive backup metadata and preferences.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { meta: { type: 'object', description: 'Partial DriveBackupMeta.' } },
+        required: ['meta'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'driveBackup.recordMeta', (obj) =>
+          isPlainObject(obj.meta) ? null : 'meta object is required.'
+        ),
+    },
+    summarize: ({ meta }) =>
+      meta.lastBackupFileName
+        ? `Record Drive backup (${meta.lastBackupFileName})`
+        : 'Update Drive backup settings',
+    execute: async ({ meta }, ctx) => {
+      const state = ctx.getState();
+      const prev: DriveBackupMeta = state.driveBackupMeta ?? {
+        autoBackupEnabled: true,
+        includeWhiteboardImagesInBackup: false,
+        recentBackups: [],
+      };
+      const next: DriveBackupMeta = {
+        ...prev,
+        ...meta,
+        recentBackups: Array.isArray(meta.recentBackups) ? meta.recentBackups.slice(0, 14) : prev.recentBackups,
+      };
+      ctx.applyPatch({ driveBackupMeta: next });
+      await ctx.persistDoc('settings', 'driveBackupMeta', {
+        ...next,
+        ownerId: state.ownerId,
+        schemaVersion: SCHEMA_VERSION,
+      });
+      return {
+        result: next,
+        undo: async () => {
+          ctx.applyPatch({ driveBackupMeta: prev });
+          await ctx.persistDoc('settings', 'driveBackupMeta', {
+            ...prev,
+            ownerId: state.ownerId,
+            schemaVersion: SCHEMA_VERSION,
+          });
+        },
+      };
+    },
+  },
+
+  'uiPrefs.update': {
+    name: 'uiPrefs.update',
+    description: 'Update appearance, layout, time format, Today cards, or priority preset preferences.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          patch: { type: 'object', description: 'Partial UiPrefs fields.' },
+        },
+        required: ['patch'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'uiPrefs.update', (obj) =>
+          isPlainObject(obj.patch) ? null : 'patch object is required.'
+        ),
+    },
+    summarize: ({ patch }) => {
+      const keys = Object.keys(patch).slice(0, 3).join(', ');
+      return keys ? `Update UI preferences (${keys})` : 'Update UI preferences';
+    },
+    execute: async ({ patch }, ctx) => {
+      const state = ctx.getState();
+      const prev = validateUiPrefs(state.uiPrefs, state.ownerId);
+      const next = validateUiPrefs(
+        {
+          ...prev,
+          ...patch,
+          updatedAtUtc: getNowIso(ctx),
+        },
+        state.ownerId
+      );
+      ctx.applyPatch({ uiPrefs: next });
+      await ctx.persistDoc('settings', 'uiPrefs', next as unknown as Record<string, unknown>);
+      return {
+        result: next,
+        undo: async () => {
+          ctx.applyPatch({ uiPrefs: prev });
+          await ctx.persistDoc('settings', 'uiPrefs', prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'uiPrefs.reset': {
+    name: 'uiPrefs.reset',
+    description: 'Reset appearance, Today card layout, and priority preset back to defaults.',
+    riskLevel: 'medium',
+    schema: {
+      jsonSchema: { type: 'object', properties: {} },
+      validate: (input) => validateRecordInput(input ?? {}, 'uiPrefs.reset'),
+    },
+    summarize: () => 'Reset appearance and layout to defaults',
+    execute: async (_input, ctx) => {
+      const state = ctx.getState();
+      const prev = validateUiPrefs(state.uiPrefs, state.ownerId);
+      const next: UiPrefs = {
+        ...createDefaultUiPrefs(state.ownerId),
+        updatedAtUtc: getNowIso(ctx),
+      };
+      ctx.applyPatch({ uiPrefs: next });
+      await ctx.persistDoc('settings', 'uiPrefs', next as unknown as Record<string, unknown>);
+      return {
+        result: next,
+        undo: async () => {
+          ctx.applyPatch({ uiPrefs: prev });
+          await ctx.persistDoc('settings', 'uiPrefs', prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'billSplit.savePerson': {
+    name: 'billSplit.savePerson',
+    description: 'Add or update a friend/roommate in the bill-splitting ledger.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { person: { type: 'object', description: 'SplitPerson document.' } },
+        required: ['person'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'billSplit.savePerson', (obj) => {
+          if (!isPlainObject(obj.person)) return 'person object is required.';
+          if (!isNonEmptyString(obj.person.id)) return 'person.id is required.';
+          if (!isNonEmptyString(obj.person.name)) return 'person.name is required.';
+          return null;
+        }),
+    },
+    summarize: ({ person }) => `Save split person "${person.name}"`,
+    execute: async ({ person }, ctx) => {
+      const state = ctx.getState();
+      const current = state.splitPeople ?? [];
+      const prev = current.find((p) => p.id === person.id) ?? null;
+      const saved: SplitPerson = {
+        ...person,
+        ownerId: state.ownerId,
+        name: person.name.trim().slice(0, 80),
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ splitPeople: upsertById(current, saved) });
+      await ctx.persistDoc('splitPeople', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().splitPeople ?? [];
+          if (prev) {
+            ctx.applyPatch({ splitPeople: upsertById(latest, prev) });
+            await ctx.persistDoc('splitPeople', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ splitPeople: latest.filter((p) => p.id !== saved.id) });
+            await ctx.deleteDoc('splitPeople', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'billSplit.saveExpense': {
+    name: 'billSplit.saveExpense',
+    description: 'Save a shared bill-splitting expense with exact integer-paise shares.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { expense: { type: 'object', description: 'SplitExpense document.' } },
+        required: ['expense'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'billSplit.saveExpense', (obj) => {
+          if (!isPlainObject(obj.expense)) return 'expense object is required.';
+          if (!isNonEmptyString(obj.expense.id)) return 'expense.id is required.';
+          if (!isNonEmptyString(obj.expense.title)) return 'expense.title is required.';
+          if (typeof obj.expense.totalPaise !== 'number' || !Number.isInteger(obj.expense.totalPaise) || obj.expense.totalPaise <= 0) {
+            return 'expense.totalPaise must be a positive integer.';
+          }
+          if (!isNonEmptyString(obj.expense.paidByPersonId)) return 'expense.paidByPersonId is required.';
+          if (!Array.isArray(obj.expense.shares) || obj.expense.shares.length === 0) {
+            return 'expense.shares must be a non-empty array.';
+          }
+          const shareSum = (obj.expense.shares as Array<{ amountPaise?: number }>).reduce(
+            (acc, s) => acc + (typeof s?.amountPaise === 'number' ? s.amountPaise : 0),
+            0
+          );
+          if (shareSum !== obj.expense.totalPaise) {
+            return 'expense.shares must sum exactly to expense.totalPaise.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ expense }) => `Split ₹${(expense.totalPaise / 100).toFixed(2)} for "${expense.title}"`,
+    execute: async ({ expense }, ctx) => {
+      const state = ctx.getState();
+      const current = state.splitExpenses ?? [];
+      const prev = current.find((e) => e.id === expense.id) ?? null;
+      const saved: SplitExpense = {
+        ...expense,
+        ownerId: state.ownerId,
+        title: expense.title.trim().slice(0, 120),
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ splitExpenses: upsertById(current, saved, true) });
+      await ctx.persistDoc('splitExpenses', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().splitExpenses ?? [];
+          if (prev) {
+            ctx.applyPatch({ splitExpenses: upsertById(latest, prev) });
+            await ctx.persistDoc('splitExpenses', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ splitExpenses: latest.filter((e) => e.id !== saved.id) });
+            await ctx.deleteDoc('splitExpenses', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'billSplit.deleteExpense': {
+    name: 'billSplit.deleteExpense',
+    description: 'Delete a shared bill-splitting expense.',
+    riskLevel: 'medium',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { expenseId: { type: 'string', description: 'Split expense ID.' } },
+        required: ['expenseId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'billSplit.deleteExpense', (obj) =>
+          isNonEmptyString(obj.expenseId) ? null : 'expenseId is required.'
+        ),
+    },
+    summarize: ({ expenseId }, state) => {
+      const target = (state.splitExpenses ?? []).find((e) => e.id === expenseId);
+      return `Delete split expense "${target?.title ?? expenseId}"`;
+    },
+    execute: async ({ expenseId }, ctx) => {
+      const current = ctx.getState().splitExpenses ?? [];
+      const prev = current.find((e) => e.id === expenseId) ?? null;
+      if (!prev) throw new Error(`Split expense "${expenseId}" not found.`);
+      ctx.applyPatch({ splitExpenses: current.filter((e) => e.id !== expenseId) });
+      await ctx.deleteDoc('splitExpenses', expenseId);
+      return {
+        result: { deletedId: expenseId },
+        undo: async () => {
+          const latest = ctx.getState().splitExpenses ?? [];
+          ctx.applyPatch({ splitExpenses: upsertById(latest, prev, true) });
+          await ctx.persistDoc('splitExpenses', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'billSplit.recordSettlement': {
+    name: 'billSplit.recordSettlement',
+    description: 'Record a settle-up transfer between two people in integer paise.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { settlement: { type: 'object', description: 'SplitSettlement document.' } },
+        required: ['settlement'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'billSplit.recordSettlement', (obj) => {
+          if (!isPlainObject(obj.settlement)) return 'settlement object is required.';
+          if (!isNonEmptyString(obj.settlement.id)) return 'settlement.id is required.';
+          if (!isNonEmptyString(obj.settlement.fromPersonId) || !isNonEmptyString(obj.settlement.toPersonId)) {
+            return 'fromPersonId and toPersonId are required.';
+          }
+          if (obj.settlement.fromPersonId === obj.settlement.toPersonId) {
+            return 'fromPersonId and toPersonId must differ.';
+          }
+          if (typeof obj.settlement.amountPaise !== 'number' || !Number.isInteger(obj.settlement.amountPaise) || obj.settlement.amountPaise <= 0) {
+            return 'settlement.amountPaise must be a positive integer.';
+          }
+          return null;
+        }),
+    },
+    summarize: ({ settlement }) => `Record ₹${(settlement.amountPaise / 100).toFixed(2)} settlement`,
+    execute: async ({ settlement }, ctx) => {
+      const state = ctx.getState();
+      const current = state.splitSettlements ?? [];
+      const prev = current.find((s) => s.id === settlement.id) ?? null;
+      const saved: SplitSettlement = {
+        ...settlement,
+        ownerId: state.ownerId,
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ splitSettlements: upsertById(current, saved, true) });
+      await ctx.persistDoc('splitSettlements', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().splitSettlements ?? [];
+          if (prev) {
+            ctx.applyPatch({ splitSettlements: upsertById(latest, prev) });
+            await ctx.persistDoc('splitSettlements', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ splitSettlements: latest.filter((s) => s.id !== saved.id) });
+            await ctx.deleteDoc('splitSettlements', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'whiteboardNote.save': {
+    name: 'whiteboardNote.save',
+    description: 'Save a whiteboard or notebook photo note with extracted text.',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { note: { type: 'object', description: 'WhiteboardNote document.' } },
+        required: ['note'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'whiteboardNote.save', (obj) => {
+          if (!isPlainObject(obj.note)) return 'note object is required.';
+          if (!isNonEmptyString(obj.note.id)) return 'note.id is required.';
+          if (!isNonEmptyString(obj.note.title)) return 'note.title is required.';
+          return null;
+        }),
+    },
+    summarize: ({ note }) => `Save whiteboard note "${note.title}"`,
+    execute: async ({ note }, ctx) => {
+      const state = ctx.getState();
+      const current = state.whiteboardNotes ?? [];
+      const prev = current.find((n) => n.id === note.id) ?? null;
+      const saved: WhiteboardNote = {
+        ...note,
+        ownerId: state.ownerId,
+        title: note.title.trim().slice(0, 160),
+        updatedAtUtc: getNowIso(ctx),
+        schemaVersion: SCHEMA_VERSION,
+      };
+      ctx.applyPatch({ whiteboardNotes: upsertById(current, saved, true) });
+      await ctx.persistDoc('whiteboardNotes', saved.id, saved as unknown as Record<string, unknown>);
+      return {
+        result: saved,
+        undo: async () => {
+          const latest = ctx.getState().whiteboardNotes ?? [];
+          if (prev) {
+            ctx.applyPatch({ whiteboardNotes: upsertById(latest, prev) });
+            await ctx.persistDoc('whiteboardNotes', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ whiteboardNotes: latest.filter((n) => n.id !== saved.id) });
+            await ctx.deleteDoc('whiteboardNotes', saved.id);
+          }
+        },
+      };
+    },
+  },
+
+  'whiteboardNote.delete': {
+    name: 'whiteboardNote.delete',
+    description: 'Delete a saved whiteboard or notebook photo note.',
+    riskLevel: 'medium',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { noteId: { type: 'string', description: 'Whiteboard note ID.' } },
+        required: ['noteId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'whiteboardNote.delete', (obj) =>
+          isNonEmptyString(obj.noteId) ? null : 'noteId is required.'
+        ),
+    },
+    summarize: ({ noteId }, state) => {
+      const target = (state.whiteboardNotes ?? []).find((n) => n.id === noteId);
+      return `Delete whiteboard note "${target?.title ?? noteId}"`;
+    },
+    execute: async ({ noteId }, ctx) => {
+      const current = ctx.getState().whiteboardNotes ?? [];
+      const prev = current.find((n) => n.id === noteId) ?? null;
+      if (!prev) throw new Error(`Whiteboard note "${noteId}" not found.`);
+      ctx.applyPatch({ whiteboardNotes: current.filter((n) => n.id !== noteId) });
+      await ctx.deleteDoc('whiteboardNotes', noteId);
+      return {
+        result: { deletedId: noteId },
+        undo: async () => {
+          const latest = ctx.getState().whiteboardNotes ?? [];
+          ctx.applyPatch({ whiteboardNotes: upsertById(latest, prev, true) });
+          await ctx.persistDoc('whiteboardNotes', prev.id, prev as unknown as Record<string, unknown>);
+        },
+      };
+    },
+  },
+
+  'lectureRecap.save': {
+    name: 'lectureRecap.save',
+    description: 'Save a reviewed lecture recap (audio is deleted unless keepAudio is true).',
+    riskLevel: 'low',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: {
+          recap: { type: 'object', description: 'LectureRecap document.' },
+          keepAudio: { type: 'boolean', description: 'Keep audio clip (default false).' },
+        },
+        required: ['recap'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'lectureRecap.save', (obj) => {
+          if (!isPlainObject(obj.recap)) return 'recap object is required.';
+          if (!isNonEmptyString(obj.recap.id)) return 'recap.id is required.';
+          if (!isNonEmptyString(obj.recap.title)) return 'recap.title is required.';
+          return null;
+        }),
+    },
+    summarize: ({ recap }) => `Save lecture recap "${recap.title}"`,
+    execute: async ({ recap, keepAudio = false }, ctx) => {
+      const state = ctx.getState();
+      const current = state.lectureRecaps ?? [];
+      const prev = current.find((r) => r.id === recap.id) ?? null;
+      const prepared = prepareLectureRecapForSave(
+        {
+          ...recap,
+          ownerId: state.ownerId,
+          title: recap.title.trim().slice(0, 160),
+          updatedAtUtc: getNowIso(ctx),
+          schemaVersion: SCHEMA_VERSION,
+        },
+        Boolean(keepAudio || recap.audioKept)
+      );
+      ctx.applyPatch({ lectureRecaps: upsertById(current, prepared, true) });
+      await ctx.persistDoc('lectureRecaps', prepared.id, prepared as unknown as Record<string, unknown>);
+      return {
+        result: prepared,
+        undo: async () => {
+          const latest = ctx.getState().lectureRecaps ?? [];
+          if (prev) {
+            ctx.applyPatch({ lectureRecaps: upsertById(latest, prev) });
+            await ctx.persistDoc('lectureRecaps', prev.id, prev as unknown as Record<string, unknown>);
+          } else {
+            ctx.applyPatch({ lectureRecaps: latest.filter((r) => r.id !== prepared.id) });
+            await ctx.deleteDoc('lectureRecaps', prepared.id);
+          }
+        },
+      };
+    },
+  },
+
+  'lectureRecap.delete': {
+    name: 'lectureRecap.delete',
+    description: 'Delete a saved lecture recap.',
+    riskLevel: 'medium',
+    schema: {
+      jsonSchema: {
+        type: 'object',
+        properties: { recapId: { type: 'string', description: 'Lecture recap ID.' } },
+        required: ['recapId'],
+      },
+      validate: (input) =>
+        validateRecordInput(input, 'lectureRecap.delete', (obj) =>
+          isNonEmptyString(obj.recapId) ? null : 'recapId is required.'
+        ),
+    },
+    summarize: ({ recapId }, state) => {
+      const target = (state.lectureRecaps ?? []).find((r) => r.id === recapId);
+      return `Delete lecture recap "${target?.title ?? recapId}"`;
+    },
+    execute: async ({ recapId }, ctx) => {
+      const current = ctx.getState().lectureRecaps ?? [];
+      const prev = current.find((r) => r.id === recapId) ?? null;
+      if (!prev) throw new Error(`Lecture recap "${recapId}" not found.`);
+      ctx.applyPatch({ lectureRecaps: current.filter((r) => r.id !== recapId) });
+      await ctx.deleteDoc('lectureRecaps', recapId);
+      return {
+        result: { deletedId: recapId },
+        undo: async () => {
+          const latest = ctx.getState().lectureRecaps ?? [];
+          ctx.applyPatch({ lectureRecaps: upsertById(latest, prev, true) });
+          await ctx.persistDoc('lectureRecaps', prev.id, prev as unknown as Record<string, unknown>);
         },
       };
     },

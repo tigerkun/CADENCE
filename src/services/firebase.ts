@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-// B3 / S4: Exact narrowest verified Workspace scopes
+// B3 / S4 / S6b: Exact narrowest verified Workspace scopes (Gmail read-only, Drive app-created files only)
 export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.app.created',
   'https://www.googleapis.com/auth/calendar.events.readonly',
@@ -26,6 +26,7 @@ export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/classroom.student-submissions.me.readonly',
   'https://www.googleapis.com/auth/classroom.announcements.readonly',
   'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/drive.file',
 ] as const;
 
 const app = initializeApp(firebaseConfig);

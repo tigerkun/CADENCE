@@ -1,8 +1,22 @@
 import type {
+  BillBalancesQueryResult,
+  BudgetStatusQueryResult,
+  CourseContactQueryResult,
+  DriveBackupStatusQueryResult,
+  ExamPrepStatusQueryResult,
+  FocusSummaryQueryResult,
   FreeSlotsQueryResult,
+  GradeStandingQueryResult,
+  LectureRecapsQueryResult,
+  MealsTodayQueryResult,
+  NewEmailsQueryResult,
+  PersonalRemindersQueryResult,
   QueryName,
+  StudyPlanQueryResult,
   TodayScheduleQueryResult,
+  UiPrefsQueryResult,
   WeekWorkloadQueryResult,
+  WhiteboardNotesQueryResult,
   queryAttendanceSummary,
   queryCourseAttendanceRisk,
   queryDailyHabitsStatus,
@@ -14,7 +28,9 @@ import type {
   queryUpcomingDeadlines,
   queryWorkoutSummary,
 } from '../actions/queries';
-import { formatUtcForDisplay } from '../lib/dates';
+import { formatPaiseInr } from '../lib/billSplits';
+import { formatInr, formatUtcForDisplay } from '../lib/dates';
+import { formatBytesCompact } from '../lib/whiteboardNotes';
 
 export interface VoiceAnswerRow {
   label: string;
@@ -381,6 +397,357 @@ export function formatQueryResultAsAnswerCard(
             ? ` Heaviest day is ${data.heaviestDay.dateLocal}.`
             : ''
         }`,
+      };
+    }
+
+    case 'queryNewEmails': {
+      const data = result as NewEmailsQueryResult;
+      return {
+        queryName,
+        title: 'College Email Digest',
+        headline:
+          data.pendingCount === 0
+            ? data.newCount > 0
+              ? `${data.newCount} unread whitelisted email${data.newCount === 1 ? '' : 's'}`
+              : 'No new college email items'
+            : `${data.pendingCount} pending review${data.newCount > 0 ? ` (${data.newCount} new)` : ''}`,
+        rows: data.items.slice(0, 5).map((item) => ({
+          label: item.category.replace('_', ' '),
+          value: item.title,
+          sublabel: [item.from.split('<')[0].trim(), item.dateLocal || ''].filter(Boolean).join(' · '),
+          tone: item.isNew ? 'positive' : 'neutral',
+        })),
+        spokenText:
+          data.pendingCount === 0
+            ? 'Your college email review queue is clear.'
+            : `You have ${data.pendingCount} college email items to review. Top item is ${data.items[0].title}.`,
+      };
+    }
+
+    case 'queryMealsToday': {
+      const data = result as MealsTodayQueryResult;
+      return {
+        queryName,
+        title: `Mess Menu · ${data.dateLocal} (${data.weekLabel})`,
+        headline: data.countdownLabel,
+        subtitle: data.dietaryFilter !== 'all' ? `Filter: ${data.dietaryFilter}` : undefined,
+        rows: data.meals.map((m) => ({
+          label: `${m.type} (${m.startLocal})`,
+          value: m.skipped
+            ? 'Skipped'
+            : m.items.length > 0
+              ? m.items.slice(0, 4).join(', ')
+              : 'No items matching filter',
+          sublabel:
+            m.favoriteItems.length > 0 ? `★ Favorite: ${m.favoriteItems.join(', ')}` : undefined,
+          tone: m.skipped ? 'neutral' : m.status === 'serving_now' ? 'positive' : 'neutral',
+        })),
+        spokenText: data.isMessOff
+          ? `Mess is off on ${data.dateLocal}.`
+          : `${data.countdownLabel}. ${data.meals
+              .filter((m) => !m.skipped)
+              .slice(0, 2)
+              .map((m) => `${m.type}: ${m.items.slice(0, 3).join(', ')}`)
+              .join('. ')}.`,
+      };
+    }
+
+    case 'queryBudgetStatus': {
+      const data = result as BudgetStatusQueryResult;
+      return {
+        queryName,
+        title: `Budget Cycle (${data.cycleStart} to ${data.cycleEnd})`,
+        headline: data.isOverBudget
+          ? `Over budget by ${formatInr(data.overBudgetAmount)}`
+          : `${formatInr(data.remaining)} left of ${formatInr(data.monthlyBudget)}`,
+        subtitle: `Spent ${formatInr(data.totalSpent)} (${data.percentUsed}%) · ${data.daysRemaining}d left${
+          data.pendingTransactionsCount > 0
+            ? ` · ${data.pendingTransactionsCount} bank alert${data.pendingTransactionsCount === 1 ? '' : 's'} to review`
+            : ''
+        }`,
+        rows: data.topCategories.slice(0, 4).map((cat) => ({
+          label: cat.category,
+          value: formatInr(cat.spent),
+          sublabel: cat.budget ? `Budget ${formatInr(cat.budget)} (${cat.percentUsed}%)` : `${cat.count} txns`,
+          tone: cat.overBudget ? 'danger' : 'neutral',
+        })),
+        spokenText: data.isOverBudget
+          ? `You are over budget by ${formatInr(data.overBudgetAmount)}. Total spent this cycle is ${formatInr(data.totalSpent)}.`
+          : `You have spent ${formatInr(data.totalSpent)} out of ${formatInr(data.monthlyBudget)} this cycle, with ${formatInr(data.remaining)} remaining.`,
+      };
+    }
+
+    case 'queryStudyPlan': {
+      const data = result as StudyPlanQueryResult;
+      const rows: VoiceAnswerRow[] = [
+        ...data.acceptedBlocks.map((b) => ({
+          label: `${b.startLocal}–${b.endLocal}`,
+          value: b.title,
+          sublabel: `Accepted · ${b.durationMinutes}m`,
+          tone: 'positive' as const,
+        })),
+        ...data.proposedBlocks.slice(0, 4).map((p) => ({
+          label: `${p.startLocal}–${p.endLocal}`,
+          value: p.title,
+          sublabel: `Proposed · ${p.durationMinutes}m`,
+          tone: 'neutral' as const,
+        })),
+      ];
+      return {
+        queryName,
+        title: `Study Plan · ${data.dateLocal}`,
+        headline:
+          data.acceptedBlocks.length > 0
+            ? `${data.acceptedBlocks.length} planned · ${data.freeGaps.length} free gap${data.freeGaps.length === 1 ? '' : 's'}`
+            : `${data.proposedBlocks.length} suggested block${data.proposedBlocks.length === 1 ? '' : 's'}`,
+        rows,
+        spokenText:
+          data.acceptedBlocks.length > 0
+            ? `You have ${data.acceptedBlocks.length} study blocks planned on ${data.dateLocal}.`
+            : data.proposedBlocks.length > 0
+              ? `I found ${data.proposedBlocks.length} suggested study blocks on ${data.dateLocal}.`
+              : `No free 45-minute study gaps left on ${data.dateLocal}.`,
+      };
+    }
+
+    case 'queryFocusSummary': {
+      const data = result as FocusSummaryQueryResult;
+      const rows: VoiceAnswerRow[] = data.byCourse.slice(0, 5).map((b) => ({
+        label: b.code,
+        value: `${b.totalMinutes}m`,
+        sublabel: `${b.sessionCount} session${b.sessionCount === 1 ? '' : 's'}`,
+        tone: 'positive' as const,
+      }));
+      return {
+        queryName,
+        title: 'Focus Sessions Summary',
+        headline: `${data.totalMinutes} min across ${data.sessionCount} session${data.sessionCount === 1 ? '' : 's'}`,
+        subtitle:
+          data.effortSuggestions.length > 0
+            ? data.effortSuggestions[0].message
+            : undefined,
+        rows,
+        spokenText: `You logged ${data.totalMinutes} focus minutes across ${data.sessionCount} sessions.`,
+      };
+    }
+
+    case 'queryExamPrepStatus': {
+      const data = result as ExamPrepStatusQueryResult;
+      const rows: VoiceAnswerRow[] = data.exams.slice(0, 5).map((e) => ({
+        label: e.progress.countdownLabel,
+        value: e.title,
+        sublabel: `${e.progress.doneTopics}/${e.progress.totalTopics} topics (${e.progress.progressPct}%) · ${e.progress.lowConfidenceCount} weak`,
+        tone: e.progress.lowConfidenceCount > 0 ? ('warning' as const) : ('positive' as const),
+      }));
+      return {
+        queryName,
+        title: 'Exam Prep Status',
+        headline:
+          data.exams.length === 0
+            ? 'No exams scheduled'
+            : `${data.exams.length} exam${data.exams.length === 1 ? '' : 's'} tracked`,
+        rows,
+        spokenText:
+          data.exams.length === 0
+            ? 'No upcoming exams are currently tracked.'
+            : `Next exam is ${data.exams[0].title} (${data.exams[0].progress.countdownLabel}) at ${data.exams[0].progress.progressPct} percent ready.`,
+      };
+    }
+
+    case 'queryGradeStanding': {
+      const data = result as GradeStandingQueryResult;
+      const rows: VoiceAnswerRow[] = data.courses.slice(0, 6).map((c) => ({
+        label: c.code,
+        value:
+          c.standing.currentNormalizedPct !== null
+            ? `${c.standing.currentNormalizedPct}% (${c.standing.currentBand?.grade ?? '-'})`
+            : 'No scores yet',
+        sublabel: c.finalNeeded?.message ?? c.standing.weightWarning ?? `${c.standing.gradedWeightPct}% graded`,
+        tone: c.standing.weightWarning ? ('warning' as const) : ('neutral' as const),
+      }));
+      return {
+        queryName,
+        title: 'Grades Standing',
+        headline:
+          data.cgpa.cgpa !== null
+            ? `Est. CGPA ${data.cgpa.cgpa}/${data.cgpa.maxScalePoints}`
+            : `${data.courses.length} course${data.courses.length === 1 ? '' : 's'}`,
+        subtitle: data.scaleConfirmed ? undefined : 'Assumed 10-point scale — edit in Settings',
+        rows,
+        spokenText:
+          data.courses.length === 1 && data.courses[0].finalNeeded
+            ? data.courses[0].finalNeeded.message
+            : data.cgpa.cgpa !== null
+              ? `Your estimated CGPA is ${data.cgpa.cgpa} out of ${data.cgpa.maxScalePoints}.`
+              : 'No graded course scores recorded yet.',
+      };
+    }
+
+    case 'queryPersonalReminders': {
+      const data = result as PersonalRemindersQueryResult;
+      return {
+        queryName,
+        title: `Personal Reminders · ${data.dateLocal}`,
+        headline:
+          data.dueOnDate.length === 0
+            ? 'No reminders due'
+            : `${data.dueOnDate.length} reminder${data.dueOnDate.length === 1 ? '' : 's'} due`,
+        rows: data.dueOnDate.slice(0, 6).map((r) => ({
+          label: r.timeLocal,
+          value: r.title,
+          sublabel: r.recurrence.replace(/_/g, ' '),
+          tone: 'neutral' as const,
+        })),
+        spokenText:
+          data.dueOnDate.length === 0
+            ? `You have no personal reminders due on ${data.dateLocal}.`
+            : `You have ${data.dueOnDate.length} personal reminders due on ${data.dateLocal}, starting with ${data.dueOnDate[0].title}.`,
+      };
+    }
+
+    case 'queryCourseContact': {
+      const data = result as CourseContactQueryResult;
+      return {
+        queryName,
+        title: 'Course Contacts',
+        headline:
+          data.contacts.length === 1
+            ? `${data.contacts[0].code} · ${data.contacts[0].professor}`
+            : `${data.contacts.length} course contact${data.contacts.length === 1 ? '' : 's'}`,
+        rows: data.contacts.slice(0, 6).map((c) => ({
+          label: c.code,
+          value: c.professor,
+          sublabel:
+            [
+              c.professorEmail,
+              c.officeHoursToday.length > 0 ? `Today: ${c.officeHoursToday.join(', ')}` : c.allOfficeHours[0],
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'No email/hours saved',
+          tone: c.officeHoursToday.length > 0 ? ('positive' as const) : ('neutral' as const),
+        })),
+        spokenText:
+          data.contacts.length === 1
+            ? `${data.contacts[0].code} is taught by ${data.contacts[0].professor}${
+                data.contacts[0].officeHoursToday.length > 0
+                  ? `, with office hours today at ${data.contacts[0].officeHoursToday[0]}`
+                  : ''
+              }.`
+            : `Showing professor contacts for ${data.contacts.length} courses.`,
+      };
+    }
+
+    case 'queryDriveBackupStatus': {
+      const data = result as DriveBackupStatusQueryResult;
+      return {
+        queryName,
+        title: 'Google Drive Backup',
+        headline: data.lastBackupAtUtc
+          ? `Last backed up ${formatUtcForDisplay(data.lastBackupAtUtc, timeZone)}`
+          : 'No Drive backup recorded yet',
+        subtitle: `Auto-backup ${data.autoBackupEnabled ? 'ON' : 'OFF'} · ${data.backupCount}/14 stored`,
+        rows: [
+          {
+            label: 'Auto-backup (24h)',
+            value: data.autoBackupDue ? 'Due now' : 'Up to date',
+            tone: data.autoBackupDue ? 'warning' : 'positive',
+          },
+          {
+            label: 'Include photos',
+            value: data.includeWhiteboardImages ? 'Yes' : 'Metadata + text only',
+            tone: 'neutral',
+          },
+        ],
+        spokenText: data.lastBackupAtUtc
+          ? `Your last Google Drive backup was ${formatUtcForDisplay(data.lastBackupAtUtc, timeZone)} with ${data.backupCount} backups kept.`
+          : 'No Google Drive backup has been saved yet.',
+      };
+    }
+
+    case 'queryUiPrefs': {
+      const { prefs } = result as UiPrefsQueryResult;
+      return {
+        queryName,
+        title: 'Appearance & Layout',
+        headline: `${prefs.accentPreset} accent · ${prefs.priorityPreset.replace('_', '-')} priority`,
+        subtitle: `${prefs.textSize} text · ${prefs.density} density · ${prefs.timeFormat}`,
+        rows: [
+          { label: 'Default Timetable', value: prefs.defaultTimetableView, tone: 'neutral' },
+          {
+            label: 'Hidden Today cards',
+            value: prefs.hiddenTodayCards.length === 0 ? 'None' : String(prefs.hiddenTodayCards.length),
+            tone: 'neutral',
+          },
+        ],
+        spokenText: `Your theme uses the ${prefs.accentPreset} accent, ${prefs.timeFormat} clock, and ${prefs.priorityPreset.replace('_', ' ')} task priority.`,
+      };
+    }
+
+    case 'queryBillBalances': {
+      const data = result as BillBalancesQueryResult;
+      return {
+        queryName,
+        title: 'Bill Splitting Balances',
+        headline:
+          data.transfers.length === 0
+            ? 'All settled up'
+            : `${data.transfers.length} transfer${data.transfers.length === 1 ? '' : 's'} to settle`,
+        subtitle: `${data.expenseCount} expense${data.expenseCount === 1 ? '' : 's'} · ${data.peopleCount} friend${data.peopleCount === 1 ? '' : 's'}`,
+        rows:
+          data.transfers.length > 0
+            ? data.transfers.slice(0, 6).map((t) => ({
+                label: `${t.fromName} → ${t.toName}`,
+                value: formatPaiseInr(t.amountPaise),
+                tone: t.toPersonId === 'me' ? 'positive' : 'warning',
+              }))
+            : data.balances.slice(0, 4).map((b) => ({
+                label: b.name,
+                value: formatPaiseInr(b.netPaise),
+                tone: 'neutral',
+              })),
+        spokenText:
+          data.transfers.length === 0
+            ? 'All bill splits are settled up.'
+            : `${data.transfers[0].fromName} owes ${data.transfers[0].toName} ${formatPaiseInr(data.transfers[0].amountPaise)}.`,
+      };
+    }
+
+    case 'queryWhiteboardNotes': {
+      const data = result as WhiteboardNotesQueryResult;
+      return {
+        queryName,
+        title: 'Whiteboard & Note Photos',
+        headline: `${data.notes.length} note${data.notes.length === 1 ? '' : 's'}`,
+        subtitle: `Storage ${formatBytesCompact(data.storage.usedBytes)} / ${formatBytesCompact(data.storage.limitBytes)} (${data.storage.percentUsed}%)`,
+        rows: data.notes.slice(0, 5).map((n) => ({
+          label: n.dateLocal,
+          value: n.title,
+          sublabel: n.keyPoints[0],
+          tone: 'neutral',
+        })),
+        spokenText:
+          data.notes.length === 0
+            ? 'No whiteboard notes saved yet.'
+            : `You have ${data.notes.length} whiteboard notes using ${data.storage.percentUsed} percent of storage.`,
+      };
+    }
+
+    case 'queryLectureRecaps': {
+      const data = result as LectureRecapsQueryResult;
+      return {
+        queryName,
+        title: 'Lecture Recaps',
+        headline: `${data.recaps.length} recap${data.recaps.length === 1 ? '' : 's'}`,
+        rows: data.recaps.slice(0, 5).map((r) => ({
+          label: r.dateLocal,
+          value: r.title,
+          sublabel: `${r.summaryBullets.length} points · ${r.examHints.length} exam hint${r.examHints.length === 1 ? '' : 's'}`,
+          tone: r.examHints.length > 0 ? 'warning' : 'neutral',
+        })),
+        spokenText:
+          data.recaps.length === 0
+            ? 'No lecture recaps saved yet.'
+            : `You have ${data.recaps.length} lecture recaps. Latest is ${data.recaps[0].title}.`,
       };
     }
   }

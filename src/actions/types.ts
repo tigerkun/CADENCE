@@ -8,18 +8,31 @@ import type {
   CollegeEmailDigestItem,
   CommandHistoryEntry,
   Course,
+  CourseGradeRecord,
   DailyHabit,
   DailyMetric,
   DayOrderOverride,
+  DriveBackupMeta,
+  EmailReviewItem,
+  ExamPrepPlan,
+  FocusSession,
   GoogleCalendarEvent,
   GymDay,
   HubTab,
+  LectureRecap,
   MessSchedule,
   PaymentItem,
   PaymentReviewItem,
+  PersonalReminder,
   RecurringDue,
+  SplitExpense,
+  SplitPerson,
+  SplitSettlement,
+  StudyBlock,
   TaskItem,
+  UiPrefs,
   UserProfile,
+  WhiteboardNote,
   WorkoutLog,
 } from '../types/cadence';
 
@@ -67,7 +80,35 @@ export type ActionName =
   | 'logProtein'
   | 'startWorkout'
   | 'logWorkoutSet'
-  | 'finishWorkout';
+  | 'finishWorkout'
+  | 'acceptEmailItem'
+  | 'dismissEmailItem'
+  | 'acceptTransaction'
+  | 'dismissTransaction'
+  // S6a (X1–X6)
+  | 'studyBlock.save'
+  | 'studyBlock.delete'
+  | 'focusSession.log'
+  | 'focusSession.delete'
+  | 'examPrep.save'
+  | 'courseGrade.save'
+  | 'personalReminder.save'
+  | 'personalReminder.complete'
+  | 'personalReminder.snooze'
+  | 'personalReminder.delete'
+  | 'course.updateContact'
+  // S6b (X10, Customization Pack, X9, X8, X7)
+  | 'driveBackup.recordMeta'
+  | 'uiPrefs.update'
+  | 'uiPrefs.reset'
+  | 'billSplit.savePerson'
+  | 'billSplit.saveExpense'
+  | 'billSplit.deleteExpense'
+  | 'billSplit.recordSettlement'
+  | 'whiteboardNote.save'
+  | 'whiteboardNote.delete'
+  | 'lectureRecap.save'
+  | 'lectureRecap.delete';
 
 export interface CadenceStateSnapshot {
   ownerId: string;
@@ -88,6 +129,23 @@ export interface CadenceStateSnapshot {
   habits: DailyHabit[];
   calendarEvents: GoogleCalendarEvent[];
   emailDigest: CollegeEmailDigestItem[];
+  emailReviewQueue?: EmailReviewItem[];
+  processedEmailIds?: string[];
+  processedPaymentEmailIds?: string[];
+  // S6a collections
+  studyBlocks?: StudyBlock[];
+  focusSessions?: FocusSession[];
+  examPrepPlans?: ExamPrepPlan[];
+  courseGrades?: CourseGradeRecord[];
+  personalReminders?: PersonalReminder[];
+  // S6b collections
+  uiPrefs?: UiPrefs;
+  driveBackupMeta?: DriveBackupMeta;
+  splitPeople?: SplitPerson[];
+  splitExpenses?: SplitExpense[];
+  splitSettlements?: SplitSettlement[];
+  whiteboardNotes?: WhiteboardNote[];
+  lectureRecaps?: LectureRecap[];
   activeTab?: HubTab;
   subtabHint?: string;
   activeRestTimer?: ActiveRestTimer | null;

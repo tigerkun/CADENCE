@@ -186,8 +186,11 @@ export function computeCourseAttendance(
   dayOrderOverrides: DayOrderOverride[] = []
 ): AttendanceSummary {
   const holidaySet = buildHolidayDateSet(term, academicEvents);
+  const inTermRange = (dateLocal: string) =>
+    (!term.semesterStartDate || dateLocal >= term.semesterStartDate) &&
+    (!term.semesterEndDate || dateLocal <= term.semesterEndDate);
   const courseLogs = logs.filter(
-    (l) => l.courseId === course.id && !holidaySet.has(l.dateLocal)
+    (l) => l.courseId === course.id && inTermRange(l.dateLocal) && !holidaySet.has(l.dateLocal)
   );
   const attended = courseLogs.filter((l) => l.status === 'attended').length;
   const missed = courseLogs.filter((l) => l.status === 'missed').length;
@@ -216,8 +219,11 @@ export function computeOverallAttendance(
 ): AttendanceSummary {
   const holidaySet = buildHolidayDateSet(term, academicEvents);
   const validCourseIds = new Set(courses.map((c) => c.id));
+  const inTermRange = (dateLocal: string) =>
+    (!term.semesterStartDate || dateLocal >= term.semesterStartDate) &&
+    (!term.semesterEndDate || dateLocal <= term.semesterEndDate);
   const validLogs = logs.filter(
-    (l) => validCourseIds.has(l.courseId) && !holidaySet.has(l.dateLocal)
+    (l) => validCourseIds.has(l.courseId) && inTermRange(l.dateLocal) && !holidaySet.has(l.dateLocal)
   );
   const attended = validLogs.filter((l) => l.status === 'attended').length;
   const missed = validLogs.filter((l) => l.status === 'missed').length;

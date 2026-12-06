@@ -6,6 +6,7 @@ import {
   Check,
   CreditCard,
   Download,
+  ExternalLink,
   Flame,
   HeartPulse,
   KeyRound,
@@ -26,15 +27,25 @@ import {
   localWallClockToUtcIso,
   resolveRelativeDateExpression,
 } from '../lib/dates';
+import { buildGmailMessageUrl, type EmailReviewEdits } from '../lib/emailDigest';
 import {
   getFeatureFlags,
+  isGoogleCalendarWritesEnabled,
   setFeatureFlag,
   subscribeFeatureFlags,
   type CadenceFeatureFlags,
 } from '../lib/featureFlags';
+import { DEFAULT_TEN_POINT_GRADE_SCALE } from '../lib/grades';
 import { DEFAULT_HABIT_NUDGE_TIME_LOCAL } from '../lib/habits';
 import { getLatestHealthWebhookTimestamp } from '../lib/healthWebhook';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
+import {
+  DEFAULT_BANK_SENDER_WHITELIST,
+  buildPaymentsCsv,
+  buildRecurringDueIcs,
+  computeBudgetStatus,
+  formatInrRs,
+} from '../lib/payments';
 import {
   buildWeeklyScreenTimeTrend,
   formatMinutesAsHoursMinutes,
@@ -51,8 +62,11 @@ import {
   type AttendanceMode,
   type AttendanceScope,
   type CollegeEmailDigestItem,
+  type EmailDigestCategory,
   type GymEquipmentType,
+  type MessDietaryFilter,
   type PaymentMethod,
+  type RecurringDueFrequency,
   type ThemeMode,
   type WeightUnit,
 } from '../types/cadence';
@@ -63,6 +77,12 @@ import { PWAInstallButton } from './PWAHelpers';
 const AcademicCalendarImportModal = lazy(() =>
   import('./AcademicCalendarImportModal').then((m) => ({ default: m.AcademicCalendarImportModal }))
 );
+const PersonalRemindersPanel = lazy(() => import('./PersonalRemindersPanel'));
+const DeploymentCheckCard = lazy(() => import('./DeploymentCheckCard'));
+const DriveBackupPanel = lazy(() => import('./DriveBackupPanel'));
+const CustomizationPanel = lazy(() => import('./CustomizationPanel'));
+const BillSplittingPanel = lazy(() => import('./BillSplittingPanel'));
+const NotificationsSettingsPanel = lazy(() => import('./NotificationsSettingsPanel'));
 
 interface LifeViewProps {
   initialSubtab?: string;
@@ -81,6 +101,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
   const {
     user,
     hasGoogleToken,
+    tokenExpiredNotice,
     isSigningIn,
     profile,
     academicTerm,
@@ -88,28 +109,43 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     dayOrderOverrides,
     tasks,
     gymDays,
+    messSchedule,
     courses,
     payments,
     paymentReviewQueue,
     recurringDues,
     dailyMetrics,
     emailDigest,
+    emailReviewQueue,
+    processedEmailIds,
+    gmailAccessError,
+    isPullingEmails,
+    isScanningBankAlerts,
     signInWithGoogle,
     signOutUser,
     syncGoogleWorkspace,
     getServerAuthHeaders,
     updateProfile,
+    saveMessSchedule,
     savePayment,
     deletePayment,
     addPaymentReviewItem,
-    approvePaymentReviewItem,
-    dismissPaymentReviewItem,
+    acceptTransaction,
+    dismissTransaction,
+    scanBankAlertEmails,
+    parsePastedBankAlertText,
     saveRecurringDue,
+    markRecurringDuePaid,
     deleteRecurringDue,
     saveDailyMetric,
     saveTask,
     saveAcademicEvent,
     markEmailOpened,
+    pullGmailDigest,
+    extractPastedEmailText,
+    acceptEmailItem,
+    dismissEmailItem,
+    resetProcessedEmails,
     scheduleCadenceAlert,
     clearSampleData,
     exportJsonBackup,
@@ -118,9 +154,10 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     showToast,
   } = useCadence();
 
-  const [subtab, setSubtab] = useState<'habits' | 'payments' | 'health' | 'email' | 'settings'>(() => {
+  const [subtab, setSubtab] = useState<'habits' | 'reminders' | 'payments' | 'health' | 'email' | 'settings'>(() => {
     if (
       initialSubtab === 'habits' ||
+      initialSubtab === 'reminders' ||
       initialSubtab === 'payments' ||
       initialSubtab === 'health' ||
       initialSubtab === 'email' ||
@@ -134,6 +171,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
   useEffect(() => {
     if (
       initialSubtab === 'habits' ||
+      initialSubtab === 'reminders' ||
       initialSubtab === 'payments' ||
       initialSubtab === 'health' ||
       initialSubtab === 'email' ||
@@ -149,7 +187,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     [dailyMetrics, todayLocal]
   );
 
-  // ---------------- PAYMENTS STATE ----------------
+  // ---------------- PAYMENTS STATE (S5b) ----------------
   const [showAcademicCalendarImport, setShowAcademicCalendarImport] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [payMerchant, setPayMerchant] = useState('');
@@ -158,26 +196,34 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
   const [dueTitle, setDueTitle] = useState('');
   const [dueAmount, setDueAmount] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [dueFrequency, setDueFrequency] = useState<RecurringDueFrequency>('monthly');
+  const [pasteBankText, setPasteBankText] = useState('');
+  const [pasteBankBusy, setPasteBankBusy] = useState(false);
+  const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
+  const [payEditDraft, setPayEditDraft] = useState<{
+    amount: string;
+    merchant: string;
+    category: string;
+    paymentMethod: PaymentMethod;
+  }>({ amount: '', merchant: '', category: 'Food & Canteen', paymentMethod: 'UPI' });
+  const [newBankSender, setNewBankSender] = useState('');
+  const [newCatBudgetName, setNewCatBudgetName] = useState('Food & Canteen');
+  const [newCatBudgetAmt, setNewCatBudgetAmt] = useState('');
+  const [newSettingsFavDish, setNewSettingsFavDish] = useState('');
 
-  // Budget cycle calculation (W6)
-  const cycleSpend = useMemo(() => {
-    const nowParts = getLocalDateParts(new Date(), profile.timeZone);
-    const cycleDay = Math.max(1, Math.min(28, profile.budgetCycleDay || 1));
-    let startYear = nowParts.year;
-    let startMonth = nowParts.month;
-    if (nowParts.day < cycleDay) {
-      startMonth -= 1;
-      if (startMonth < 1) {
-        startMonth = 12;
-        startYear -= 1;
-      }
-    }
-    const cycleStartLocal = `${startYear}-${String(startMonth).padStart(2, '0')}-${String(cycleDay).padStart(2, '0')}`;
-    const total = payments
-      .filter((p) => getLocalDateParts(new Date(p.timestampUtc), profile.timeZone).dateLocal >= cycleStartLocal)
-      .reduce((acc, p) => acc + p.amount, 0);
-    return { total, cycleStartLocal };
-  }, [payments, profile.budgetCycleDay, profile.timeZone]);
+  // Budget cycle calculation (S5b: exact cycle range, over-budget state, category budgets & top categories)
+  const budgetStatus = useMemo(
+    () =>
+      computeBudgetStatus({
+        payments,
+        monthlyBudget: profile.monthlyBudget,
+        budgetCycleDay: profile.budgetCycleDay,
+        categoryBudgets: profile.categoryBudgets,
+        todayLocal,
+        timeZone: profile.timeZone,
+      }),
+    [payments, profile.budgetCycleDay, profile.categoryBudgets, profile.monthlyBudget, profile.timeZone, todayLocal]
+  );
 
   const handleAddPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,21 +265,26 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
   };
 
   const handleExportCsv = () => {
-    const header = 'Date,Merchant,Category,Method,AmountINR,Source\n';
-    const rows = payments
-      .map((p) => {
-        const dt = getLocalDateParts(new Date(p.timestampUtc), profile.timeZone).dateLocal;
-        const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-        return `${dt},${esc(p.merchant)},${esc(p.category)},${p.paymentMethod},${p.amount},${p.source}`;
-      })
-      .join('\n');
-    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8' });
+    const csv = buildPaymentsCsv(payments, profile.timeZone);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `cadence-expenses-${todayLocal}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadDueIcs = (due: (typeof recurringDues)[number]) => {
+    const ics = buildRecurringDueIcs(due, profile.timeZone);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cadence-due-${due.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Downloaded .ics reminder for "${due.title}".`);
   };
 
   // ---------------- HEALTH & SHORTCUTS STATE (N3: SHORTCUT_SECRET env var) ----------------
@@ -455,9 +506,16 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     }
   };
 
-  // ---------------- EMAIL DIGEST STATE (S2) ----------------
+  // ---------------- EMAIL DIGEST STATE (S5a) ----------------
   const [newWhitelistEntry, setNewWhitelistEntry] = useState('');
   const [extractingEmailId, setExtractingEmailId] = useState<string | null>(null);
+  const [pasteEmailFrom, setPasteEmailFrom] = useState('');
+  const [pasteEmailSubject, setPasteEmailSubject] = useState('');
+  const [pasteEmailBody, setPasteEmailBody] = useState('');
+  const [pasteEmailBusy, setPasteEmailBusy] = useState(false);
+  const [pasteEmailError, setPasteEmailError] = useState<string | null>(null);
+  const [editingEmailId, setEditingEmailId] = useState<string | null>(null);
+  const [emailEditDraft, setEmailEditDraft] = useState<EmailReviewEdits>({});
 
   const handleExtractFromEmail = async (email: CollegeEmailDigestItem, mode: 'academic' | 'payment') => {
     const token = getLoadedAccessToken();
@@ -625,48 +683,73 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
         <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
           {(
             [
-              ['habits', 'Habits', Flame],
-              ['payments', 'Payments', CreditCard],
-              ['health', 'Health & Shortcuts', HeartPulse],
-              ['email', `Email (${emailDigest.length})`, Mail],
-              ['settings', 'Settings', Settings],
+              ['habits', 'Habits', Flame, true],
+              ['reminders', 'Reminders', Bell, featureFlags.personalRemindersEnabled],
+              ['payments', paymentReviewQueue.length > 0 ? `Payments (${paymentReviewQueue.length})` : 'Payments', CreditCard, true],
+              ['health', 'Health & Shortcuts', HeartPulse, true],
+              ['email', `Email (${emailReviewQueue.length || emailDigest.length})`, Mail, true],
+              ['settings', 'Settings', Settings, true],
             ] as const
-          ).map(([key, label, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setSubtab(key)}
-              className={`min-h-[40px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
-                subtab === key
-                  ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
-            </button>
-          ))}
+          )
+            .filter(([, , , enabled]) => enabled)
+            .map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                data-testid={`life-subtab-${key}`}
+                onClick={() => setSubtab(key)}
+                className={`min-h-[40px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
+                  subtab === key
+                    ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
+                    : 'text-[#4B5563] dark:text-[#94A3B8]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
         </div>
       </div>
 
       {/* ================= SUBTAB 0: DAILY HABITS & STREAKS ================= */}
       {subtab === 'habits' && <DailyHabitsPanel todayLocal={todayLocal} />}
 
-      {/* ================= SUBTAB 1: PAYMENTS (W6, W3) ================= */}
+      {/* ================= SUBTAB 0b: PERSONAL RECURRING REMINDERS (X5) ================= */}
+      {subtab === 'reminders' && featureFlags.personalRemindersEnabled && (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+              Loading Reminders…
+            </div>
+          }
+        >
+          <PersonalRemindersPanel />
+        </Suspense>
+      )}
+
+      {/* ================= SUBTAB 1: PAYMENTS (S5b: Bank-Alert Queue, Cycle Budget, Recurring Dues .ics) ================= */}
       {subtab === 'payments' && (
-        <div className="space-y-5">
+        <div data-testid="payments-view" className="space-y-5">
           {/* Monthly Cycle Budget Card */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+          <section
+            data-testid="budget-progress-card"
+            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  Current Budget Cycle (since {cycleSpend.cycleStartLocal} · resets day {profile.budgetCycleDay})
+                  Budget Cycle ({budgetStatus.cycleStartLocal} → {budgetStatus.cycleEndLocal} · resets day {profile.budgetCycleDay})
                 </div>
                 <div className="font-mono text-2xl font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
-                  {formatInr(cycleSpend.total)}{' '}
+                  {formatInr(budgetStatus.spent)}{' '}
                   <span className="text-sm font-normal text-[#6B7280]">
-                    / {formatInr(profile.monthlyBudget)}
+                    / {formatInr(budgetStatus.budget)} ({budgetStatus.percentUsed}%)
                   </span>
+                </div>
+                <div className="text-xs font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                  {budgetStatus.isOverBudget
+                    ? `Over budget by ${formatInrRs(budgetStatus.overBy)}`
+                    : `${formatInrRs(budgetStatus.remaining)} remaining · ${budgetStatus.transactionCount} txn${budgetStatus.transactionCount === 1 ? '' : 's'}`}
                 </div>
               </div>
               <button
@@ -678,14 +761,62 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 <span>Export CSV</span>
               </button>
             </div>
-            <div className="h-2 rounded-full bg-[#ECEFF5] dark:bg-[#0D0F14] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[#ECEFF5] dark:bg-[#0D0F14] overflow-hidden">
               <div
+                data-testid="budget-progress-bar"
                 className={`h-full transition-all ${
-                  cycleSpend.total > profile.monthlyBudget ? 'bg-[#B91C1C]' : 'bg-[#2563EB]'
+                  budgetStatus.isOverBudget ? 'bg-[#B91C1C]' : 'bg-[#2563EB]'
                 }`}
-                style={{ width: `${Math.min(100, Math.round((cycleSpend.total / Math.max(1, profile.monthlyBudget)) * 100))}%` }}
+                style={{ width: `${Math.min(100, budgetStatus.percentUsed)}%` }}
               />
             </div>
+
+            {budgetStatus.isOverBudget && (
+              <div
+                data-testid="over-budget-banner"
+                className="rounded-xl bg-[#FEE2E2] dark:bg-[#450A0A] border border-[#B91C1C]/40 px-3.5 py-2 text-xs font-semibold text-[#B91C1C] dark:text-[#F87171]"
+              >
+                Over monthly budget by {formatInr(budgetStatus.overBy)} ({budgetStatus.percentUsed}% used)
+              </div>
+            )}
+
+            {/* Top Categories & Optional Per-Category Budgets */}
+            {budgetStatus.categoryBreakdown.length > 0 && (
+              <div className="pt-2 border-t border-[#E4E7EF] dark:border-[#262B38] space-y-2 text-xs">
+                <div className="font-medium text-[#4B5563] dark:text-[#94A3B8]">
+                  Top Categories This Cycle
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {budgetStatus.categoryBreakdown.slice(0, 4).map((cat) => (
+                    <div key={cat.category} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium text-[#111827] dark:text-[#F1F5F9]">
+                          {cat.category}
+                        </span>
+                        <span
+                          className={`font-mono tabular-nums shrink-0 ${
+                            cat.isOverBudget
+                              ? 'font-bold text-[#B91C1C] dark:text-[#F87171]'
+                              : 'text-[#4B5563] dark:text-[#94A3B8]'
+                          }`}
+                        >
+                          {formatInr(cat.spent)}
+                          {cat.budget ? ` / ${formatInr(cat.budget)}` : ''}
+                        </span>
+                      </div>
+                      {cat.budget !== null && (
+                        <div className="h-1.5 rounded-full bg-[#ECEFF5] dark:bg-[#0D0F14] overflow-hidden">
+                          <div
+                            className={`h-full ${cat.isOverBudget ? 'bg-[#B91C1C]' : 'bg-[#15803D]'}`}
+                            style={{ width: `${Math.min(100, cat.percentUsed ?? 0)}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* 1-Tap Everyday Campus Presets */}
             <div className="pt-2 flex flex-wrap items-center gap-2">
@@ -703,47 +834,179 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
             </div>
           </section>
 
-          {/* Bank / UPI Email Review Queue (W6 — never auto-posted) */}
-          {paymentReviewQueue.length > 0 && (
-            <section className="rounded-2xl bg-[#FEF3C7]/60 dark:bg-[#451A03]/40 border border-[#F59E0B]/30 p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-[#B45309] dark:text-[#FBBF24]">
-                Bank / UPI Email Review Queue ({paymentReviewQueue.length})
-              </h2>
-              <div className="divide-y divide-[#F59E0B]/20">
-                {paymentReviewQueue.map((item) => (
-                  <div key={item.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="space-y-0.5">
-                      <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                        {formatInr(item.amount)} · {item.merchant} ({item.paymentMethod})
+          {/* Bank / UPI Alert Review Queue (S5b — Local Regex First, AI Fallback Only, Never Auto-Posted) */}
+          <section
+            data-testid="bank-alert-review-queue"
+            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  Bank &amp; UPI Alert Review Queue ({paymentReviewQueue.length})
+                </h2>
+                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  Parses Indian bank/UPI alerts locally with regex first (AI fallback only if unmatched). Nothing posts until you Accept.
+                </p>
+              </div>
+              {hasGoogleToken && (
+                <button
+                  type="button"
+                  disabled={isScanningBankAlerts}
+                  onClick={() => void scanBankAlertEmails({ forceRefresh: true })}
+                  className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isScanningBankAlerts ? 'animate-spin' : ''}`} />
+                  <span>{isScanningBankAlerts ? 'Scanning…' : 'Scan Bank Alerts'}</span>
+                </button>
+              )}
+            </div>
+
+            {paymentReviewQueue.length > 0 && (
+              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#F59E0B]/40 bg-[#FEF3C7]/40 dark:bg-[#451A03]/30 px-4">
+                {paymentReviewQueue.map((item) => {
+                  const isEditing = editingPaymentId === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      data-testid={`payment-review-card-${item.id}`}
+                      className="py-3 space-y-2 text-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                            <span className="font-mono">{formatInr(item.amount)}</span>
+                            <span>·</span>
+                            <span>{item.merchant}</span>
+                            <span className="font-mono text-[11px] font-normal text-[#6B7280] dark:text-[#94A3B8]">
+                              ({item.paymentMethod} · {item.category} · {item.direction === 'credit' ? 'Credit' : 'Debit'})
+                            </span>
+                            {item.parsedBy && (
+                              <span className="font-mono text-[10px] uppercase text-[#2563EB] dark:text-[#60A5FA]">
+                                {item.parsedBy === 'regex' ? 'Regex' : 'AI'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[#4B5563] dark:text-[#94A3B8]">{item.snippet}</div>
+                          {item.possibleDuplicateOfId && (
+                            <div className="font-semibold text-[#B91C1C] dark:text-[#F87171]">
+                              Possible duplicate of an existing payment on the same day.
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            data-testid={`accept-payment-${item.id}`}
+                            onClick={() => void acceptTransaction(item.id)}
+                            className="min-h-[38px] px-3 rounded-lg bg-[#15803D] text-white font-medium"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isEditing) {
+                                setEditingPaymentId(null);
+                              } else {
+                                setEditingPaymentId(item.id);
+                                setPayEditDraft({
+                                  amount: String(item.amount),
+                                  merchant: item.merchant,
+                                  category: item.category,
+                                  paymentMethod: item.paymentMethod,
+                                });
+                              }
+                            }}
+                            className="min-h-[38px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-medium"
+                          >
+                            {isEditing ? 'Cancel' : 'Edit'}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`dismiss-payment-${item.id}`}
+                            onClick={() => void dismissTransaction(item.id)}
+                            className="min-h-[38px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#6B7280] hover:text-[#B91C1C]"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
                       </div>
-                      <div className="text-[#4B5563] dark:text-[#94A3B8]">{item.snippet}</div>
-                      {item.possibleDuplicateOfId && (
-                        <div className="font-medium text-[#B91C1C] dark:text-[#F87171]">
-                          Possible duplicate of a recent manual entry within 12h.
+
+                      {isEditing && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                          <input
+                            type="number"
+                            step="any"
+                            value={payEditDraft.amount}
+                            onChange={(e) => setPayEditDraft((p) => ({ ...p, amount: e.target.value }))}
+                            placeholder="Amount"
+                            className="min-h-[38px] rounded-lg bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 font-mono"
+                          />
+                          <input
+                            value={payEditDraft.merchant}
+                            onChange={(e) => setPayEditDraft((p) => ({ ...p, merchant: e.target.value }))}
+                            placeholder="Merchant"
+                            className="min-h-[38px] rounded-lg bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                          />
+                          <input
+                            value={payEditDraft.category}
+                            onChange={(e) => setPayEditDraft((p) => ({ ...p, category: e.target.value }))}
+                            placeholder="Category"
+                            className="min-h-[38px] rounded-lg bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const amt = Number(payEditDraft.amount);
+                              await acceptTransaction(item.id, {
+                                amount: amt > 0 ? amt : undefined,
+                                merchant: payEditDraft.merchant.trim() || undefined,
+                                category: payEditDraft.category.trim() || undefined,
+                                paymentMethod: payEditDraft.paymentMethod,
+                              });
+                              setEditingPaymentId(null);
+                            }}
+                            className="min-h-[38px] px-3 rounded-lg bg-[#2563EB] text-white font-medium"
+                          >
+                            Save &amp; Accept
+                          </button>
                         </div>
                       )}
                     </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void approvePaymentReviewItem(item.id)}
-                        className="min-h-[36px] px-3 rounded-lg bg-[#15803D] text-white font-medium"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => dismissPaymentReviewItem(item.id)}
-                        className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
-            </section>
-          )}
+            )}
+
+            {/* Paste Bank / UPI SMS or Email Fallback */}
+            <form
+              data-testid="paste-bank-alert-box"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!pasteBankText.trim()) return;
+                setPasteBankBusy(true);
+                const res = await parsePastedBankAlertText(pasteBankText);
+                setPasteBankBusy(false);
+                if (res.ok) setPasteBankText('');
+                else if (res.error) showToast(res.error);
+              }}
+              className="flex flex-col sm:flex-row gap-2"
+            >
+              <input
+                value={pasteBankText}
+                onChange={(e) => setPasteBankText(e.target.value)}
+                placeholder="Paste HDFC / SBI / ICICI / UPI alert SMS or email text…"
+                className="flex-1 min-h-[42px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={pasteBankBusy}
+                className="min-h-[42px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium shrink-0"
+              >
+                {pasteBankBusy ? 'Parsing…' : 'Parse Alert'}
+              </button>
+            </form>
+          </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Add Expense + Recent Ledger */}
@@ -788,7 +1051,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     onChange={(e) => setPayCategory(e.target.value)}
                     className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs"
                   >
-                    {['Food & Canteen', 'Mess', 'Stationery', 'Transport', 'Laundry', 'Gym & Supplements', 'Other'].map(
+                    {['Food & Canteen', 'Mess', 'Stationery', 'Transport', 'Laundry', 'Gym & Supplements', 'Subscriptions', 'Other'].map(
                       (cat) => (
                         <option key={cat} value={cat}>
                           {cat}
@@ -839,9 +1102,12 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
               </section>
             </div>
 
-            {/* Recurring Dues (W3) */}
+            {/* Recurring Dues (S5b: Mark Paid advances next due, .ics fallback when Calendar Writes OFF) */}
             <div className="lg:col-span-5 space-y-4">
-              <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+              <section
+                data-testid="recurring-dues-section"
+                className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+              >
                 <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
                   Recurring Dues (Hostel, Mess, Gym, Wi-Fi)
                 </h2>
@@ -855,6 +1121,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       title: dueTitle.trim(),
                       amount: Number(dueAmount) || 0,
                       dueDateLocal: dueDate,
+                      frequency: dueFrequency,
                       paid: false,
                       schemaVersion: SCHEMA_VERSION,
                     });
@@ -872,7 +1139,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     placeholder="e.g. Monthly Mess Bill"
                     className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
                   />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <input
                       type="number"
                       min={0}
@@ -886,8 +1153,19 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       required
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
-                      className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                      className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 text-xs"
                     />
+                    <select
+                      aria-label="Due frequency"
+                      value={dueFrequency}
+                      onChange={(e) => setDueFrequency(e.target.value as RecurringDueFrequency)}
+                      className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 text-xs"
+                    >
+                      <option value="monthly">Monthly</option>
+                      <option value="quarterly">Quarterly</option>
+                      <option value="semester">Semester</option>
+                      <option value="custom">Custom</option>
+                    </select>
                   </div>
                   <button
                     type="submit"
@@ -899,23 +1177,24 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
 
                 <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] pt-2">
                   {recurringDues.map((d) => (
-                    <div key={d.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                      <label className="flex items-center gap-2 min-w-0 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={d.paid}
-                          onChange={() => void saveRecurringDue({ ...d, paid: !d.paid })}
-                          className="w-4 h-4 accent-[#15803D]"
-                        />
-                        <div className="min-w-0">
-                          <div className={`font-medium truncate ${d.paid ? 'line-through opacity-60' : ''}`}>
-                            {d.title} · {formatInr(d.amount)}
-                          </div>
-                          <div className="text-[#6B7280] font-mono">Due {d.dueDateLocal}</div>
+                    <div key={d.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-medium truncate text-[#111827] dark:text-[#F1F5F9]">
+                          {d.title} · {formatInr(d.amount)}
                         </div>
-                      </label>
+                        <div className="text-[#6B7280] font-mono">
+                          Next due {d.dueDateLocal} · {d.frequency ?? 'monthly'}
+                        </div>
+                      </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {hasGoogleToken && !d.paid && (
+                        <button
+                          type="button"
+                          onClick={() => void markRecurringDuePaid(d.id)}
+                          className="min-h-[34px] px-2.5 rounded-lg bg-[#15803D] text-white font-medium"
+                        >
+                          Mark Paid
+                        </button>
+                        {isGoogleCalendarWritesEnabled() && hasGoogleToken ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -927,10 +1206,20 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 popupMinutesBefore: 60,
                               })
                             }
-                            className="p-1.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
+                            className="min-h-[34px] px-2 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] inline-flex items-center gap-1"
                             title="Add Cadence Calendar alert"
                           >
                             <Bell className="w-3.5 h-3.5 text-[#15803D]" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadDueIcs(d)}
+                            className="min-h-[34px] px-2 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA]"
+                            title="Download .ics calendar reminder"
+                          >
+                            <Calendar className="w-3.5 h-3.5" />
+                            <span>.ics</span>
                           </button>
                         )}
                         <button
@@ -948,6 +1237,18 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
               </section>
             </div>
           </div>
+
+          {featureFlags.billSplittingEnabled && (
+            <Suspense
+              fallback={
+                <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  Loading bill splitting…
+                </section>
+              }
+            >
+              <BillSplittingPanel />
+            </Suspense>
+          )}
         </div>
       )}
 
@@ -1441,169 +1742,556 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
         </div>
       )}
 
-      {/* ================= SUBTAB 3: COLLEGE EMAIL DIGEST (S2, W1) ================= */}
+      {/* ================= SUBTAB 3: COLLEGE EMAIL DIGEST (S5a: Read-Only Gmail + Review Queue + Fallbacks) ================= */}
       {subtab === 'email' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-4">
-            <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                    Whitelisted College &amp; Bank Digest (Pull-Only)
-                  </h2>
-                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                    Metadata-first sync · Email bodies are fetched on-tap only and never persisted
-                  </p>
-                </div>
-                {hasGoogleToken && (
+        <div data-testid="email-digest-view" className="space-y-5">
+          {/* Token-expiry or Workspace-blocked / Scope-denied Banner */}
+          {(gmailAccessError || tokenExpiredNotice) && (
+            <div
+              data-testid="gmail-access-banner"
+              className="rounded-2xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/40 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#92400E] dark:text-[#FDE68A]"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FBBF24]" />
+                <span>
+                  {gmailAccessError?.message ||
+                    'Your Google session expired. Tap Reconnect Google to refresh read-only Gmail access, or use Paste Email Text below.'}
+                </span>
+              </div>
+              {(gmailAccessError?.reason === 'token_expired' ||
+                gmailAccessError?.reason === 'scope_denied' ||
+                tokenExpiredNotice) && (
+                <button
+                  type="button"
+                  disabled={isSigningIn}
+                  onClick={() => void signInWithGoogle()}
+                  className="min-h-[40px] px-4 rounded-xl bg-[#B45309] text-white font-semibold shrink-0"
+                >
+                  {isSigningIn ? 'Reconnecting…' : 'Reconnect Google'}
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7 space-y-4">
+              {/* S5a Email Review Queue (Accept / Edit / Dismiss before creating Tasks or AcademicEvents) */}
+              <section
+                data-testid="email-review-queue"
+                className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden"
+              >
+                <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                      Email-Derived Deadlines &amp; Events Queue ({emailReviewQueue.filter((e) => e.status === 'pending').length})
+                    </h2>
+                    <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      Read-only Gmail (`gmail.readonly`) · Newsletters skipped before AI · Bodies discarded immediately · Plain text only
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => void syncGoogleWorkspace()}
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5"
+                    data-testid="refresh-email-digest-btn"
+                    disabled={isPullingEmails}
+                    onClick={() => void pullGmailDigest({ forceRefresh: true })}
+                    className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Pull Now</span>
+                    <RefreshCw className={`w-3.5 h-3.5 ${isPullingEmails ? 'animate-spin' : ''}`} />
+                    <span>{isPullingEmails ? 'Refreshing…' : 'Refresh Digest'}</span>
                   </button>
-                )}
-              </div>
-
-              {emailDigest.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  {hasGoogleToken
-                    ? 'No recent emails matched your sender whitelist.'
-                    : 'Sign in with Google to pull whitelisted college emails.'}
                 </div>
-              ) : (
-                <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
-                  {emailDigest.map((em) => (
-                    <div key={em.id} className="p-4 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                            {em.senderCategory} · {em.from}
-                          </div>
-                          <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                            {em.subject}
-                          </h3>
-                        </div>
-                        <span className="text-[11px] font-mono text-[#6B7280] shrink-0">
-                          {formatUtcForDisplay(em.dateUtc, profile.timeZone, { includeTime: false })}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{em.snippet}</p>
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={extractingEmailId === em.id}
-                          onClick={() => void handleExtractFromEmail(em, 'academic')}
-                          className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5"
+
+                {emailReviewQueue.filter((e) => e.status === 'pending').length === 0 ? (
+                  <div className="p-6 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    No pending email items to review. Refresh your whitelisted Gmail digest or paste an email below.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+                    {emailReviewQueue
+                      .filter((e) => e.status === 'pending')
+                      .map((item) => {
+                      const isEditing = editingEmailId === item.id;
+                      const linkedCourse = courses.find((c) => c.id === item.linkedCourseId);
+                      return (
+                        <div
+                          key={item.id}
+                          data-testid={`email-review-card-${item.id}`}
+                          className="p-4 space-y-2.5 text-xs"
                         >
-                          {extractingEmailId === em.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                                  {item.title}
+                                </h3>
+                                {!item.opened && (
+                                  <span
+                                    data-testid="email-new-badge"
+                                    className="text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA]"
+                                  >
+                                    New
+                                  </span>
+                                )}
+                                <span className="font-mono text-[11px] uppercase text-[#6B7280] dark:text-[#94A3B8]">
+                                  {item.category.replace('_', ' ')}
+                                </span>
+                                {linkedCourse && (
+                                  <span className="font-mono text-[11px] text-[#15803D] dark:text-[#34D399]">
+                                    {linkedCourse.code}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[#6B7280] dark:text-[#94A3B8]">
+                                From: {item.from}
+                                {item.dateLocal
+                                  ? ` · Date: ${item.dateLocal}${item.timeLocal ? ` ${item.timeLocal}` : ''}`
+                                  : ''}
+                                {item.location ? ` · ${item.location}` : ''}
+                              </div>
+                            </div>
+                            <a
+                              href={buildGmailMessageUrl(item.messageId)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 shrink-0"
+                            >
+                              <span>Open in Gmail</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+
+                          <p className="text-[#4B5563] dark:text-[#94A3B8]">{item.summary}</p>
+
+                          {!isEditing ? (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              <button
+                                type="button"
+                                data-testid={`accept-email-${item.id}`}
+                                onClick={() => void acceptEmailItem(item.id)}
+                                className="min-h-[38px] px-3.5 rounded-lg bg-[#15803D] text-white font-medium"
+                              >
+                                Accept
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`edit-email-${item.id}`}
+                                onClick={() => {
+                                  setEditingEmailId(item.id);
+                                  setEmailEditDraft({
+                                    title: item.title,
+                                    category: item.category,
+                                    dateLocal: item.dateLocal ?? '',
+                                    timeLocal: item.timeLocal ?? '',
+                                    location: item.location ?? '',
+                                  });
+                                }}
+                                className="min-h-[38px] px-3.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-medium"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`dismiss-email-${item.id}`}
+                                onClick={() => void dismissEmailItem(item.id)}
+                                className="min-h-[38px] px-3.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#6B7280] hover:text-[#B91C1C]"
+                              >
+                                Dismiss
+                              </button>
+                            </div>
                           ) : (
-                            <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
+                            <div className="space-y-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input
+                                  aria-label="Edit email item title"
+                                  value={emailEditDraft.title ?? ''}
+                                  onChange={(e) => setEmailEditDraft((p) => ({ ...p, title: e.target.value }))}
+                                  className="min-h-[38px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                                />
+                                <select
+                                  aria-label="Edit email item category"
+                                  value={emailEditDraft.category ?? item.category}
+                                  onChange={(e) =>
+                                    setEmailEditDraft((p) => ({
+                                      ...p,
+                                      category: e.target.value as EmailDigestCategory,
+                                    }))
+                                  }
+                                  className="min-h-[38px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                                >
+                                  <option value="assignment">Assignment (Task)</option>
+                                  <option value="exam">Exam (Calendar)</option>
+                                  <option value="schedule_change">Schedule Change</option>
+                                  <option value="fee">Fee / Admin (Task)</option>
+                                  <option value="event">Event (Calendar)</option>
+                                  <option value="general">General</option>
+                                </select>
+                                <input
+                                  type="date"
+                                  aria-label="Edit email item date"
+                                  value={emailEditDraft.dateLocal ?? ''}
+                                  onChange={(e) => setEmailEditDraft((p) => ({ ...p, dateLocal: e.target.value || null }))}
+                                  className="min-h-[38px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 font-mono"
+                                />
+                                <input
+                                  aria-label="Edit email item location"
+                                  value={emailEditDraft.location ?? ''}
+                                  onChange={(e) => setEmailEditDraft((p) => ({ ...p, location: e.target.value || null }))}
+                                  placeholder="Room / Location (optional)"
+                                  className="min-h-[38px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                                />
+                              </div>
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  data-testid={`save-accept-email-${item.id}`}
+                                  onClick={async () => {
+                                    await acceptEmailItem(item.id, emailEditDraft);
+                                    setEditingEmailId(null);
+                                  }}
+                                  className="min-h-[38px] px-4 rounded-lg bg-[#2563EB] text-white font-medium"
+                                >
+                                  Save &amp; Accept
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingEmailId(null)}
+                                  className="min-h-[38px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
                           )}
-                          <span>Extract Task / Exam</span>
-                        </button>
-                        {em.senderCategory === 'Bank/UPI' && (
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Fallback (a): Paste Email Text (Runs Same Extractor — Works When College Workspace Blocks Gmail API) */}
+              <section
+                data-testid="paste-email-box"
+                className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+              >
+                <div>
+                  <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    Fallback: Paste Email Text
+                  </h2>
+                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    Works even if your college Google Workspace blocks Gmail API access. Runs the exact same extractor into the review queue above; raw text is never stored.
+                  </p>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setPasteEmailBusy(true);
+                    setPasteEmailError(null);
+                    const res = await extractPastedEmailText({
+                      from: pasteEmailFrom,
+                      subject: pasteEmailSubject,
+                      bodyText: pasteEmailBody,
+                    });
+                    setPasteEmailBusy(false);
+                    if (res.ok) {
+                      setPasteEmailFrom('');
+                      setPasteEmailSubject('');
+                      setPasteEmailBody('');
+                    } else {
+                      setPasteEmailError(res.error ?? 'Extraction failed.');
+                    }
+                  }}
+                  className="space-y-2.5 text-xs"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={pasteEmailFrom}
+                      onChange={(e) => setPasteEmailFrom(e.target.value)}
+                      placeholder="From (optional, e.g. prof@college.edu)"
+                      className="min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                    />
+                    <input
+                      value={pasteEmailSubject}
+                      onChange={(e) => setPasteEmailSubject(e.target.value)}
+                      placeholder="Subject (optional)"
+                      className="min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                    />
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={pasteEmailBody}
+                    onChange={(e) => setPasteEmailBody(e.target.value)}
+                    placeholder="Paste professor announcement, exam circular, or fee notice here…"
+                    className="w-full rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 text-xs"
+                  />
+                  {pasteEmailError && <p className="text-[#B91C1C] dark:text-[#F87171]">{pasteEmailError}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                      Fallback (b): Share selected email text via iPhone Share Sheet Shortcut → <code className="font-mono">/api/ai/extract</code>
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={pasteEmailBusy || pasteEmailBody.trim().length < 10}
+                      className="min-h-[40px] px-4 rounded-xl bg-[#2563EB] text-white font-medium disabled:opacity-50"
+                    >
+                      {pasteEmailBusy ? 'Extracting…' : 'Extract to Review Queue'}
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              {/* Recent Whitelisted Gmail Headers (Metadata-Only List) */}
+              <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    Recent Whitelisted Headers ({emailDigest.length})
+                  </h2>
+                  {hasGoogleToken && (
+                    <button
+                      type="button"
+                      onClick={() => void syncGoogleWorkspace()}
+                      className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Sync All</span>
+                    </button>
+                  )}
+                </div>
+
+                {emailDigest.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    {hasGoogleToken
+                      ? 'No recent emails matched your sender whitelist.'
+                      : 'Sign in with Google to pull whitelisted college emails.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+                    {emailDigest.map((em) => (
+                      <div key={em.id} className="p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                              {em.senderCategory} · {em.from}
+                            </div>
+                            <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                              {em.subject}
+                            </h3>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-mono text-[#6B7280]">
+                              {formatUtcForDisplay(em.dateUtc, profile.timeZone, { includeTime: false })}
+                            </span>
+                            <a
+                              href={buildGmailMessageUrl(em.id)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                            >
+                              Open in Gmail
+                            </a>
+                          </div>
+                        </div>
+                        <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{em.snippet}</p>
+                        <div className="flex flex-wrap gap-2 pt-1">
                           <button
                             type="button"
                             disabled={extractingEmailId === em.id}
-                            onClick={() => void handleExtractFromEmail(em, 'payment')}
+                            onClick={() => void handleExtractFromEmail(em, 'academic')}
                             className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5"
                           >
-                            <CreditCard className="w-3.5 h-3.5 text-[#15803D]" />
-                            <span>Send to Spend Review</span>
+                            {extractingEmailId === em.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
+                            )}
+                            <span>Extract Task / Exam</span>
                           </button>
-                        )}
+                          {em.senderCategory === 'Bank/UPI' && (
+                            <button
+                              type="button"
+                              disabled={extractingEmailId === em.id}
+                              onClick={() => void handleExtractFromEmail(em, 'payment')}
+                              className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5"
+                            >
+                              <CreditCard className="w-3.5 h-3.5 text-[#15803D]" />
+                              <span>Send to Spend Review</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Sender Whitelist, Digest Controls & Native iPhone Alert Guides */}
+            <div className="lg:col-span-5 space-y-4">
+              <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  College Sender Whitelist &amp; Digest Rules
+                </h2>
+                <p
+                  data-testid="gmail-account-scope-note-email"
+                  className="text-xs text-[#4B5563] dark:text-[#94A3B8] leading-relaxed"
+                >
+                  Gmail digest reads only the Google account currently signed in (strictly read-only). If your college email is on a separate account, forward important mail to this inbox or use <strong>Paste Email Text</strong> on the left.
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const clean = newWhitelistEntry.trim().toLowerCase();
+                    if (!clean) return;
+                    if (!profile.collegeSenderWhitelist.includes(clean)) {
+                      void updateProfile({
+                        collegeSenderWhitelist: [...profile.collegeSenderWhitelist, clean],
+                      });
+                    }
+                    setNewWhitelistEntry('');
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    value={newWhitelistEntry}
+                    onChange={(e) => setNewWhitelistEntry(e.target.value)}
+                    placeholder="@iit.ac.in or prof@college.edu"
+                    className="flex-1 min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </form>
+
+                {/* Quick-add professor emails from courses */}
+                {courses.some(
+                  (c) =>
+                    c.professorEmail &&
+                    !profile.collegeSenderWhitelist.includes(c.professorEmail.toLowerCase())
+                ) && (
+                  <div className="space-y-1 text-xs">
+                    <div className="text-[#6B7280] dark:text-[#94A3B8]">Quick-add course professors:</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {courses
+                        .filter(
+                          (c) =>
+                            c.professorEmail &&
+                            !profile.collegeSenderWhitelist.includes(c.professorEmail.toLowerCase())
+                        )
+                        .map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() =>
+                              void updateProfile({
+                                collegeSenderWhitelist: [
+                                  ...profile.collegeSenderWhitelist,
+                                  c.professorEmail!.toLowerCase(),
+                                ],
+                              })
+                            }
+                            className="min-h-[32px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-mono text-[11px] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40"
+                          >
+                            + {c.code} ({c.professorEmail})
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  {profile.collegeSenderWhitelist.map((entry) => (
+                    <div key={entry} className="flex items-center justify-between text-xs py-1">
+                      <span className="font-mono text-[#111827] dark:text-[#F1F5F9]">{entry}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void updateProfile({
+                            collegeSenderWhitelist: profile.collegeSenderWhitelist.filter((x) => x !== entry),
+                          })
+                        }
+                        className="text-[#B91C1C]"
+                      >
+                        Remove
+                      </button>
                     </div>
                   ))}
                 </div>
-              )}
-            </section>
-          </div>
 
-          {/* Sender Whitelist + W1 Native iPhone Alert Guides */}
-          <div className="lg:col-span-5 space-y-4">
-            <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                College Sender Whitelist
-              </h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const clean = newWhitelistEntry.trim().toLowerCase();
-                  if (!clean) return;
-                  if (!profile.collegeSenderWhitelist.includes(clean)) {
-                    void updateProfile({
-                      collegeSenderWhitelist: [...profile.collegeSenderWhitelist, clean],
-                    });
-                  }
-                  setNewWhitelistEntry('');
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  value={newWhitelistEntry}
-                  onChange={(e) => setNewWhitelistEntry(e.target.value)}
-                  placeholder="@iit.ac.in or prof@college.edu"
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </form>
-
-              <div className="space-y-1.5">
-                {profile.collegeSenderWhitelist.map((entry) => (
-                  <div key={entry} className="flex items-center justify-between text-xs py-1">
-                    <span className="font-mono text-[#111827] dark:text-[#F1F5F9]">{entry}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
+                {/* Digest Window (7/14/30d), Auto-Refresh & Reset Processed IDs */}
+                <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#4B5563] dark:text-[#94A3B8]">Date window</span>
+                    <select
+                      aria-label="Email digest days window"
+                      value={profile.emailDigestDays ?? 14}
+                      onChange={(e) =>
                         void updateProfile({
-                          collegeSenderWhitelist: profile.collegeSenderWhitelist.filter((x) => x !== entry),
+                          emailDigestDays: Number(e.target.value) as 7 | 14 | 30,
                         })
                       }
-                      className="text-[#B91C1C]"
+                      className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
                     >
-                      Remove
+                      <option value={7}>Last 7 days</option>
+                      <option value={14}>Last 14 days</option>
+                      <option value={30}>Last 30 days</option>
+                    </select>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={profile.emailAutoRefresh !== false}
+                      onChange={(e) => void updateProfile({ emailAutoRefresh: e.target.checked })}
+                      className="w-4 h-4 accent-[#2563EB]"
+                    />
+                    <span>Auto-refresh digest on app open (15-min cache)</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={profile.bankAlertEnabled}
+                      onChange={(e) => void updateProfile({ bankAlertEnabled: e.target.checked })}
+                      className="w-4 h-4 accent-[#2563EB]"
+                    />
+                    <span>Include opt-in Bank / UPI alert emails (Payments review queue)</span>
+                  </label>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] text-[#6B7280]">
+                      {processedEmailIds.length} processed ID{processedEmailIds.length === 1 ? '' : 's'} cached
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => resetProcessedEmails()}
+                      className="min-h-[34px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-medium text-[#4B5563] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9]"
+                    >
+                      Reset Processed IDs
                     </button>
                   </div>
-                ))}
-              </div>
+                </div>
+              </section>
 
-              <label className="flex items-center gap-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38] text-xs text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={profile.bankAlertEnabled}
-                  onChange={(e) => void updateProfile({ bankAlertEnabled: e.target.checked })}
-                  className="w-4 h-4 accent-[#2563EB]"
-                />
-                <span>Include opt-in Bank / UPI transaction alert emails (queued for manual review)</span>
-              </label>
-            </section>
-
-            {/* W1: Native iPhone Gmail & Classroom Background Notification Tips */}
-            <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-2.5 text-xs text-[#4B5563] dark:text-[#94A3B8]">
-              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                Background iPhone Alerts for College Email &amp; Classroom
-              </h2>
-              <p>
-                Because Cadence is a pull-only web app (no background server polling), use the native Gmail &amp; Classroom iPhone apps for instant lock-screen pings:
-              </p>
-              <ol className="list-decimal list-inside space-y-1">
-                <li>In Gmail web, create a Filter matching your college domain or professor emails.</li>
-                <li>Apply a label named <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">College Urgent</span>.</li>
-                <li>Open the Gmail iPhone app → Settings → Notifications → Label notifications.</li>
-                <li>Enable push alerts specifically for <span className="font-mono">College Urgent</span>.</li>
-                <li>Keep Google Classroom iPhone app notifications enabled for instant new-assignment alerts.</li>
-              </ol>
-            </section>
+              {/* W1: Native iPhone Gmail & Classroom Background Notification Tips */}
+              <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-2.5 text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  Background iPhone Alerts for College Email &amp; Classroom
+                </h2>
+                <p>
+                  Because Cadence is a pull-only web app (no background server polling), use the native Gmail &amp; Classroom iPhone apps for instant lock-screen pings:
+                </p>
+                <ol className="list-decimal list-inside space-y-1">
+                  <li>In Gmail web, create a Filter matching your college domain or professor emails.</li>
+                  <li>Apply a label named <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">College Urgent</span>.</li>
+                  <li>Open the Gmail iPhone app → Settings → Notifications → Label notifications.</li>
+                  <li>Enable push alerts specifically for <span className="font-mono">College Urgent</span>.</li>
+                  <li>Keep Google Classroom iPhone app notifications enabled for instant new-assignment alerts.</li>
+                </ol>
+              </section>
+            </div>
           </div>
         </div>
       )}
@@ -1861,19 +2549,243 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 <label className="flex items-start justify-between gap-3 rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 cursor-pointer">
                   <div className="space-y-0.5 text-xs">
                     <div className="font-medium text-[#111827] dark:text-[#F1F5F9]">
-                      Keep Screen Awake During Workouts (Wake Lock)
+                      Keep screen on during workouts
                     </div>
                     <div className="text-[#6B7280] dark:text-[#94A3B8]">
-                      Uses the browser Screen Wake Lock API during active workouts and rest timers where supported, with graceful fallback.
+                      On iOS, the rest-timer chime may not play when the screen is locked. Keeping the screen on via Wake Lock (default ON) keeps the rest-timer sound cue active during workouts.
                     </div>
                   </div>
                   <input
                     type="checkbox"
+                    data-testid="settings-wakelock-toggle"
                     checked={profile.wakeLockEnabled !== false}
                     onChange={(e) => void updateProfile({ wakeLockEnabled: e.target.checked })}
                     className="mt-1 w-4 h-4 accent-[#2563EB]"
                   />
                 </label>
+              </div>
+            </section>
+
+            {/* S5b: Money, Mess & Campus Maps Settings */}
+            <section
+              data-testid="s5b-settings-section"
+              className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4 text-xs"
+            >
+              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                Money, Hostel Mess &amp; Campus Maps
+              </h2>
+
+              {/* Campus Maps Prefix */}
+              <div className="space-y-1">
+                <label className="text-[#6B7280] dark:text-[#94A3B8]">
+                  Campus Maps Prefix (prepended to room/building links for Apple Maps on iOS)
+                </label>
+                <input
+                  aria-label="Campus Maps Prefix"
+                  value={profile.campusMapsPrefix ?? ''}
+                  onChange={(e) => void updateProfile({ campusMapsPrefix: e.target.value })}
+                  placeholder="e.g. IIT Bombay"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                />
+              </div>
+
+              {/* Bank / UPI Sender Whitelist */}
+              <div className="space-y-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                <div className="font-medium text-[#111827] dark:text-[#F1F5F9]">
+                  Bank &amp; UPI Alert Senders
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={newBankSender}
+                    onChange={(e) => setNewBankSender(e.target.value)}
+                    placeholder="e.g. alerts@hdfcbank.net or @icicibank.com"
+                    className="flex-1 min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = newBankSender.trim().toLowerCase();
+                      if (!clean) return;
+                      const current = profile.bankSenderWhitelist ?? DEFAULT_BANK_SENDER_WHITELIST;
+                      if (!current.includes(clean)) {
+                        void updateProfile({ bankSenderWhitelist: [...current, clean] });
+                      }
+                      setNewBankSender('');
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] text-white font-medium"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(profile.bankSenderWhitelist ?? DEFAULT_BANK_SENDER_WHITELIST).map((sender) => (
+                    <span
+                      key={sender}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 font-mono text-[11px]"
+                    >
+                      <span>{sender}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const current = profile.bankSenderWhitelist ?? DEFAULT_BANK_SENDER_WHITELIST;
+                          void updateProfile({
+                            bankSenderWhitelist: current.filter((x) => x !== sender),
+                          });
+                        }}
+                        className="text-[#B91C1C]"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Optional Per-Category Monthly Budgets */}
+              <div className="space-y-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                <div className="font-medium text-[#111827] dark:text-[#F1F5F9]">
+                  Optional Category Budgets (INR)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={newCatBudgetName}
+                    onChange={(e) => setNewCatBudgetName(e.target.value)}
+                    className="min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                  >
+                    {['Food & Canteen', 'Mess', 'Stationery', 'Transport', 'Laundry', 'Gym & Supplements', 'Subscriptions', 'Other'].map(
+                      (c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      )
+                    )}
+                  </select>
+                  <input
+                    type="number"
+                    min={100}
+                    step={100}
+                    value={newCatBudgetAmt}
+                    onChange={(e) => setNewCatBudgetAmt(e.target.value)}
+                    placeholder="₹ Limit"
+                    className="w-28 min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const amt = Number(newCatBudgetAmt);
+                      if (!amt || amt <= 0) return;
+                      void updateProfile({
+                        categoryBudgets: {
+                          ...(profile.categoryBudgets ?? {}),
+                          [newCatBudgetName]: amt,
+                        },
+                      });
+                      setNewCatBudgetAmt('');
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] text-white font-medium"
+                  >
+                    Save Limit
+                  </button>
+                </div>
+                {Object.keys(profile.categoryBudgets ?? {}).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(profile.categoryBudgets ?? {}).map(([cat, limit]) => (
+                      <span
+                        key={cat}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] px-2.5 py-1 font-mono text-[11px]"
+                      >
+                        <span>
+                          {cat}: {formatInr(limit)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = { ...(profile.categoryBudgets ?? {}) };
+                            delete next[cat];
+                            void updateProfile({ categoryBudgets: next });
+                          }}
+                          className="text-[#B91C1C]"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Mess Dietary Filter, Favorites & Cycle Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                <div className="space-y-1">
+                  <label className="text-[#6B7280] dark:text-[#94A3B8]">Mess Dietary Filter</label>
+                  <select
+                    value={profile.messDietaryFilter ?? 'all'}
+                    onChange={(e) =>
+                      void updateProfile({ messDietaryFilter: e.target.value as MessDietaryFilter })
+                    }
+                    className="w-full min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                  >
+                    <option value="all">All dishes</option>
+                    <option value="veg">Veg only</option>
+                    <option value="eggetarian">Eggetarian</option>
+                    <option value="non_veg">Non-veg</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[#6B7280] dark:text-[#94A3B8]">Mess Rotation Weeks</label>
+                  <select
+                    value={Math.max(1, Math.min(4, messSchedule.cycleWeeks || 1))}
+                    onChange={(e) =>
+                      void saveMessSchedule({ ...messSchedule, cycleWeeks: Number(e.target.value) })
+                    }
+                    className="w-full min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
+                  >
+                    <option value={1}>1 week</option>
+                    <option value={2}>2 weeks</option>
+                    <option value={3}>3 weeks</option>
+                    <option value={4}>4 weeks</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[#6B7280] dark:text-[#94A3B8]">Cycle Start Date</label>
+                  <input
+                    type="date"
+                    value={messSchedule.cycleStartDate}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        void saveMessSchedule({ ...messSchedule, cycleStartDate: e.target.value });
+                      }
+                    }}
+                    className="w-full min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[#6B7280] dark:text-[#94A3B8]">Mess Favorite Dishes</div>
+                <div className="flex gap-2">
+                  <input
+                    value={newSettingsFavDish}
+                    onChange={(e) => setNewSettingsFavDish(e.target.value)}
+                    placeholder="e.g. Paneer, Masala Dosa"
+                    className="flex-1 min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = newSettingsFavDish.trim();
+                      if (!clean) return;
+                      const current = profile.messFavoriteDishes ?? [];
+                      if (!current.some((d) => d.toLowerCase() === clean.toLowerCase())) {
+                        void updateProfile({ messFavoriteDishes: [...current, clean] });
+                      }
+                      setNewSettingsFavDish('');
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] text-white font-medium"
+                  >
+                    Add
+                  </button>
+                </div>
               </div>
             </section>
 
@@ -2056,6 +2968,174 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 </p>
               </div>
             </section>
+
+            {/* S6a: Study Planner Hours, Grade Scale & Feature Flags */}
+            <section
+              data-testid="s6a-settings-section"
+              className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4 text-xs"
+            >
+              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                Study Planner Hours &amp; Grade Scale
+              </h2>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[#6B7280] dark:text-[#94A3B8]">Wake Hour (Study Window Start)</label>
+                  <input
+                    type="time"
+                    data-testid="settings-wake-time"
+                    value={profile.wakeTimeLocal || '07:00'}
+                    onChange={(e) => {
+                      if (e.target.value) void updateProfile({ wakeTimeLocal: e.target.value });
+                    }}
+                    className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[16px]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[#6B7280] dark:text-[#94A3B8]">Sleep Hour (Study Window End)</label>
+                  <input
+                    type="time"
+                    data-testid="settings-sleep-time"
+                    value={profile.sleepTimeLocal || '23:00'}
+                    onChange={(e) => {
+                      if (e.target.value) void updateProfile({ sleepTimeLocal: e.target.value });
+                    }}
+                    className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[16px]"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-[#E4E7EF] dark:border-[#262B38] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-medium text-[#111827] dark:text-[#F1F5F9]">
+                      Institute Grade Scale ({profile.gradeScaleConfirmed ? 'Confirmed' : 'Assumed scale - edit'})
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                      Edit percentage cutoffs &amp; grade points, then confirm to hide the assumed-scale notice.
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="confirm-grade-scale-btn"
+                      onClick={() => {
+                        void updateProfile({
+                          gradeScale: profile.gradeScale ?? DEFAULT_TEN_POINT_GRADE_SCALE,
+                          gradeScaleConfirmed: true,
+                        });
+                        showToast('Grade scale confirmed.');
+                      }}
+                      className="min-h-[40px] px-3 rounded-xl bg-[#2563EB] text-white font-semibold"
+                    >
+                      Confirm Scale
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void updateProfile({
+                          gradeScale: DEFAULT_TEN_POINT_GRADE_SCALE,
+                          gradeScaleConfirmed: false,
+                        });
+                        showToast('Reset to default 10-point scale.');
+                      }}
+                      className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]"
+                    >
+                      Reset Default
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(profile.gradeScale ?? DEFAULT_TEN_POINT_GRADE_SCALE).map((band, idx) => (
+                    <div
+                      key={`${band.grade}_${idx}`}
+                      className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-2 space-y-1"
+                    >
+                      <div className="flex items-center justify-between font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                        <span>{band.grade}</span>
+                        <span className="font-mono text-[#2563EB] dark:text-[#60A5FA]">{band.points}pt</span>
+                      </div>
+                      <label className="flex items-center justify-between gap-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                        <span>Min %</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={band.minPct}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                            const current = profile.gradeScale ?? DEFAULT_TEN_POINT_GRADE_SCALE;
+                            const next = current.map((b, i) => (i === idx ? { ...b, minPct: val } : b));
+                            void updateProfile({ gradeScale: next, gradeScaleConfirmed: true });
+                          }}
+                          className="w-16 min-h-[34px] rounded-lg bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[16px]"
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* S6b Customization Pack (Appearance, Layout & Priority Presets) */}
+            {featureFlags.customizationPackEnabled && (
+              <Suspense
+                fallback={
+                  <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    Loading appearance &amp; layout preferences…
+                  </section>
+                }
+              >
+                <CustomizationPanel />
+              </Suspense>
+            )}
+
+            {/* S6 Feature Flags Control Panel */}
+            <section
+              data-testid="s6-feature-flags-section"
+              className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-2.5 text-xs"
+            >
+              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                Extras Feature Controls
+              </h2>
+              {(
+                [
+                  ['planMyDayEnabled', 'Plan My Day / Week', 'Propose study blocks in free gaps on Today & Tasks (default ON).'],
+                  ['focusSessionsEnabled', 'Focus Sessions & Timer', 'Per-task Pomodoro / custom timer, Wake Lock & weekly course chart (default ON).'],
+                  ['examPrepEnabled', 'Exam Prep Mode', 'Topic checklists, confidence ratings & backward revision schedule (default ON).'],
+                  ['gradesTrackerEnabled', 'Grades Tracker & CGPA', 'Weighted course standing and final-score target calculator (default ON).'],
+                  ['personalRemindersEnabled', 'Personal Recurring Reminders', 'In-app recurring reminders with Snooze, Complete & .ics export (default ON).'],
+                  ['courseContactsEnabled', 'Course Contacts & Office Hours', 'Professor email templates, office hours today & Maps links (default ON).'],
+                  ['lectureRecapEnabled', 'Lecture Recap (S6b · Default OFF)', 'Optional post-class audio/text recap (off by default).'],
+                  ['whiteboardPhotosEnabled', 'Whiteboard / Note Photos (S6b · Default OFF)', 'Optional per-course whiteboard photo organizer (off by default).'],
+                  ['billSplittingEnabled', 'Bill Splitting (S6b)', 'Split canteen/hostel bills and track settlements (default ON).'],
+                  ['driveBackupEnabled', 'Google Drive Backup (S6b)', 'Backup & restore to app-created Drive files via drive.file scope (default ON).'],
+                  ['customizationPackEnabled', 'Customization Pack (S6b)', 'Accent presets, density, Today card layout & local quick-add (default ON).'],
+                ] as Array<[keyof CadenceFeatureFlags, string, string]>
+              ).map(([flagKey, label, desc]) => (
+                <label
+                  key={flagKey}
+                  className="flex items-start justify-between gap-3 rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 cursor-pointer"
+                >
+                  <div className="space-y-0.5">
+                    <div className="font-medium text-[#111827] dark:text-[#F1F5F9]">{label}</div>
+                    <div className="text-[#6B7280] dark:text-[#94A3B8]">{desc}</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    data-testid={`flag-toggle-${flagKey}`}
+                    checked={Boolean(featureFlags[flagKey])}
+                    onChange={(e) => {
+                      const next = setFeatureFlag(flagKey, e.target.checked);
+                      setFeatureFlags(next);
+                      showToast(`${label} ${e.target.checked ? 'enabled' : 'disabled'}.`);
+                    }}
+                    className="mt-1 w-4 h-4 accent-[#2563EB] shrink-0"
+                  />
+                </label>
+              ))}
+            </section>
           </div>
 
           {/* Right Column: Account, PWA, JSON Backup, Privacy & Delete All (S5, S7) */}
@@ -2092,6 +3172,12 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   disabled={isSigningIn}
                 />
               )}
+              <p
+                data-testid="gmail-account-scope-note-settings"
+                className="text-xs text-[#4B5563] dark:text-[#94A3B8] leading-relaxed rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3"
+              >
+                <strong>Gmail scope note:</strong> Read-only Gmail digest reads only the single Google account signed in above. If your college uses a different email address or Workspace blocks Gmail API, forward key notices to this inbox or use <strong>Paste Email Text</strong> in Life → Email.
+              </p>
               <div className="pt-2 border-t border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center gap-2.5">
                 <PWAInstallButton />
                 <button
@@ -2111,6 +3197,38 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 </button>
               </div>
             </section>
+
+            <Suspense
+              fallback={
+                <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  Loading background alerts settings…
+                </section>
+              }
+            >
+              <NotificationsSettingsPanel />
+            </Suspense>
+
+            <Suspense
+              fallback={
+                <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  Loading deployment check…
+                </section>
+              }
+            >
+              <DeploymentCheckCard />
+            </Suspense>
+
+            {featureFlags.driveBackupEnabled && (
+              <Suspense
+                fallback={
+                  <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    Loading Google Drive backup…
+                  </section>
+                }
+              >
+                <DriveBackupPanel />
+              </Suspense>
+            )}
 
             <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
               <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
@@ -2158,7 +3276,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 <span>Delete All My Data</span>
               </h2>
               <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                Permanently deletes local data, Firestore documents, server capture token hashes, revokes Google OAuth access, and optionally deletes your entire secondary &ldquo;Cadence&rdquo; Google Calendar.
+                Permanently deletes local storage, offline voice queue, Firestore documents, server-side push subscriptions and reminder plan, revokes Google OAuth access, and optionally deletes your dedicated &ldquo;Cadence&rdquo; Google Calendar. Note: any Google Drive backup files (<span className="font-mono">cadence-backup-*.json</span>) remain in your Google Drive and must be deleted manually in Drive if you want them removed.
               </p>
 
               {!showDeleteConfirm ? (

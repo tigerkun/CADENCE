@@ -44,6 +44,8 @@ export interface CalendarLayerPrefs {
   holidays: boolean;
   dues: boolean;
   googleEvents: boolean;
+  studyBlocks?: boolean;
+  reminders?: boolean;
 }
 
 export const DEFAULT_CALENDAR_LAYER_PREFS: CalendarLayerPrefs = {
@@ -56,6 +58,8 @@ export const DEFAULT_CALENDAR_LAYER_PREFS: CalendarLayerPrefs = {
   holidays: true,
   dues: true,
   googleEvents: true,
+  studyBlocks: true,
+  reminders: true,
 };
 
 export type GymEquipmentType = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight';
@@ -95,10 +99,28 @@ export interface UserProfile {
   recoverySuggestionsEnabled?: boolean;
   wakeLockEnabled?: boolean;
   screenTimeGoalMinutes?: number;
+  // S5a: Read-Only Gmail Digest & Email-Derived Deadlines
+  emailDigestDays?: 7 | 14 | 30;
+  emailAutoRefresh?: boolean;
+  emailLastOpenedAtUtc?: string;
+  // S5b: Money, Mess & Maps
+  bankSenderWhitelist?: string[];
+  categoryBudgets?: Record<string, number>;
+  merchantCategoryMemory?: Record<string, string>;
+  messDietaryFilter?: MessDietaryFilter;
+  messFavoriteDishes?: string[];
+  campusMapsPrefix?: string;
+  // S6a: Study planner wake/sleep hours & Grades Tracker scale
+  wakeTimeLocal?: string; // default "07:00"
+  sleepTimeLocal?: string; // default "23:00"
+  gradeScale?: GradeScaleBand[];
+  gradeScaleConfirmed?: boolean;
   onboardingCompleted: boolean;
   schemaVersion: SchemaVersion;
   updatedAtUtc: string;
 }
+
+export type MessDietaryFilter = 'all' | 'veg' | 'eggetarian' | 'non_veg';
 
 /** @deprecated D4: Migrated into unified `AcademicEvent` (`type: 'holiday' | 'break'`). Kept only for legacy migration input typing. */
 export interface AcademicHoliday {
@@ -149,6 +171,7 @@ export interface AcademicEvent {
   confidence: ConfidenceLevel;
   confirmed: boolean; // Low-confidence rows are never synced to Google Calendar until confirmed
   calendarEventId?: string; // Deterministic Google Calendar event ID (A4)
+  sourceMessageId?: string; // Gmail messageId when created from Email Review Queue (S5a)
   isSample?: boolean;
   updatedAtUtc?: string;
   schemaVersion: SchemaVersion;
@@ -187,6 +210,9 @@ export interface Course {
   name: string;
   professor?: string;
   professorEmail?: string;
+  professorPhone?: string;
+  officeHours?: CourseOfficeHour[];
+  emailSubjectTemplate?: string;
   location?: string;
   mapsQuery?: string;
   color: string;
@@ -239,6 +265,7 @@ export interface TaskItem {
   firstSeenAt?: string | null; // "New" marker (P5)
   openedAt?: string | null;
   lastSyncedAt?: string | null;
+  sourceMessageId?: string; // Gmail messageId when created from Email Review Queue (S5a)
   updatedAtUtc: string;
   isSample?: boolean;
   schemaVersion: SchemaVersion;
@@ -382,7 +409,13 @@ export interface PaymentReviewItem {
   timestampUtc: string;
   snippet: string;
   possibleDuplicateOfId?: string;
+  from?: string;
+  direction?: 'debit' | 'credit';
+  parsedBy?: 'regex' | 'ai' | 'manual';
+  confidence?: ConfidenceLevel;
 }
+
+export type RecurringDueFrequency = 'monthly' | 'quarterly' | 'semester' | 'custom';
 
 export interface RecurringDue {
   ownerId: string;
@@ -390,8 +423,12 @@ export interface RecurringDue {
   title: string;
   amount: number;
   dueDateLocal: string; // YYYY-MM-DD
+  frequency?: RecurringDueFrequency;
+  frequencyDays?: number;
+  notes?: string;
   calendarEventId?: string;
   paid: boolean;
+  lastPaidAtUtc?: string;
   schemaVersion: SchemaVersion;
 }
 
@@ -455,6 +492,38 @@ export interface CollegeEmailDigestItem {
   snippet: string;
   firstSeenAtUtc: string;
   opened?: boolean;
+}
+
+export type EmailDigestCategory =
+  | 'assignment'
+  | 'exam'
+  | 'schedule_change'
+  | 'fee'
+  | 'event'
+  | 'general';
+
+export interface EmailReviewItem {
+  id: string;
+  messageId: string;
+  from: string;
+  subject: string;
+  receivedAtUtc: string;
+  firstSeenAt: string;
+  opened?: boolean;
+  category: EmailDigestCategory;
+  title: string;
+  summary: string;
+  dateLocal?: string | null;
+  timeLocal?: string | null;
+  endTimeLocal?: string | null;
+  location?: string | null;
+  courseHint?: string | null;
+  linkedCourseId?: string;
+  confidence: ConfidenceLevel;
+  status: 'pending' | 'accepted' | 'dismissed';
+  possibleDuplicateReason?: string;
+  createdEntityKind?: 'task' | 'academicEvent';
+  createdEntityId?: string;
 }
 
 export interface SourceSyncStatus {
@@ -553,8 +622,306 @@ export interface CadenceBackupPayload {
   gymDays: GymDay[];
   workoutLogs: WorkoutLog[];
   payments: PaymentItem[];
+  paymentReviewQueue?: PaymentReviewItem[];
   recurringDues: RecurringDue[];
   dailyMetrics: DailyMetric[];
   habits?: DailyHabit[];
+  emailReviewQueue?: EmailReviewItem[];
+  processedEmailIds?: string[];
+  processedPaymentEmailIds?: string[];
   commandHistory?: CommandHistoryEntry[];
+  // S6a collections
+  studyBlocks?: StudyBlock[];
+  focusSessions?: FocusSession[];
+  examPrepPlans?: ExamPrepPlan[];
+  courseGrades?: CourseGradeRecord[];
+  personalReminders?: PersonalReminder[];
+  // S6b collections (X7-X10 + Customization Pack)
+  uiPrefs?: Omit<UiPrefs, 'ownerId'>;
+  driveBackupMeta?: DriveBackupMeta;
+  splitPeople?: SplitPerson[];
+  splitExpenses?: SplitExpense[];
+  splitSettlements?: SplitSettlement[];
+  whiteboardNotes?: WhiteboardNote[];
+  lectureRecaps?: LectureRecap[];
 }
+
+// ---------------- S6a Types (X1–X6) ----------------
+
+export interface StudyBlock {
+  ownerId: string;
+  id: string;
+  dateLocal: string; // YYYY-MM-DD
+  startLocal: string; // "15:00"
+  endLocal: string; // "16:30"
+  durationMinutes: number;
+  taskId?: string;
+  courseId?: string;
+  title: string;
+  source: 'planner' | 'exam_prep' | 'manual';
+  status: 'accepted' | 'completed';
+  calendarEventId?: string;
+  notes?: string;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export type FocusSessionMode = 'pomodoro_25_5' | 'deep_50_10' | 'custom';
+
+export interface FocusSession {
+  ownerId: string;
+  id: string;
+  taskId?: string;
+  courseId?: string;
+  title: string;
+  mode: FocusSessionMode;
+  plannedMinutes: number;
+  actualMinutes: number;
+  startedAtUtc: string;
+  endedAtUtc: string;
+  dateLocal: string; // YYYY-MM-DD
+  notes?: string;
+  schemaVersion: SchemaVersion;
+}
+
+export type TopicConfidence = 'low' | 'medium' | 'high';
+
+export interface ExamPrepTopic {
+  id: string;
+  title: string;
+  done: boolean;
+  confidence: TopicConfidence;
+  lastReviewedDateLocal?: string;
+}
+
+export interface ExamPrepPlan {
+  ownerId: string;
+  id: string; // matches academicEvent.id
+  examEventId: string;
+  courseId?: string;
+  topics: ExamPrepTopic[];
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export interface GradeScaleBand {
+  grade: string;
+  minPct: number;
+  points: number;
+}
+
+export interface GradeComponent {
+  id: string;
+  name: string;
+  weightPct: number;
+  maxScore: number;
+  score: number | null;
+}
+
+export interface CourseGradeRecord {
+  ownerId: string;
+  id: string; // matches courseId
+  courseId: string;
+  credits: number;
+  targetPct?: number;
+  components: GradeComponent[];
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export type PersonalReminderRecurrence =
+  | 'daily'
+  | 'weekdays'
+  | 'specific_weekdays'
+  | 'every_n_days'
+  | 'monthly_day';
+
+export interface PersonalReminder {
+  ownerId: string;
+  id: string;
+  title: string;
+  timeLocal: string; // "09:00"
+  recurrence: PersonalReminderRecurrence;
+  weekdays?: number[]; // 0=Sun..6=Sat for 'specific_weekdays'
+  intervalDays?: number; // for 'every_n_days'
+  dayOfMonth?: number; // 1..31 for 'monthly_day'
+  nextDueDateLocal: string; // YYYY-MM-DD
+  snoozedUntilLocal?: string | null; // YYYY-MM-DD
+  lastCompletedDateLocal?: string | null;
+  completedDates: string[];
+  active: boolean;
+  calendarEventId?: string;
+  notes?: string;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export interface CourseOfficeHour {
+  dayOfWeek: number; // 0=Sun..6=Sat
+  startLocal: string; // "15:00"
+  endLocal: string; // "16:30"
+  room?: string;
+}
+
+// ---------------- S6b Types (X10, Customization Pack, X9, X8, X7) ----------------
+
+export interface DriveBackupFileMeta {
+  fileId: string;
+  name: string;
+  createdTime: string;
+  sizeBytes?: number;
+}
+
+export interface DriveBackupMeta {
+  lastBackupAtUtc?: string;
+  lastBackupFileId?: string;
+  lastBackupFileName?: string;
+  autoBackupEnabled: boolean;
+  includeWhiteboardImagesInBackup: boolean;
+  recentBackups: DriveBackupFileMeta[];
+}
+
+export type AccentPresetId = 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
+export type UiTextSize = 'small' | 'normal' | 'large';
+export type UiDensity = 'compact' | 'comfortable';
+export type UiTimeFormat = '12h' | '24h';
+export type WeekStartDay = 0 | 1; // 0 = Sun, 1 = Mon
+export type TimetableDefaultView = 'week' | 'month' | 'semester';
+export type PriorityPresetId = 'balanced' | 'deadline_heavy' | 'grade_heavy';
+export type CourseIconId =
+  | 'book'
+  | 'code'
+  | 'cpu'
+  | 'flask'
+  | 'calculator'
+  | 'globe'
+  | 'pen'
+  | 'layers';
+
+export type TodayCardId =
+  | 'study_blocks'
+  | 'assignments'
+  | 'reminders'
+  | 'office_hours'
+  | 'mess_today'
+  | 'email_digest'
+  | 'recovery_health'
+  | 'money_budget';
+
+export interface CourseStylePref {
+  color?: string;
+  icon?: CourseIconId;
+}
+
+/**
+ * Single validated Firestore document at `users/{uid}/settings/uiPrefs`.
+ */
+export interface UiPrefs {
+  ownerId: string;
+  accentPreset: AccentPresetId;
+  textSize: UiTextSize;
+  density: UiDensity;
+  timeFormat: UiTimeFormat;
+  weekStartDay: WeekStartDay;
+  courseStylesById: Record<string, CourseStylePref>;
+  todayCardOrder: TodayCardId[];
+  hiddenTodayCards: TodayCardId[];
+  defaultTimetableView: TimetableDefaultView;
+  defaultTimetableLayers: CalendarLayerPrefs;
+  priorityPreset: PriorityPresetId;
+  recentSearches: string[];
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export type SplitMode = 'equal' | 'exact' | 'percentage' | 'shares';
+
+export interface SplitPerson {
+  ownerId: string;
+  id: string;
+  name: string;
+  upiId?: string;
+  notes?: string;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export interface SplitShareEntry {
+  personId: string;
+  amountPaise: number; // integer paise (1 INR = 100 paise)
+  percentage?: number;
+  shareWeight?: number;
+}
+
+export interface SplitExpense {
+  ownerId: string;
+  id: string;
+  title: string;
+  totalPaise: number; // integer paise
+  paidByPersonId: string;
+  splitMode: SplitMode;
+  shares: SplitShareEntry[];
+  dateLocal: string; // YYYY-MM-DD
+  category: string;
+  linkedPaymentId?: string;
+  notes?: string;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export interface SplitSettlement {
+  ownerId: string;
+  id: string;
+  fromPersonId: string;
+  toPersonId: string;
+  amountPaise: number; // integer paise
+  dateLocal: string; // YYYY-MM-DD
+  linkedPaymentId?: string;
+  notes?: string;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export interface WhiteboardNote {
+  ownerId: string;
+  id: string;
+  title: string;
+  courseId?: string;
+  dateLocal: string; // YYYY-MM-DD
+  extractedText: string;
+  keyPoints: string[];
+  /** Compressed JPEG/WebP data URL (~1600px max edge); omitted from backup unless "include images" checked. */
+  imageDataUrl?: string;
+  imageSizeBytes: number;
+  imageWidth?: number;
+  imageHeight?: number;
+  extractedByAi: boolean;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+export interface LectureRecapTaskDraft {
+  title: string;
+  dueDateHint?: string | null;
+  effort?: TaskEffort;
+  accepted?: boolean;
+}
+
+export interface LectureRecap {
+  ownerId: string;
+  id: string;
+  title: string;
+  courseId?: string;
+  dateLocal: string; // YYYY-MM-DD
+  durationSeconds: number;
+  summaryBullets: string[];
+  keyTerms: string[];
+  examHints: string[];
+  extractedTasks: LectureRecapTaskDraft[];
+  audioKept: boolean;
+  audioDataUrl?: string; // Only kept when user explicitly opts into "keep audio"
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+

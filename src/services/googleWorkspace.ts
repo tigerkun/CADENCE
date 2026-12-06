@@ -1,10 +1,22 @@
 import { convertClassroomDueDate, DEFAULT_TIMEZONE, localWallClockToUtcIso } from '../lib/dates';
+import {
+  GMAIL_DIGEST_CACHE_TTL_MS,
+  buildGmailDigestQuery,
+  classifyEmailSenderCategory,
+  classifyGmailError,
+  isNewsletterOrBulkEmail,
+  matchesSenderWhitelist,
+  parseEmailHeaderAddress,
+  sanitizePlainText,
+  type GmailErrorReason,
+} from '../lib/emailDigest';
 import { isGoogleCalendarWritesEnabled } from '../lib/featureFlags';
 import { normalizeGoogleCalendarEvent } from '../lib/semesterCalendar';
 import {
   SCHEMA_VERSION,
   type ClassroomSubmissionState,
   type CollegeEmailDigestItem,
+  type Course,
   type GoogleCalendarEvent,
   type TaskItem,
 } from '../types/cadence';
@@ -47,9 +59,11 @@ function setCached<T>(key: string, value: T, ttlMs: number, nowMs = Date.now()):
 
 export class WorkspaceAuthError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  reason: GmailErrorReason;
+  constructor(message: string, status: number, reason?: GmailErrorReason) {
     super(message);
     this.status = status;
+    this.reason = reason ?? (status === 401 ? 'token_expired' : 'scope_denied');
   }
 }
 
@@ -83,12 +97,9 @@ async function gFetch<T>(
     },
   });
   if (res.status === 401 || res.status === 403) {
-    throw new WorkspaceAuthError(
-      res.status === 401
-        ? 'Google session expired. Tap Reconnect Google to refresh.'
-        : 'Permission denied by Google API or workspace admin.',
-      res.status
-    );
+    const errText = await res.text().catch(() => '');
+    const classified = classifyGmailError(res.status, errText);
+    throw new WorkspaceAuthError(classified.message, res.status, classified.reason);
   }
   if (!res.ok) {
     const errText = await res.text().catch(() => res.statusText);
@@ -468,53 +479,77 @@ export async function fetchClassroomSync(
   return output;
 }
 
-// ---------------- S2: Privacy-Minimized Gmail Pull (Whitelisted Senders -> Headers -> Body Only on Demand) ----------------
-function classifySender(from: string, subject: string): CollegeEmailDigestItem['senderCategory'] {
-  const lower = `${from} ${subject}`.toLowerCase();
-  if (/upi|bank|debited|credited|hdfc|sbi|icici|axis|paytm|gpay|phonepe/.test(lower)) return 'Bank/UPI';
-  if (/exam|midsem|endsem|controller|coe/.test(lower)) return 'Exam Cell';
-  if (/placement|tpo|intern|career/.test(lower)) return 'Placement';
-  if (/prof|dr\.|faculty|lecturer/.test(lower)) return 'Professor';
-  return 'College';
+// ---------------- S5a: Privacy-Minimized Read-Only Gmail Pull (15-min TTL, Metadata-First, Newsletter Skip) ----------------
+
+export interface GmailDigestFetchResult {
+  items: CollegeEmailDigestItem[];
+  skippedNewsletters: number;
+  skippedNonWhitelisted: number;
+  fromCache: boolean;
 }
 
-export async function fetchWhitelistedGmailDigest(
+export async function fetchGmailDigestHeaders(
   accessToken: string,
-  whitelist: string[],
-  includeBankAlerts: boolean,
-  existingDigest: CollegeEmailDigestItem[],
-  opts?: { fetchFn?: typeof fetch }
-): Promise<CollegeEmailDigestItem[]> {
-  const fetchFn = opts?.fetchFn ?? fetch;
-  const terms = [...whitelist.map((w) => w.trim()).filter(Boolean)];
-  if (includeBankAlerts) {
-    terms.push('debited', 'UPI');
+  params: {
+    whitelist: string[];
+    courses?: Course[];
+    daysWindow?: 7 | 14 | 30;
+    includeBankAlerts?: boolean;
+    bankSenders?: string[];
+    existingDigest?: CollegeEmailDigestItem[];
+    forceRefresh?: boolean;
+    nowMs?: number;
+    maxResults?: number;
+    fetchFn?: typeof fetch;
   }
-  const qParts =
-    terms.length > 0
-      ? `newer_than:10d (${terms.map((t) => `"${t.replace(/"/g, '')}"`).join(' OR ')})`
-      : 'newer_than:7d (assignment OR exam OR lecture OR timetable)';
+): Promise<GmailDigestFetchResult> {
+  const fetchFn = params.fetchFn ?? fetch;
+  const nowMs = params.nowMs ?? Date.now();
+  const daysWindow = params.daysWindow === 7 || params.daysWindow === 30 ? params.daysWindow : 14;
+  const query = buildGmailDigestQuery({
+    whitelist: params.whitelist,
+    courses: params.courses,
+    daysWindow,
+    includeBankAlerts: params.includeBankAlerts,
+    bankSenders: params.bankSenders,
+  });
 
+  const cacheKey = `gmail:digest:${daysWindow}:${query}`;
+  if (!params.forceRefresh) {
+    const cached = getCached<GmailDigestFetchResult>(cacheKey, nowMs);
+    if (cached) {
+      return { ...cached, fromCache: true };
+    }
+  }
+
+  const maxResults = Math.max(5, Math.min(30, params.maxResults ?? 20));
   const listRes = await gFetch<{ messages?: Array<{ id: string }> }>(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=15&q=${encodeURIComponent(qParts)}&fields=messages(id)`,
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${maxResults}&q=${encodeURIComponent(query)}&fields=messages(id)`,
     accessToken,
     undefined,
     fetchFn
   );
 
-  const prevById = new Map(existingDigest.map((e) => [e.id, e]));
-  const nowIso = new Date().toISOString();
+  const prevById = new Map((params.existingDigest ?? []).map((e) => [e.id, e]));
+  const nowIso = new Date(nowMs).toISOString();
   const items: CollegeEmailDigestItem[] = [];
+  let skippedNewsletters = 0;
+  let skippedNonWhitelisted = 0;
+  const enforceWhitelist =
+    params.whitelist.length > 0 || (params.courses ?? []).some((c) => Boolean(c.professorEmail));
+
+  const metadataFields =
+    'format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe&metadataHeaders=Precedence&metadataHeaders=Auto-Submitted&fields=id,snippet,internalDate,payload/headers';
 
   await Promise.allSettled(
-    (listRes.messages ?? []).slice(0, 12).map(async (m) => {
+    (listRes.messages ?? []).slice(0, maxResults).map(async (m) => {
       const meta = await gFetch<{
         id: string;
         snippet?: string;
         internalDate?: string;
         payload?: { headers?: Array<{ name: string; value: string }> };
       }>(
-        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(m.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&fields=id,snippet,internalDate,payload/headers`,
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(m.id)}?${metadataFields}`,
         accessToken,
         undefined,
         fetchFn
@@ -522,19 +557,54 @@ export async function fetchWhitelistedGmailDigest(
 
       const getH = (n: string) =>
         meta.payload?.headers?.find((h) => h.name.toLowerCase() === n.toLowerCase())?.value ?? '';
-      const from = getH('From');
-      const subject = getH('Subject') || '(No subject)';
-      const prev = prevById.get(meta.id);
+      const rawFrom = getH('From');
+      const parsedFrom = parseEmailHeaderAddress(rawFrom);
+      const from =
+        parsedFrom.displayName && parsedFrom.email && parsedFrom.displayName !== parsedFrom.email
+          ? `${parsedFrom.displayName} <${parsedFrom.email}>`
+          : parsedFrom.email || parsedFrom.displayName || sanitizePlainText(rawFrom, 180);
+      const subject = sanitizePlainText(getH('Subject'), 220) || '(No subject)';
+      const listUnsubscribe = getH('List-Unsubscribe');
+      const precedence = getH('Precedence');
+      const autoSubmitted = getH('Auto-Submitted');
 
+      // Skip newsletters / bulk mail BEFORE any body fetch or AI call
+      const bulkCheck = isNewsletterOrBulkEmail({
+        from: rawFrom,
+        subject,
+        listUnsubscribe,
+        precedence,
+        autoSubmitted,
+      });
+      if (bulkCheck.skip) {
+        skippedNewsletters += 1;
+        return;
+      }
+
+      const senderCategory = classifyEmailSenderCategory(rawFrom, subject);
+      const bankSenderMatch =
+        Boolean(params.includeBankAlerts) &&
+        (senderCategory === 'Bank/UPI' ||
+          matchesSenderWhitelist(rawFrom, params.bankSenders ?? [], []));
+      if (
+        enforceWhitelist &&
+        !bankSenderMatch &&
+        !matchesSenderWhitelist(rawFrom, params.whitelist, params.courses ?? [])
+      ) {
+        skippedNonWhitelisted += 1;
+        return;
+      }
+
+      const prev = prevById.get(meta.id);
       items.push({
         id: meta.id,
         from,
-        senderCategory: classifySender(from, subject),
+        senderCategory,
         subject,
         dateUtc: meta.internalDate
           ? new Date(Number(meta.internalDate)).toISOString()
           : nowIso,
-        snippet: (meta.snippet || '').slice(0, 260),
+        snippet: sanitizePlainText(meta.snippet || '', 260),
         firstSeenAtUtc: prev?.firstSeenAtUtc ?? nowIso,
         opened: prev?.opened ?? false,
       });
@@ -542,7 +612,42 @@ export async function fetchWhitelistedGmailDigest(
   );
 
   items.sort((a, b) => Date.parse(b.dateUtc) - Date.parse(a.dateUtc));
-  return items;
+  const result: GmailDigestFetchResult = {
+    items,
+    skippedNewsletters,
+    skippedNonWhitelisted,
+    fromCache: false,
+  };
+  setCached(cacheKey, result, GMAIL_DIGEST_CACHE_TTL_MS, nowMs);
+  return result;
+}
+
+export async function fetchWhitelistedGmailDigest(
+  accessToken: string,
+  whitelist: string[],
+  includeBankAlerts: boolean,
+  existingDigest: CollegeEmailDigestItem[],
+  opts?: {
+    courses?: Course[];
+    daysWindow?: 7 | 14 | 30;
+    bankSenders?: string[];
+    forceRefresh?: boolean;
+    nowMs?: number;
+    fetchFn?: typeof fetch;
+  }
+): Promise<CollegeEmailDigestItem[]> {
+  const res = await fetchGmailDigestHeaders(accessToken, {
+    whitelist,
+    courses: opts?.courses,
+    daysWindow: opts?.daysWindow,
+    includeBankAlerts,
+    bankSenders: opts?.bankSenders,
+    existingDigest,
+    forceRefresh: opts?.forceRefresh,
+    nowMs: opts?.nowMs,
+    fetchFn: opts?.fetchFn,
+  });
+  return res.items;
 }
 
 function decodeBase64Url(input: string): string {
@@ -557,6 +662,33 @@ function decodeBase64Url(input: string): string {
   }
 }
 
+interface GmailMimePart {
+  mimeType?: string;
+  body?: { data?: string };
+  parts?: GmailMimePart[];
+}
+
+function extractTextFromMimeParts(part?: GmailMimePart): { plain?: string; html?: string } {
+  if (!part) return {};
+  if (part.mimeType === 'text/plain' && part.body?.data) {
+    return { plain: decodeBase64Url(part.body.data) };
+  }
+  if (part.mimeType === 'text/html' && part.body?.data) {
+    return { html: decodeBase64Url(part.body.data) };
+  }
+  let plain: string | undefined;
+  let html: string | undefined;
+  for (const child of part.parts ?? []) {
+    const nested = extractTextFromMimeParts(child);
+    if (!plain && nested.plain) plain = nested.plain;
+    if (!html && nested.html) html = nested.html;
+  }
+  if (!plain && !html && part.body?.data) {
+    plain = decodeBase64Url(part.body.data);
+  }
+  return { plain, html };
+}
+
 export async function fetchSingleEmailPlainBody(
   accessToken: string,
   messageId: string,
@@ -564,24 +696,15 @@ export async function fetchSingleEmailPlainBody(
 ): Promise<string> {
   const msg = await gFetch<{
     snippet?: string;
-    payload?: {
-      mimeType?: string;
-      body?: { data?: string };
-      parts?: Array<{ mimeType?: string; body?: { data?: string } }>;
-    };
+    payload?: GmailMimePart;
   }>(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=full&fields=snippet,payload(mimeType,body/data,parts(mimeType,body/data))`,
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=full&fields=snippet,payload(mimeType,body/data,parts(mimeType,body/data,parts(mimeType,body/data)))`,
     accessToken,
     undefined,
     opts?.fetchFn ?? fetch
   );
 
-  if (msg.payload?.body?.data) {
-    return decodeBase64Url(msg.payload.body.data).slice(0, 4000);
-  }
-  const plainPart = msg.payload?.parts?.find((p) => p.mimeType === 'text/plain' && p.body?.data);
-  if (plainPart?.body?.data) {
-    return decodeBase64Url(plainPart.body.data).slice(0, 4000);
-  }
-  return (msg.snippet || '').slice(0, 1500);
+  const extracted = extractTextFromMimeParts(msg.payload);
+  const rawText = extracted.plain || extracted.html || msg.snippet || '';
+  return sanitizePlainText(rawText, 4000);
 }
