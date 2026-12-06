@@ -191,17 +191,18 @@ async function main() {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          transcript: 'Change Lab Report 4 due date to tomorrow',
+          transcript: 'Update Lab Report weight to 25%',
           calls: [
             {
-              name: 'task.save',
+              id: 'call_1',
+              toolName: 'task.save',
               args: {
-                taskId: 't_lab4',
-                title: 'Lab Report 4',
-                dueAtUtc: new Date(Date.now() + 86400_000).toISOString(),
+                taskQuery: 'Lab Report 4',
+                weightPct: 25,
               },
             },
           ],
+          overallConfidence: 0.95,
           latencyMs: 120,
         }),
       });
@@ -280,10 +281,18 @@ async function main() {
     // Flow 4: Attendance one tap + undo
     results.push(
       await runFlow('4. attendance one tap + undo', async () => {
+        const beforeCount = await page.locator('button:has-text("Attended ✓")').count();
         const attendedBtn = page.locator('button:has-text("Attended")').first();
         await attendedBtn.click();
         await page.waitForSelector('button:has-text("Attended ✓")');
         await page.locator('button[title="Undo attendance mark"], [data-testid="toast-undo-btn"]').first().click();
+        await page.waitForFunction(
+          (expected) =>
+            Array.from(document.querySelectorAll('button')).filter((b) =>
+              (b.textContent || '').includes('Attended ✓')
+            ).length === expected,
+          beforeCount
+        );
       })
     );
 
@@ -323,16 +332,22 @@ async function main() {
         await page.click('button[aria-label*="Voice-to-Task"]:visible');
         await page.waitForSelector('[role="dialog"]');
         await page.click('[role="dialog"] button:has-text("Command")');
-        const cmdInput = page.locator('[role="dialog"] textarea, [role="dialog"] input[type="text"]').first();
-        await cmdInput.fill('Change Lab Report 4 due date to tomorrow');
-        const runBtn = page.locator('[role="dialog"] button:has-text("Run"), [role="dialog"] button:has-text("Send")').first();
-        await runBtn.click();
-        // Expect VoiceConfirmCard or Answer Card
-        await page.waitForSelector('[role="dialog"] button:has-text("Confirm"), [role="dialog"]:has-text("Lab Report 4")');
-        const confirmBtn = page.locator('[role="dialog"] button:has-text("Confirm")').first();
-        if (await confirmBtn.isVisible().catch(() => false)) {
-          await confirmBtn.click();
+        const cmdInput = page.locator('[data-testid="voice-command-input"]');
+        await cmdInput.fill('Update Lab Report 4 weight to 25%');
+        await page.locator('[data-testid="voice-command-submit"]').click();
+        const disambig = page.locator('[data-testid="voice-disambiguation-box"]');
+        if (await disambig.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) {
+          await disambig.locator('button:has-text("Lab Report 4")').first().click();
         }
+        const confirmBtn = page.locator('[data-testid="voice-confirm-approve-btn"], [role="dialog"] button:has-text("Confirm")').first();
+        try {
+          await confirmBtn.waitFor({ state: 'visible', timeout: 5000 });
+        } catch (err) {
+          console.error('FLOW7_DIALOG_TEXT:', await page.locator('[role="dialog"]').innerText());
+          throw err;
+        }
+        await confirmBtn.click();
+        await page.waitForSelector('[data-testid="voice-command-done"]');
         const closeBtn = page.locator('[role="dialog"] button[aria-label*="Close"], [role="dialog"] button:has-text("Close")').first();
         if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
       })
