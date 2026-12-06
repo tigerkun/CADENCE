@@ -216,6 +216,99 @@ export function getGoogleEventsForLocalDate(
   });
 }
 
+export function indexTasksByDateLocal(
+  tasks: TaskItem[],
+  timeZone: string = DEFAULT_TIMEZONE
+): Map<string, TaskItem[]> {
+  const byDate = new Map<string, TaskItem[]>();
+  for (let i = 0; i < tasks.length; i++) {
+    const t = tasks[i];
+    if (t.archived === true || !t.dueAtUtc) continue;
+    const ms = Date.parse(t.dueAtUtc);
+    if (Number.isNaN(ms)) continue;
+    const dateLocal = getLocalDateParts(new Date(ms), timeZone).dateLocal;
+    let bucket = byDate.get(dateLocal);
+    if (!bucket) {
+      bucket = [];
+      byDate.set(dateLocal, bucket);
+    }
+    bucket.push(t);
+  }
+  for (const bucket of byDate.values()) {
+    if (bucket.length > 1) {
+      bucket.sort((a, b) => {
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        return (a.dueAtUtc ?? '').localeCompare(b.dueAtUtc ?? '');
+      });
+    }
+  }
+  return byDate;
+}
+
+export function indexAcademicEventsByDateLocal(
+  events: AcademicEvent[],
+  rangeStart: string,
+  rangeEnd: string
+): Map<string, AcademicEvent[]> {
+  const byDate = new Map<string, AcademicEvent[]>();
+  if (rangeStart > rangeEnd) return byDate;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (ev.endDate < rangeStart || ev.startDate > rangeEnd) continue;
+    let cur = ev.startDate > rangeStart ? ev.startDate : rangeStart;
+    const end = ev.endDate < rangeEnd ? ev.endDate : rangeEnd;
+    while (cur <= end) {
+      let bucket = byDate.get(cur);
+      if (!bucket) {
+        bucket = [];
+        byDate.set(cur, bucket);
+      }
+      bucket.push(ev);
+      cur = addDaysToLocalDate(cur, 1);
+    }
+  }
+  return byDate;
+}
+
+export function indexGoogleEventsByDateLocal(
+  events: GoogleCalendarEvent[],
+  rangeStart: string,
+  rangeEnd: string,
+  timeZone: string = DEFAULT_TIMEZONE
+): Map<string, GoogleCalendarEvent[]> {
+  const byDate = new Map<string, GoogleCalendarEvent[]>();
+  if (rangeStart > rangeEnd) return byDate;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (ev.startDateLocal && ev.endDateLocal) {
+      if (ev.endDateLocal < rangeStart || ev.startDateLocal > rangeEnd) continue;
+      let cur = ev.startDateLocal > rangeStart ? ev.startDateLocal : rangeStart;
+      const end = ev.endDateLocal < rangeEnd ? ev.endDateLocal : rangeEnd;
+      while (cur <= end) {
+        let bucket = byDate.get(cur);
+        if (!bucket) {
+          bucket = [];
+          byDate.set(cur, bucket);
+        }
+        bucket.push(ev);
+        cur = addDaysToLocalDate(cur, 1);
+      }
+    } else {
+      const startMs = Date.parse(ev.startIso);
+      if (Number.isNaN(startMs)) continue;
+      const startLocal = getLocalDateParts(new Date(startMs), timeZone).dateLocal;
+      if (startLocal < rangeStart || startLocal > rangeEnd) continue;
+      let bucket = byDate.get(startLocal);
+      if (!bucket) {
+        bucket = [];
+        byDate.set(startLocal, bucket);
+      }
+      bucket.push(ev);
+    }
+  }
+  return byDate;
+}
+
 export function getTasksDueOnLocalDate(
   tasks: TaskItem[],
   dateLocal: string,

@@ -605,7 +605,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     data-timeline-status={temporalStatus}
                     className={`px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 transition-colors ${
                       isCancelled || isPast
-                        ? 'opacity-55 bg-[#F9FAFB]/70 dark:bg-[#10131B]/60'
+                        ? 'bg-[#F6F7FA]/85 dark:bg-[#10131B]/80 text-[#374151] dark:text-[#CBD5E1]'
                         : isNow || isNext
                           ? 'border-l-4 border-l-[#2563EB] bg-[#EFF6FF]/45 dark:bg-[#172554]/25'
                           : ''
@@ -616,7 +616,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <span className="font-mono text-sm font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
                         {formatTimeDisplay(item.startLocal)}
                       </span>
-                      <span className="font-mono text-xs tabular-nums text-[#6B7280] dark:text-[#64748B]">
+                      <span className="font-mono text-xs tabular-nums text-[#4B5563] dark:text-[#94A3B8]">
                         {formatTimeDisplay(item.endLocal)}
                       </span>
                     </div>

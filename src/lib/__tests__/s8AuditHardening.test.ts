@@ -393,5 +393,126 @@ describe('S8b Fix 5 (DEF-01 — P1): Voice Command Server Route, UI Wiring & Lat
   });
 });
 
+import { createDebouncedStorageWriter } from '../debouncedStorage';
+import { buildDayWorkloadMap, computeDayWorkload } from '../semesterCalendar';
+import {
+  indexAcademicEventsByDateLocal,
+  indexGoogleEventsByDateLocal,
+  indexTasksByDateLocal,
+} from '../calendarViewHelpers';
+
+describe('S8b Fix 6 (DEF-06 — P1): O(N+D) Calendar Indexing, Intl Cache & Debounced Storage', () => {
+  it('debouncedStorage coalesces rapid writes, flushes on demand, and cancels cleanly', async () => {
+    const writes: Array<{ key: string; value: string }> = [];
+    let serializeCount = 0;
+    const writer = createDebouncedStorageWriter({
+      delayMs: 40,
+      setItem: (key, value) => writes.push({ key, value }),
+    });
+
+    writer.schedule('k1', () => {
+      serializeCount++;
+      return 'v1';
+    });
+    writer.schedule('k1', () => {
+      serializeCount++;
+      return 'v2';
+    });
+    writer.schedule('k1', () => {
+      serializeCount++;
+      return 'v3';
+    });
+
+    assert.equal(writer.hasPending(), true);
+    assert.equal(writes.length, 0);
+    assert.equal(serializeCount, 0, 'serialization must be deferred until flush/timer');
+
+    // Immediate flush (simulates visibilitychange / pagehide)
+    writer.flush();
+    assert.equal(writer.hasPending(), false);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].value, 'v3');
+    assert.equal(serializeCount, 1);
+
+    // Cancel prevents scheduled write
+    writer.schedule('k1', () => 'v4');
+    writer.cancel();
+    assert.equal(writer.hasPending(), false);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(writes.length, 1);
+  });
+
+  it('buildDayWorkloadMap matches computeDayWorkload exactly and completes 500 tasks x 180 days fast', () => {
+    const now = new Date('2026-10-15T06:00:00Z');
+    const tasks = Array.from({ length: 500 }, (_, i) => ({
+      ownerId: 'u1',
+      id: `t_${i}`,
+      title: `Task ${i}`,
+      source: 'manual' as const,
+      courseId: `c_${i % 8}`,
+      dueAtUtc: new Date(Date.UTC(2026, 7 + (i % 4), (i % 28) + 1, 12, 0)).toISOString(),
+      hasDueTime: true,
+      weightPct: (i % 5) * 5,
+      effort: (['low', 'medium', 'high'] as const)[i % 3],
+      completed: i % 4 === 0,
+      subtasksById: {},
+      updatedAtUtc: '2026-10-01T00:00:00.000Z',
+      schemaVersion: 1 as const,
+    }));
+    const events = [
+      {
+        ownerId: 'u1',
+        id: 'ex_1',
+        title: 'Midsem Exam',
+        type: 'exam' as const,
+        startDate: '2026-10-10',
+        endDate: '2026-10-12',
+        allDay: true,
+        source: 'manual' as const,
+        confidence: 'high' as const,
+        confirmed: true,
+        schemaVersion: 1 as const,
+      },
+    ];
+    const dates: string[] = [];
+    for (let m = 8; m <= 12; m++) {
+      for (let d = 1; d <= 28; d++) {
+        dates.push(`2026-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+      }
+    }
+
+    const t0 = performance.now();
+    const tasksIdx = indexTasksByDateLocal(tasks, 'Asia/Kolkata');
+    const eventsIdx = indexAcademicEventsByDateLocal(events, dates[0], dates[dates.length - 1]);
+    const googleIdx = indexGoogleEventsByDateLocal([], dates[0], dates[dates.length - 1], 'Asia/Kolkata');
+    const map = buildDayWorkloadMap({
+      dates,
+      tasks,
+      academicEvents: events,
+      timeZone: 'Asia/Kolkata',
+      now,
+      preIndexedTasksByDate: tasksIdx,
+      preIndexedEventsByDate: eventsIdx,
+    });
+    const elapsedMs = performance.now() - t0;
+
+    assert.equal(googleIdx.size, 0);
+    assert.ok(elapsedMs < 200, `O(N+D) indexing + workload must be fast (<200ms), took ${elapsedMs.toFixed(2)}ms`);
+
+    // Spot-check exact parity against computeDayWorkload
+    for (const sampleDate of ['2026-08-05', '2026-10-10', '2026-10-11', '2026-11-20', '2026-12-15']) {
+      const expected = computeDayWorkload({
+        dateLocal: sampleDate,
+        tasks,
+        academicEvents: events,
+        timeZone: 'Asia/Kolkata',
+        now,
+      });
+      assert.deepEqual(map.get(sampleDate), expected);
+    }
+  });
+});
+
+
 
 

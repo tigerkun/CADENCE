@@ -13,27 +13,98 @@ export interface LocalDateParts {
   timeLocal: string; // HH:mm
 }
 
+const LOCAL_PARTS_FORMATTER_CACHE = new Map<string, Intl.DateTimeFormat>();
+const DISPLAY_DATE_FORMATTER_CACHE = new Map<string, Intl.DateTimeFormat>();
+const DISPLAY_TIME_FORMATTER_CACHE = new Map<string, Intl.DateTimeFormat>();
+const INR_INT_FORMATTER = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+const INR_DEC_FORMATTER = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function getCachedFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  locale: string,
+  optionsFactory: () => Intl.DateTimeFormatOptions,
+  timeZone: string
+): Intl.DateTimeFormat {
+  let fmt = cache.get(timeZone);
+  if (!fmt) {
+    if (cache.size >= 32) {
+      const firstKey = cache.keys().next().value;
+      if (firstKey !== undefined) cache.delete(firstKey);
+    }
+    fmt = new Intl.DateTimeFormat(locale, optionsFactory());
+    cache.set(timeZone, fmt);
+  }
+  return fmt;
+}
+
+const WEEKDAY_SHORT_MAP: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
 export function getLocalDateParts(date: Date, timeZone: string = DEFAULT_TIMEZONE): LocalDateParts {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    weekday: 'short',
-  });
+  const fmt = getCachedFormatter(
+    LOCAL_PARTS_FORMATTER_CACHE,
+    'en-CA',
+    () => ({
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      weekday: 'short',
+    }),
+    timeZone
+  );
   const parts = fmt.formatToParts(date);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '0';
-  const year = Number(get('year'));
-  const month = Number(get('month'));
-  const day = Number(get('day'));
-  let hour = Number(get('hour'));
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  let wdStr = '';
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    switch (p.type) {
+      case 'year':
+        year = Number(p.value);
+        break;
+      case 'month':
+        month = Number(p.value);
+        break;
+      case 'day':
+        day = Number(p.value);
+        break;
+      case 'hour':
+        hour = Number(p.value);
+        break;
+      case 'minute':
+        minute = Number(p.value);
+        break;
+      case 'weekday':
+        wdStr = p.value;
+        break;
+    }
+  }
   if (hour === 24) hour = 0;
-  const minute = Number(get('minute'));
-  const wdMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-  const weekday = wdMap[get('weekday')] ?? date.getDay();
+  const weekday = WEEKDAY_SHORT_MAP[wdStr] ?? date.getDay();
 
   return {
     year,
@@ -209,21 +280,32 @@ export function formatUtcForDisplay(
 ): string {
   const d = new Date(utcIso);
   if (Number.isNaN(d.getTime())) return '';
-  const dateStr = new Intl.DateTimeFormat('en-IN', {
-    timeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(d);
+  const dateFmt = getCachedFormatter(
+    DISPLAY_DATE_FORMATTER_CACHE,
+    'en-IN',
+    () => ({
+      timeZone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }),
+    timeZone
+  );
+  const dateStr = dateFmt.format(d);
   if (options?.includeTime === false) return dateStr;
   if (options?.hasDueTime === false) return `${dateStr} · 23:59 (no time set)`;
-  const timeStr = new Intl.DateTimeFormat('en-IN', {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).format(d);
-  return `${dateStr} · ${timeStr}`;
+  const timeFmt = getCachedFormatter(
+    DISPLAY_TIME_FORMATTER_CACHE,
+    'en-IN',
+    () => ({
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }),
+    timeZone
+  );
+  return `${dateStr} · ${timeFmt.format(d)}`;
 }
 
 /**
@@ -232,12 +314,7 @@ export function formatUtcForDisplay(
 export function formatInr(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   const hasDecimals = Math.abs(safe % 1) > 0.0001;
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: hasDecimals ? 2 : 0,
-    maximumFractionDigits: hasDecimals ? 2 : 0,
-  }).format(safe);
+  return (hasDecimals ? INR_DEC_FORMATTER : INR_INT_FORMATTER).format(safe);
 }
 
 export interface ClassroomDueInput {

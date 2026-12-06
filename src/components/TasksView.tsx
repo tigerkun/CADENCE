@@ -735,7 +735,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <div className="flex items-start justify-between gap-3">
                       <h3
                         className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] ${
-                          task.completed ? 'line-through opacity-60' : ''
+                          task.completed ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : ''
                         }`}
                       >
                         {task.title}
@@ -825,7 +825,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           e.stopPropagation();
                           setFocusModalTask(task);
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-[#059669]/40 text-[#059669] dark:text-[#34D399] hover:bg-[#ECFDF5] dark:hover:bg-[#052E16]/40 inline-flex items-center gap-1 font-medium"
+                        className="min-h-[44px] px-2.5 rounded-lg border border-[#047857]/40 text-[#047857] dark:text-[#34D399] hover:bg-[#ECFDF5] dark:hover:bg-[#052E16]/40 inline-flex items-center gap-1 font-medium"
                       >
                         <Timer className="w-3.5 h-3.5" />
                         <span>Focus</span>
@@ -933,7 +933,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             onChange={() => void handleToggleSubtask(task, st.id)}
                             className="w-4 h-4 accent-[#2563EB]"
                           />
-                          <span className={st.done ? 'line-through opacity-60' : 'text-[#111827] dark:text-[#F1F5F9]'}>
+                          <span className={st.done ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : 'text-[#111827] dark:text-[#F1F5F9]'}>
                             {st.title}
                           </span>
                         </span>

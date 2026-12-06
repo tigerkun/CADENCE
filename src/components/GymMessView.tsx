@@ -1005,6 +1005,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <span>Movable slot:</span>
                   <input
                     type="time"
+                    aria-label="Gym slot start time"
                     value={currentGymDay.startLocal}
                     onChange={(e) => void saveGymDay({ ...currentGymDay, startLocal: e.target.value })}
                     className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
@@ -1012,6 +1013,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <span>–</span>
                   <input
                     type="time"
+                    aria-label="Gym slot end time"
                     value={currentGymDay.endLocal}
                     onChange={(e) => void saveGymDay({ ...currentGymDay, endLocal: e.target.value })}
                     className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
@@ -1597,7 +1599,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                           type="button"
                           data-testid={`mess-skip-toggle-${meal.type}`}
                           onClick={() => void skipMeal(todayParts.dateLocal, meal.type)}
-                          className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-medium ${
+                          className={`min-h-[44px] px-2.5 rounded-lg border text-xs font-medium ${
                             isSkippedToday
                               ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#F59E0B]/40 text-[#B45309] dark:text-[#FBBF24]'
                               : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]'
@@ -1608,12 +1610,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                       )}
                       <input
                         type="time"
+                        aria-label={`${meal.type} start time`}
                         value={meal.startLocal}
                         onChange={(e) => void updateMeal(meal.type, { startLocal: e.target.value })}
                         className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
                       />
                       <input
                         type="time"
+                        aria-label={`${meal.type} end time`}
                         value={meal.endLocal}
                         onChange={(e) => void updateMeal(meal.type, { endLocal: e.target.value })}
                         className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
@@ -1622,7 +1626,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         <button
                           type="button"
                           onClick={() => handleScheduleMealAlert(meal)}
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
+                          className="min-h-[44px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
                           title="Create recurring native alert on Cadence Google Calendar"
                         >
                           <Bell className="w-3.5 h-3.5 text-[#15803D]" />

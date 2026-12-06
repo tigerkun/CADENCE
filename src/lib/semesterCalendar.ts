@@ -312,6 +312,156 @@ export interface DayWorkloadSummary {
   taskCount: number;
 }
 
+export function computeDayWorkloadFromBuckets(params: {
+  dateLocal: string;
+  dueTasks: TaskItem[];
+  dayEvents: AcademicEvent[];
+  now?: Date;
+}): DayWorkloadSummary {
+  const now = params.now ?? new Date();
+  const activeDueTasks = params.dueTasks.filter(
+    (t) =>
+      !t.completed &&
+      t.archived !== true &&
+      t.classroomSubmissionState !== 'TURNED_IN' &&
+      t.classroomSubmissionState !== 'RETURNED'
+  );
+
+  const scores = activeDueTasks
+    .map((t) => computeTaskPriority(t, now).total)
+    .filter((s) => s > 0)
+    .sort((a, b) => b - a);
+
+  let taskScore = 0;
+  if (scores.length > 0) {
+    const topScore = scores[0];
+    let restSum = 0;
+    for (let i = 1; i < scores.length; i++) restSum += scores[i];
+    taskScore = Math.min(
+      CALENDAR_INTENSITY_CONFIG.maxIntensity,
+      Math.round(topScore + CALENDAR_INTENSITY_CONFIG.secondaryTaskMultiplier * restSum)
+    );
+  }
+
+  let examCount = 0;
+  for (let i = 0; i < params.dayEvents.length; i++) {
+    if (params.dayEvents[i].type === 'exam') examCount++;
+  }
+  const examBonus = examCount * CALENDAR_INTENSITY_CONFIG.examIntensityBonus;
+  // C7: Apply exam bonus BEFORE clamping final intensity strictly to 0..100
+  const totalIntensity = Math.max(
+    0,
+    Math.min(CALENDAR_INTENSITY_CONFIG.maxIntensity, taskScore + examBonus)
+  );
+
+  let gradedTasksCount = 0;
+  for (let i = 0; i < activeDueTasks.length; i++) {
+    if (isGradedActiveTask(activeDueTasks[i])) gradedTasksCount++;
+  }
+
+  return {
+    dateLocal: params.dateLocal,
+    taskScore,
+    examBonus,
+    totalIntensity,
+    band: classifyIntensityBand(totalIntensity),
+    gradedCount: gradedTasksCount + examCount,
+    examCount,
+    taskCount: activeDueTasks.length,
+  };
+}
+
+/**
+ * O(T + E + D) pre-indexed workload calculation across a list of dates.
+ */
+export function buildDayWorkloadMap(params: {
+  dates: string[];
+  tasks: TaskItem[];
+  academicEvents: AcademicEvent[];
+  timeZone?: string;
+  now?: Date;
+  preIndexedTasksByDate?: Map<string, TaskItem[]>;
+  preIndexedEventsByDate?: Map<string, AcademicEvent[]>;
+}): Map<string, DayWorkloadSummary> {
+  const result = new Map<string, DayWorkloadSummary>();
+  if (params.dates.length === 0) return result;
+
+  const tz = params.timeZone ?? DEFAULT_TIMEZONE;
+  const now = params.now ?? new Date();
+
+  let minDate = params.dates[0];
+  let maxDate = params.dates[0];
+  for (let i = 1; i < params.dates.length; i++) {
+    const d = params.dates[i];
+    if (d < minDate) minDate = d;
+    if (d > maxDate) maxDate = d;
+  }
+
+  let tasksByDate = params.preIndexedTasksByDate;
+  if (!tasksByDate) {
+    tasksByDate = new Map<string, TaskItem[]>();
+    for (let i = 0; i < params.tasks.length; i++) {
+      const t = params.tasks[i];
+      if (
+        t.completed ||
+        t.archived === true ||
+        t.classroomSubmissionState === 'TURNED_IN' ||
+        t.classroomSubmissionState === 'RETURNED' ||
+        !t.dueAtUtc
+      ) {
+        continue;
+      }
+      const ms = Date.parse(t.dueAtUtc);
+      if (Number.isNaN(ms)) continue;
+      const dateLocal = getLocalDateParts(new Date(ms), tz).dateLocal;
+      if (dateLocal < minDate || dateLocal > maxDate) continue;
+      let arr = tasksByDate.get(dateLocal);
+      if (!arr) {
+        arr = [];
+        tasksByDate.set(dateLocal, arr);
+      }
+      arr.push(t);
+    }
+  }
+
+  let eventsByDate = params.preIndexedEventsByDate;
+  if (!eventsByDate) {
+    eventsByDate = new Map<string, AcademicEvent[]>();
+    for (let i = 0; i < params.academicEvents.length; i++) {
+      const ev = params.academicEvents[i];
+      if (ev.type !== 'exam') continue;
+      if (ev.endDate < minDate || ev.startDate > maxDate) continue;
+      let cur = ev.startDate > minDate ? ev.startDate : minDate;
+      const end = ev.endDate < maxDate ? ev.endDate : maxDate;
+      while (cur <= end) {
+        let arr = eventsByDate.get(cur);
+        if (!arr) {
+          arr = [];
+          eventsByDate.set(cur, arr);
+        }
+        arr.push(ev);
+        cur = addDaysToLocalDate(cur, 1);
+      }
+    }
+  }
+
+  for (let i = 0; i < params.dates.length; i++) {
+    const dateLocal = params.dates[i];
+    if (result.has(dateLocal)) continue;
+    result.set(
+      dateLocal,
+      computeDayWorkloadFromBuckets({
+        dateLocal,
+        dueTasks: tasksByDate.get(dateLocal) ?? [],
+        dayEvents: eventsByDate.get(dateLocal) ?? [],
+        now,
+      })
+    );
+  }
+
+  return result;
+}
+
 export function computeDayWorkload(params: {
   dateLocal: string;
   tasks: TaskItem[];
@@ -337,43 +487,16 @@ export function computeDayWorkload(params: {
     return getLocalDateParts(new Date(ms), tz).dateLocal === params.dateLocal;
   });
 
-  const scores = dueTasks
-    .map((t) => computeTaskPriority(t, now).total)
-    .filter((s) => s > 0)
-    .sort((a, b) => b - a);
-
-  let taskScore = 0;
-  if (scores.length > 0) {
-    const topScore = scores[0];
-    const restSum = scores.slice(1).reduce((acc, s) => acc + s, 0);
-    taskScore = Math.min(
-      CALENDAR_INTENSITY_CONFIG.maxIntensity,
-      Math.round(topScore + CALENDAR_INTENSITY_CONFIG.secondaryTaskMultiplier * restSum)
-    );
-  }
-
   const examsOnDay = params.academicEvents.filter(
     (ev) => ev.type === 'exam' && ev.startDate <= params.dateLocal && params.dateLocal <= ev.endDate
   );
-  const examBonus = examsOnDay.length * CALENDAR_INTENSITY_CONFIG.examIntensityBonus;
-  // C7: Apply exam bonus BEFORE clamping final intensity strictly to 0..100
-  const totalIntensity = Math.max(
-    0,
-    Math.min(CALENDAR_INTENSITY_CONFIG.maxIntensity, taskScore + examBonus)
-  );
 
-  const gradedTasksCount = dueTasks.filter(isGradedActiveTask).length;
-
-  return {
+  return computeDayWorkloadFromBuckets({
     dateLocal: params.dateLocal,
-    taskScore,
-    examBonus,
-    totalIntensity,
-    band: classifyIntensityBand(totalIntensity),
-    gradedCount: gradedTasksCount + examsOnDay.length,
-    examCount: examsOnDay.length,
-    taskCount: dueTasks.length,
-  };
+    dueTasks,
+    dayEvents: examsOnDay,
+    now,
+  });
 }
 
 export interface CrunchBannerRange {
