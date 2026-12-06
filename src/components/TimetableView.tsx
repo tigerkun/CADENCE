@@ -861,13 +861,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               >
                 <div className="px-3.5 py-2.5 border-b border-[#E4E7EF] dark:border-[#262B38] text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center justify-between">
                   <span>{DAY_LABELS[d]}</span>
-                  <span className="font-mono text-[#6B7280] dark:text-[#64748B]">
+                  <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
                     {slotsByDay[d].length}
                   </span>
                 </div>
                 <div className="p-2.5 space-y-2 flex-1">
                   {slotsByDay[d].length === 0 ? (
-                    <div className="py-8 text-center text-[11px] text-[#6B7280] dark:text-[#64748B]">
+                    <div className="py-8 text-center text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
                       Free
                     </div>
                   ) : (
@@ -890,11 +890,11 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                         <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8] line-clamp-2 leading-tight">
                           {course.name}
                         </div>
-                        <div className="font-mono text-[10px] tabular-nums text-[#6B7280] dark:text-[#64748B]">
+                        <div className="font-mono text-[10px] tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
                           {formatTimeWithPref(block.startLocal, uiPrefs.timeFormat)}–{formatTimeWithPref(block.endLocal, uiPrefs.timeFormat)}
                         </div>
                         {course.location && (
-                          <div className="text-[10px] text-[#6B7280] dark:text-[#64748B] truncate">
+                          <div className="text-[10px] text-[#6B7280] dark:text-[#94A3B8] truncate">
                             {course.location}
                           </div>
                         )}

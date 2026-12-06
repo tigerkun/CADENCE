@@ -551,7 +551,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setExtractedPreview(null)}
-                  className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280]"
+                  className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280] dark:text-[#94A3B8]"
                 >
                   Discard
                 </button>
@@ -772,13 +772,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       {task.isSample && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[#6B7280]">Sample</span>
+                          <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">Sample</span>
                         </>
                       )}
                     </div>
 
                     {/* Exact transparent Why line (L1) */}
-                    <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#64748B]">
+                    <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
                       {priority.whyLine}
                     </p>
                   </div>
@@ -909,7 +909,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         void deleteTask(task.id);
                         showToast('Deleted task.');
                       }}
-                      className="min-h-[34px] px-2 text-[#6B7280] hover:text-[#B91C1C] ml-auto"
+                      className="min-h-[34px] px-2 text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C] ml-auto"
                       aria-label="Delete task"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -938,7 +938,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           </span>
                         </span>
                         {st.dueAtUtc && (
-                          <span className="font-mono text-[11px] text-[#6B7280] shrink-0">
+                          <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8] shrink-0">
                             {formatUtcForDisplay(st.dueAtUtc, profile.timeZone, { includeTime: false })}
                           </span>
                         )}
@@ -948,7 +948,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 )}
 
                 {task.transcript && (
-                  <div className="pl-9 text-[11px] text-[#6B7280] dark:text-[#64748B] flex items-center gap-1.5">
+                  <div className="pl-9 text-[11px] text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-1.5">
                     <Calendar className="w-3 h-3 shrink-0" />
                     <span className="truncate">Voice note: &ldquo;{task.transcript}&rdquo;</span>
                   </div>
@@ -967,7 +967,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           {flags.whiteboardPhotosEnabled && (
             <Suspense
               fallback={
-                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280]">
+                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
                   Loading whiteboard notes…
                 </div>
               }
@@ -978,7 +978,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           {flags.lectureRecapEnabled && (
             <Suspense
               fallback={
-                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280]">
+                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
                   Loading lecture recap…
                 </div>
               }

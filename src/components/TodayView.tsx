@@ -678,7 +678,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             {item.isSample && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-mono text-[#6B7280] dark:text-[#64748B]">Sample</span>
+                                <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">Sample</span>
                               </>
                             )}
                           </div>
@@ -753,7 +753,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             <button
                               type="button"
                               onClick={() => void setAttendanceStatus(item.courseId!, item.blockId!, selectedDateLocal, null)}
-                              className="min-h-[36px] px-2 rounded-lg text-xs text-[#6B7280] hover:text-[#111827] dark:hover:text-[#F1F5F9] inline-flex items-center gap-1"
+                              className="min-h-[36px] px-2 rounded-lg text-xs text-[#6B7280] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9] inline-flex items-center gap-1"
                               title="Undo attendance mark"
                             >
                               <RotateCcw className="w-3 h-3" />
@@ -926,7 +926,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         type="button"
                         onClick={() => void deleteStudyBlock(blk.id)}
                         aria-label={`Remove study block ${blk.title}`}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C]"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C]"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1159,13 +1159,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           {task.isSample && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono text-[#6B7280]">Sample</span>
+                              <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">Sample</span>
                             </>
                           )}
                         </div>
 
                         {/* L1: Visible transparent "why" line */}
-                        <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#64748B] leading-snug">
+                        <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8] leading-snug">
                           {priority.whyLine}
                         </p>
                       </div>
@@ -1192,7 +1192,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <div key={task.id} className="px-5 py-2.5 flex items-center justify-between gap-2 text-xs">
                         <div className="min-w-0">
                           <div className="font-medium text-[#111827] dark:text-[#F1F5F9] truncate">{task.title}</div>
-                          <div className="text-[#6B7280]">{priority.urgencyLabel}</div>
+                          <div className="text-[#6B7280] dark:text-[#94A3B8]">{priority.urgencyLabel}</div>
                         </div>
                         <button
                           type="button"
@@ -1477,7 +1477,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             .join(', ')
                         : 'No dishes match your dietary filter'}
                       {entry.hiddenByDietCount > 0 && (
-                        <span className="text-[11px] text-[#6B7280]">
+                        <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
                           {' '}
                           (+{entry.hiddenByDietCount} hidden)
                         </span>
@@ -1561,7 +1561,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 {todayWorkoutSelection.reasons[0]}
               </p>
             )}
-            <p className="text-[11px] text-[#6B7280] dark:text-[#64748B]">{FITNESS_DISCLAIMER}</p>
+            <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{FITNESS_DISCLAIMER}</p>
           </section>
 
           {/* Recovery & Today's Spend Card (14-Day Personal Baseline) */}
@@ -1641,7 +1641,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
             </div>
             <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{recoverySummary.guidance}</p>
-            <p className="text-[11px] text-[#6B7280] dark:text-[#64748B] flex items-center justify-between gap-2 pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+            <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] flex items-center justify-between gap-2 pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
               <span>{recoverySummary.disclaimer}</span>
               <span className="inline-flex items-center gap-1 shrink-0">
                 <Clock className="w-3 h-3" />

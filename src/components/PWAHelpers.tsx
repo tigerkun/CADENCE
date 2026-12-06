@@ -115,7 +115,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
                 Scroll down and tap <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">Add to Home Screen</span>, then tap <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">Add</span>.
               </li>
             </ol>
-            <p className="text-xs text-[#6B7280] dark:text-[#64748B]">
+            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
               Tip: On iPhone, also open Google Calendar and Google Classroom apps for reliable background lock-screen reminders.
             </p>
             <button

@@ -710,7 +710,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                           isToday
                             ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#2563EB] text-white'
                             : !inTerm
-                            ? 'opacity-55'
+                            ? 'text-[#6B7280] dark:text-[#94A3B8]'
                             : 'text-[#111827] dark:text-[#F1F5F9]'
                         }`}
                       >
@@ -894,7 +894,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                             : ''
                         } ${
                           !inTerm
-                            ? 'opacity-40'
+                            ? 'bg-[#F6F7FA]/40 dark:bg-[#0D0F14]/40'
                             : workload.band !== 'none'
                             ? intensityCellTint(workload.band)
                             : isHoliday
@@ -902,7 +902,11 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                             : 'bg-[#F6F7FA]/60 dark:bg-[#0D0F14]/60'
                         }`}
                       >
-                        <span className="font-mono tabular-nums text-[11px] text-[#111827] dark:text-[#F1F5F9] leading-none">
+                        <span className={`font-mono tabular-nums text-[11px] leading-none ${
+                          !inTerm
+                            ? 'text-[#6B7280] dark:text-[#94A3B8]'
+                            : 'text-[#111827] dark:text-[#F1F5F9]'
+                        }`}>
                           {cell.day}
                         </span>
                         <span className="text-[9px] leading-none mt-0.5 font-mono">
