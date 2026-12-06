@@ -133,6 +133,20 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
   useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
 
   useEffect(() => {
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof ric === 'function') {
+      const id = ric(() => {
+        void import('./SemesterCalendarView');
+      }, { timeout: 1500 });
+      return () => (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => {
+      void import('./SemesterCalendarView');
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     if (
       initialSubtab === 'grid' ||
       initialSubtab === 'month' ||

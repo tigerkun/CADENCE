@@ -511,6 +511,16 @@ describe('S8b Fix 6 (DEF-06 — P1): O(N+D) Calendar Indexing, Intl Cache & Debo
       assert.deepEqual(map.get(sampleDate), expected);
     }
   });
+
+  it('SemesterCalendarView skips full-semester and sync-preview work on Month mode render', () => {
+    const src = fs.readFileSync(path.resolve('src/components/SemesterCalendarView.tsx'), 'utf8');
+    assert.match(src, /if \(mode !== 'semester'\) return \[\]/, 'semesterMonthsWithCells must short-circuit in Month mode');
+    assert.match(src, /mode === 'semester'\s*\?\s*detectMergedCrunchRanges/, 'semesterCrunchRanges must short-circuit in Month mode');
+    assert.ok(
+      !src.includes('const syncPreview = useMemo'),
+      'buildSemesterSyncPreview must not run eagerly in useMemo on Month view mount'
+    );
+  });
 });
 
 

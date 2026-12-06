@@ -496,9 +496,6 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                             type="button"
                             onClick={() => void toggleHabitCompletion(habit.id, day.dateLocal)}
                             aria-pressed={checked}
-                            aria-label={`${habit.title} on ${day.dayShort} ${day.dateLocal}: ${
-                              checked ? 'completed' : 'not completed'
-                            }`}
                             title={`${day.dayShort} (${day.dateLocal})`}
                             className={`w-8 min-h-[44px] rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
                               checked
@@ -508,6 +505,11 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                                 : 'bg-[#F6F7FA] dark:bg-[#0D0F14] border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#CBD5E1] hover:border-[#9CA3AF]'
                             }`}
                           >
+                            <span className="sr-only">
+                              {`${habit.title} on ${day.dayShort} ${day.dateLocal}: ${
+                                checked ? 'completed' : 'not completed'
+                              } `}
+                            </span>
                             <span className="leading-none font-medium">{day.dayShort.slice(0, 1)}</span>
                             <span className="leading-none font-mono tabular-nums text-[9px]">
                               {day.dayNum}

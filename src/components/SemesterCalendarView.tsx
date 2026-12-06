@@ -219,14 +219,16 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
 
   const semesterCrunchRanges = useMemo(
     () =>
-      detectMergedCrunchRanges({
-        rangeStart: academicTerm.semesterStartDate,
-        rangeEnd: academicTerm.semesterEndDate,
-        tasks,
-        academicEvents,
-        timeZone: profile.timeZone,
-      }),
-    [academicTerm.semesterStartDate, academicTerm.semesterEndDate, tasks, academicEvents, profile.timeZone]
+      mode === 'semester'
+        ? detectMergedCrunchRanges({
+            rangeStart: academicTerm.semesterStartDate,
+            rangeEnd: academicTerm.semesterEndDate,
+            tasks,
+            academicEvents,
+            timeZone: profile.timeZone,
+          })
+        : [],
+    [academicTerm.semesterStartDate, academicTerm.semesterEndDate, academicEvents, mode, profile.timeZone, tasks]
   );
 
   const semesterSummary = useMemo(() => {
@@ -306,6 +308,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
   );
 
   const semesterMonthsWithCells = useMemo(() => {
+    if (mode !== 'semester') return [];
     const monthEntries = termMonths.map((tm) => ({
       tm,
       cells: buildMonthGridDays(tm.year, tm.month, weekStartsOn),
@@ -332,6 +335,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
   }, [
     academicEvents,
     academicEventsByDateLocal,
+    mode,
     profile.timeZone,
     tasks,
     tasksByDateLocal,
@@ -339,27 +343,25 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
     weekStartsOn,
   ]);
 
-  // M2 dry-run sync preview (pure computation — 0 network calls)
-  const syncPreview = useMemo(
-    () =>
-      buildSemesterSyncPreview({
-        academicEvents,
-        dayOrderOverrides,
-        tasks,
-        courses,
-        term: academicTerm,
-        gymDays,
-        timeZone: profile.timeZone,
-        includeClasses: false,
-      }),
-    [academicEvents, academicTerm, courses, dayOrderOverrides, gymDays, profile.timeZone, tasks]
-  );
-
   const googleWritesOn = isGoogleCalendarWritesEnabled();
 
   const handleExportSemesterIcs = async () => {
     try {
-      const { buildSemesterIcsExport } = await import('../lib/ics');
+      const [{ buildSemesterIcsExport }, syncPreview] = await Promise.all([
+        import('../lib/ics'),
+        Promise.resolve(
+          buildSemesterSyncPreview({
+            academicEvents,
+            dayOrderOverrides,
+            tasks,
+            courses,
+            term: academicTerm,
+            gymDays,
+            timeZone: profile.timeZone,
+            includeClasses: false,
+          })
+        ),
+      ]);
       const icsText = buildSemesterIcsExport({
         academicEvents,
         tasks,
@@ -476,7 +478,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
               type="button"
               onClick={() => void handleExportSemesterIcs()}
               className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 whitespace-nowrap"
-              title={`Export ${syncPreview.preview.totalItems} items (.ics) · Google writes ${googleWritesOn ? 'ON' : 'OFF'}`}
+              title={`Export semester items (.ics) · Google writes ${googleWritesOn ? 'ON' : 'OFF'}`}
             >
               <Download className="w-3.5 h-3.5 text-[#15803D] dark:text-[#34D399]" />
               <span>Export .ics</span>
@@ -698,10 +700,12 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                       ? 'bg-[#DCFCE7]/30 dark:bg-[#052E16]/20'
                       : ''
                   }`}
-                  aria-label={`${cell.dateLocal}${workload.band !== 'none' ? `, ${workload.band} workload` : ''}${
-                    exams.length > 0 ? `, ${exams.length} exam` : ''
-                  }${dayTasks.length > 0 ? `, ${dayTasks.length} due` : ''}`}
                 >
+                  <span className="sr-only">
+                    {`${cell.dateLocal}${workload.band !== 'none' ? `, ${workload.band} workload` : ''}${
+                      exams.length > 0 ? `, ${exams.length} exam` : ''
+                    }${dayTasks.length > 0 ? `, ${dayTasks.length} due` : ''}`}{' '}
+                  </span>
                   <div className="w-full space-y-1">
                     {/* Top Date Row */}
                     <div className="flex items-center justify-between gap-1">

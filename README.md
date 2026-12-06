@@ -24,6 +24,17 @@ Copy `.env.example` to `.env` and fill in your values:
 - `SHORTCUT_SECRET` — Random `>= 16` char secret for iOS Shortcuts (`/api/health`, `/api/ai/extract`).
 - `BACKGROUND_ALERTS`, `CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` — Optional S7-lite Web Push alerts (see [docs/BACKGROUND_ALERTS_SETUP.md](docs/BACKGROUND_ALERTS_SETUP.md)).
 
+## Installing
+Use **Bun** (recommended — matches Google AI Studio's build environment and uses `bun.lock`):
+```bash
+bun install --frozen-lockfile
+```
+If you use **npm** locally instead of Bun, pass `--legacy-peer-deps`:
+```bash
+npm install --legacy-peer-deps
+```
+This is required because `@firebase/rules-unit-testing@4.0.0` declares `peer firebase@"^11.0.0"` while the app uses `firebase@^13.4.0`, which causes a strict `ERESOLVE` peer-dependency conflict under plain `npm install`.
+
 ## Local Development & Verification
 ```bash
 npm install --legacy-peer-deps
