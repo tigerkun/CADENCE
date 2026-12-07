@@ -372,4 +372,78 @@ describe('M2 Fallback: .ics Export & Re-Import Round-Trip', () => {
     assert.equal(diwali.startDate, '2026-11-07');
     assert.equal(diwali.endDate, '2026-11-11'); // Inclusive restored cleanly
   });
+
+  it('paginates >12 ACTIVE Classroom courses, respects hiddenCourseIds, and returns courseId on tasks and announcements', async () => {
+    const requestedUrls: string[] = [];
+    const mockFetch = (async (input: string | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes('/v1/courses?')) {
+        if (!url.includes('pageToken=')) {
+          const firstBatch = Array.from({ length: 13 }, (_, idx) => ({
+            id: `c_${idx + 1}`,
+            name: `Course ${idx + 1}`,
+            courseState: 'ACTIVE',
+          }));
+          return new Response(JSON.stringify({ courses: firstBatch, nextPageToken: 'p2' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            courses: [
+              { id: 'c_14', name: 'Today Course 14', courseState: 'ACTIVE' },
+              { id: 'c_old_arch', name: 'Old Archived', courseState: 'ARCHIVED' },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/courses/c_14/courseWork?')) {
+        return new Response(
+          JSON.stringify({
+            courseWork: [
+              {
+                id: 'cw_today',
+                title: 'Due Today Task',
+                dueDate: { year: 2026, month: 12, day: 7 },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/courses/c_14/announcements?')) {
+        return new Response(
+          JSON.stringify({
+            announcements: [
+              { id: 'ann_1', text: 'Quiz at 5 PM today', updateTime: '2026-12-07T08:00:00Z' },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const out = await fetchClassroomSync('tok', 'u_pag', [], 'Asia/Kolkata', {
+      forceRefresh: true,
+      fetchFn: mockFetch,
+      hiddenCourseIds: ['c_1'],
+    });
+
+    // c_1 was hidden, c_old_arch was ARCHIVED; c_14 (past the old 12-course cutoff!) MUST be synced
+    assert.equal(out.classroomCourses.some((c) => c.id === 'c_old_arch'), false);
+    assert.equal(out.classroomCourses.some((c) => c.id === 'c_14'), true);
+    assert.equal(requestedUrls.some((u) => u.includes('/courses/c_1/courseWork')), false);
+    const dueTodayTask = out.mergedTasks.find((t) => t.title === 'Due Today Task');
+    assert.ok(dueTodayTask);
+    assert.equal(dueTodayTask.classroomCourseId, 'c_14');
+    assert.equal(out.announcements.length, 1);
+    assert.equal(out.announcements[0].courseId, 'c_14');
+  });
 });

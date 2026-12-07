@@ -381,8 +381,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       )}
 
-      {/* Sample data quiet banner (L10) */}
-      {hasSampleData && (
+      {/* Sample data or empty-schedule setup strip (always keeps Setup Wizard reachable) */}
+      {hasSampleData ? (
         <div className="rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5563] dark:text-[#94A3B8]">
           <span>
             Showing sample college week (tagged <span className="font-mono">Sample</span> · never written to Google Calendar).
@@ -404,6 +404,21 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </button>
           </div>
         </div>
+      ) : (
+        courses.length === 0 && (
+          <div className="rounded-xl bg-[#EFF6FF] dark:bg-[#172554]/40 border border-[#2563EB]/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#1E3A8A] dark:text-[#BFDBFE]">
+            <span>
+              Sample data cleared — import your timetable, academic calendar &amp; mess menu to finish setting up.
+            </span>
+            <button
+              type="button"
+              onClick={onOpenSetupWizard}
+              className="min-h-[34px] px-3 rounded-lg bg-[#2563EB] text-white font-medium hover:bg-[#1D4ED8]"
+            >
+              Run Setup Wizard
+            </button>
+          </div>
+        )
       )}
 
       {/* Top Live Countdown / Leave-Now Hero Strip */}
@@ -432,6 +447,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <span>Open in Maps</span>
               </a>
             )}
+            <button
+              type="button"
+              onClick={onOpenSetupWizard}
+              className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+            >
+              <span>Setup Wizard</span>
+            </button>
             {flags.planMyDayEnabled && (
               <button
                 type="button"

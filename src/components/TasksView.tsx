@@ -6,9 +6,13 @@ import {
   CalendarRange,
   Check,
   Download,
+  ExternalLink,
   Loader2,
+  Megaphone,
   Mic,
   Plus,
+  RefreshCw,
+  SlidersHorizontal,
   Sparkles,
   Timer,
   Trash2,
@@ -55,22 +59,29 @@ export const TasksView: React.FC<TasksViewProps> = ({
     profile,
     uiPrefs,
     courses,
+    classroomCourses,
+    classroomAnnouncements,
     tasks,
     pendingShortcutExtracts,
     hasGoogleToken,
+    syncStatus,
     isOnline,
     saveTask,
     deleteTask,
     markTaskOpened,
     dismissShortcutExtract,
+    refreshClassroomSync,
+    updateHiddenClassroomCourses,
     scheduleCadenceAlert,
     removeCadenceAlert,
     getServerAuthHeaders,
     showToast,
   } = useCadence();
 
-  const [tab, setTab] = useState<'active' | 'stale' | 'completed'>('active');
+  const [tab, setTab] = useState<'pending' | 'missed' | 'completed' | 'announcements'>('pending');
   const [courseFilter, setCourseFilter] = useState<string>('all');
+  const [showClassFilterPanel, setShowClassFilterPanel] = useState(false);
+  const [syncingClassroom, setSyncingClassroom] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [showExtractBox, setShowExtractBox] = useState(false);
   const [splittingId, setSplittingId] = useState<string | null>(null);
@@ -103,17 +114,118 @@ export const TasksView: React.FC<TasksViewProps> = ({
     void loadPendingVoice();
   }, [loadPendingVoice, queueRefreshTrigger]);
 
-  const { activeRanked, staleOverdue, completed } = useMemo(
-    () => partitionAndRankTasks(tasks, new Date(), uiPrefs.priorityPreset),
-    [tasks, uiPrefs.priorityPreset]
+  const hiddenClassroomIds = useMemo(
+    () => new Set(profile.hiddenClassroomCourseIds ?? []),
+    [profile.hiddenClassroomCourseIds]
   );
+
+  const activeClassroomIds = useMemo(
+    () => new Set(classroomCourses.map((c) => c.id)),
+    [classroomCourses]
+  );
+
+  const visibleClassroomCourses = useMemo(
+    () => classroomCourses.filter((c) => !hiddenClassroomIds.has(c.id)),
+    [classroomCourses, hiddenClassroomIds]
+  );
+
+  const getTaskClassroomId = (t: TaskItem): string | undefined => {
+    if (t.classroomCourseId) return t.classroomCourseId;
+    if (t.externalId?.startsWith('classroom_')) {
+      const rest = t.externalId.slice('classroom_'.length);
+      const sep = rest.indexOf('_');
+      if (sep > 0) return rest.slice(0, sep);
+    }
+    return undefined;
+  };
+
+  const visibleTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      const isClassroom = t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'));
+      if (!isClassroom) return true;
+      const cid = getTaskClassroomId(t);
+      if (!cid) return true;
+      if (hiddenClassroomIds.has(cid)) return false;
+      // Ignore tasks from Classroom classes that were archived (absent from active list after sync)
+      if (activeClassroomIds.size > 0 && !activeClassroomIds.has(cid)) return false;
+      return true;
+    });
+  }, [activeClassroomIds, hiddenClassroomIds, tasks]);
+
+  const { pendingList, missedList, completedList } = useMemo(() => {
+    const { activeRanked, staleOverdue, completed } = partitionAndRankTasks(
+      visibleTasks,
+      new Date(),
+      uiPrefs.priorityPreset
+    );
+    const pending = activeRanked.filter((x) => !x.priority.isOverdue);
+    const recentMissed = activeRanked.filter((x) => x.priority.isOverdue);
+    const missed = [...recentMissed, ...staleOverdue];
+    return { pendingList: pending, missedList: missed, completedList: completed };
+  }, [uiPrefs.priorityPreset, visibleTasks]);
+
   const activePriorityMeta = PRIORITY_PRESET_META[uiPrefs.priorityPreset];
+  const todayLocalStr = getLocalDateParts(new Date(), profile.timeZone).dateLocal;
 
   const filteredList = useMemo(() => {
-    const base = tab === 'active' ? activeRanked : tab === 'stale' ? staleOverdue : completed;
+    const base = tab === 'pending' ? pendingList : tab === 'missed' ? missedList : tab === 'completed' ? completedList : [];
     if (courseFilter === 'all') return base;
-    return base.filter((x) => x.task.courseId === courseFilter);
-  }, [activeRanked, completed, courseFilter, staleOverdue, tab]);
+    if (courseFilter.startsWith('gc:')) {
+      const gcId = courseFilter.slice(3);
+      const cc = classroomCourses.find((c) => c.id === gcId);
+      return base.filter(
+        (x) => getTaskClassroomId(x.task) === gcId || (cc?.name && x.task.subjectLabel === cc.name)
+      );
+    }
+    const course = courses.find((c) => c.id === courseFilter);
+    return base.filter(
+      (x) =>
+        x.task.courseId === courseFilter ||
+        (course && x.task.subjectLabel?.toLowerCase().includes(course.code.toLowerCase()))
+    );
+  }, [classroomCourses, completedList, courseFilter, courses, missedList, pendingList, tab]);
+
+  const filteredAnnouncements = useMemo(() => {
+    const visibleAnns = classroomAnnouncements.filter(
+      (ann) =>
+        !hiddenClassroomIds.has(ann.courseId) &&
+        (activeClassroomIds.size === 0 || activeClassroomIds.has(ann.courseId))
+    );
+    if (courseFilter === 'all') return visibleAnns;
+    if (courseFilter.startsWith('gc:')) {
+      const gcId = courseFilter.slice(3);
+      return visibleAnns.filter((ann) => ann.courseId === gcId);
+    }
+    const course = courses.find((c) => c.id === courseFilter);
+    if (!course) return visibleAnns;
+    return visibleAnns.filter(
+      (ann) =>
+        ann.courseName.toLowerCase().includes(course.code.toLowerCase()) ||
+        ann.courseName.toLowerCase().includes(course.name.toLowerCase())
+    );
+  }, [activeClassroomIds, classroomAnnouncements, courseFilter, courses, hiddenClassroomIds]);
+
+  const handleToggleClassroomCourse = async (courseId: string) => {
+    const next = new Set(profile.hiddenClassroomCourseIds ?? []);
+    if (next.has(courseId)) {
+      next.delete(courseId);
+    } else {
+      next.add(courseId);
+    }
+    await updateHiddenClassroomCourses(Array.from(next));
+  };
+
+  const handleManualClassroomRefresh = async () => {
+    setSyncingClassroom(true);
+    try {
+      await refreshClassroomSync();
+      showToast('Classroom to-dos and announcements refreshed.');
+    } catch {
+      showToast('Could not refresh Classroom sync.');
+    } finally {
+      setSyncingClassroom(false);
+    }
+  };
 
   const handleAddManualTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -637,70 +749,241 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </form>
       )}
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
-          <button
-            type="button"
-            onClick={() => setTab('active')}
-            className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
-              tab === 'active'
-                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                : 'text-[#4B5563] dark:text-[#94A3B8]'
-            }`}
-          >
-            Active ({activeRanked.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('stale')}
-            className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
-              tab === 'stale'
-                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                : 'text-[#4B5563] dark:text-[#94A3B8]'
-            }`}
-          >
-            Stale 14d+ ({staleOverdue.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('completed')}
-            className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
-              tab === 'completed'
-                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                : 'text-[#4B5563] dark:text-[#94A3B8]'
-            }`}
-          >
-            Completed ({completed.length})
-          </button>
+      {/* Filter Bar + Classroom Class Manager */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
+            <button
+              type="button"
+              onClick={() => setTab('pending')}
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
+                tab === 'pending'
+                  ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
+                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+              }`}
+            >
+              Pending ({pendingList.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('missed')}
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
+                tab === 'missed'
+                  ? 'bg-white dark:bg-[#1E222E] text-[#B91C1C] dark:text-[#F87171]'
+                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+              }`}
+            >
+              Missed ({missedList.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('completed')}
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
+                tab === 'completed'
+                  ? 'bg-white dark:bg-[#1E222E] text-[#15803D] dark:text-[#34D399]'
+                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+              }`}
+            >
+              Completed ({completedList.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('announcements')}
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
+                tab === 'announcements'
+                  ? 'bg-white dark:bg-[#1E222E] text-[#2563EB] dark:text-[#60A5FA]'
+                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+              }`}
+            >
+              <Megaphone className="w-3.5 h-3.5" />
+              <span>Announcements ({filteredAnnouncements.length})</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {classroomCourses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowClassFilterPanel((v) => !v)}
+                className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                <span>
+                  Classes ({visibleClassroomCourses.length}/{classroomCourses.length})
+                </span>
+              </button>
+            )}
+            {hasGoogleToken && (
+              <button
+                type="button"
+                disabled={syncingClassroom || syncStatus.classroom.state === 'syncing'}
+                onClick={() => void handleManualClassroomRefresh()}
+                className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 disabled:opacity-50"
+                title="Refresh Google Classroom tasks & announcements now"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    syncingClassroom || syncStatus.classroom.state === 'syncing' ? 'animate-spin' : ''
+                  }`}
+                />
+                <span>Sync</span>
+              </button>
+            )}
+            <select
+              value={courseFilter}
+              onChange={(e) => setCourseFilter(e.target.value)}
+              className="min-h-[44px] max-w-[240px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs md-compact"
+              aria-label="Filter tasks by course"
+            >
+              <option value="all">All active classes</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} · {c.name}
+                </option>
+              ))}
+              {visibleClassroomCourses.map((cc) => (
+                <option key={`gc_${cc.id}`} value={`gc:${cc.id}`}>
+                  Classroom: {cc.name}
+                  {cc.section ? ` (${cc.section})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <select
-          value={courseFilter}
-          onChange={(e) => setCourseFilter(e.target.value)}
-          className="min-h-[44px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs md-compact"
-          aria-label="Filter tasks by course"
-        >
-          <option value="all">All courses</option>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code} · {c.name}
-            </option>
-          ))}
-        </select>
+        {showClassFilterPanel && classroomCourses.length > 0 && (
+          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  Active Classroom Classes (Archived already excluded)
+                </h2>
+                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  Uncheck old unarchived classes so Cadence ignores them in To-Dos &amp; Announcements.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                {hiddenClassroomIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void updateHiddenClassroomCourses([])}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#2563EB] dark:text-[#60A5FA]"
+                  >
+                    Show All
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowClassFilterPanel(false)}
+                  className="min-h-[34px] px-2.5 rounded-lg text-[#6B7280] hover:text-[#111827] dark:hover:text-[#F1F5F9]"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {classroomCourses.map((cc) => {
+                const visible = !hiddenClassroomIds.has(cc.id);
+                return (
+                  <label
+                    key={cc.id}
+                    className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                      visible
+                        ? 'border-[#2563EB]/40 bg-[#EFF6FF]/60 dark:bg-[#172554]/30 text-[#111827] dark:text-[#F1F5F9]'
+                        : 'border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#6B7280] dark:text-[#94A3B8] opacity-70'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={visible}
+                      onChange={() => void handleToggleClassroomCourse(cc.id)}
+                      className="mt-0.5 accent-[#2563EB]"
+                    />
+                    <span className="min-w-0">
+                      <span className="font-medium block truncate">{cc.name}</span>
+                      {cc.section && <span className="text-[11px] opacity-80">{cc.section}</span>}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
 
-      {/* Tasks List */}
+      {/* Announcements Tab */}
+      {tab === 'announcements' ? (
+        <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+          {filteredAnnouncements.length === 0 ? (
+            <div className="p-8 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              {hasGoogleToken
+                ? 'No recent announcements from your active visible Classroom classes.'
+                : 'Click Connect Google (and Sync) to load Classroom announcements from your active classes.'}
+            </div>
+          ) : (
+            filteredAnnouncements.map((ann) => (
+              <div key={`${ann.courseId}_${ann.id}`} className="p-5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                    {ann.courseName}
+                  </span>
+                  <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                    {formatUtcForDisplay(ann.updateTime, profile.timeZone, { hasDueTime: true })}
+                  </span>
+                </div>
+                <p className="text-sm text-[#111827] dark:text-[#F1F5F9] whitespace-pre-wrap leading-relaxed">
+                  {ann.text}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewTitle(ann.text.split('\n')[0].slice(0, 120));
+                      setShowAddForm(true);
+                      setTab('pending');
+                    }}
+                    className="min-h-[34px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                  >
+                    + Turn into Task
+                  </button>
+                  {ann.alternateLink && (
+                    <a
+                      href={ann.alternateLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[34px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1 hover:underline"
+                    >
+                      <span>Open in Classroom</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      ) : (
+      /* Tasks List */
       <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
         {filteredList.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
-            No assignments in this view.
+            {tab === 'pending'
+              ? 'No pending assignments right now.'
+              : tab === 'missed'
+                ? 'No missed assignments.'
+                : 'No completed assignments yet.'}
           </div>
         ) : (
           filteredList.map(({ task, priority }) => {
             const course = courses.find((c) => c.id === task.courseId);
             const subtasks = Object.values(task.subtasksById || {});
             const isNew = Boolean(task.firstSeenAt && !task.openedAt);
+            const isDueToday = Boolean(
+              !priority.excluded &&
+                !priority.isOverdue &&
+                task.dueAtUtc &&
+                getLocalDateParts(new Date(task.dueAtUtc), profile.timeZone).dateLocal === todayLocalStr
+            );
             const scoreColor =
               priority.total >= 75
                 ? 'text-[#B91C1C] dark:text-[#F87171]'
@@ -733,13 +1016,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-start justify-between gap-3">
-                      <h3
-                        className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] ${
-                          task.completed ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : ''
-                        }`}
-                      >
-                        {task.title}
-                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3
+                          className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] ${
+                            task.completed ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : ''
+                          }`}
+                        >
+                          {task.title}
+                        </h3>
+                        {isDueToday && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#DBEAFE] dark:bg-[#1E3A8A]/60 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#93C5FD]">
+                            Due today
+                          </span>
+                        )}
+                        {!priority.excluded && priority.isOverdue && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-[#7F1D1D]/50 text-[11px] font-semibold text-[#B91C1C] dark:text-[#FCA5A5]">
+                            Missed
+                          </span>
+                        )}
+                      </div>
                       {!priority.excluded && (
                         <span className={`font-mono text-base font-bold tabular-nums shrink-0 ${scoreColor}`}>
                           {priority.total}
@@ -958,6 +1253,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           })
         )}
       </section>
+      )}
 
       {(flags.whiteboardPhotosEnabled || flags.lectureRecapEnabled) && (
         <div className="space-y-4">
