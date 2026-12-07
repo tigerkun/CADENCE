@@ -10,8 +10,8 @@ service cloud.firestore {
       return '';
     }
 
-    function MY_EMAIL() {
-      return 'tejasgaur94@gmail.com';
+    function MY_EMAILS() {
+      return ['tejasgaur94@gmail.com', 'tejas.24bce11143@vitbhopal.ac.in'];
     }
 
     function isPersonalOwner(userId) {
@@ -21,7 +21,7 @@ service cloud.firestore {
           (MY_UID() != '' && request.auth.uid == MY_UID())
           || (
             MY_UID() == ''
-            && request.auth.token.email == MY_EMAIL()
+            && request.auth.token.email in MY_EMAILS()
             && request.auth.token.email_verified == true
           )
         );

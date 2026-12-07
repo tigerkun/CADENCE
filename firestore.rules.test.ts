@@ -34,6 +34,8 @@ let testEnv: RulesTestEnvironment;
 
 const OWNER_UID = 'tejas_owner_uid';
 const OWNER_EMAIL = 'tejasgaur94@gmail.com';
+const COLLEGE_UID = 'tejas_college_uid';
+const COLLEGE_EMAIL = 'tejas.24bce11143@vitbhopal.ac.in';
 const OTHER_UID = 'other_student_uid';
 const OTHER_EMAIL = 'other@example.com';
 
@@ -112,6 +114,21 @@ describe('N1 Firestore Rules Smoke Test (Personal-Use Mode)', () => {
 
     // Unverified email claim is also denied
     await assertFails(getDoc(doc(unverifiedOwnerDb, `users/${OWNER_UID}/tasks/task_1`)));
+
+    // College allowlisted email can read/write/list its own /users/{collegeUid}/** path, but NOT personal owner's path
+    const collegeDb = testEnv
+      .authenticatedContext(COLLEGE_UID, { email: COLLEGE_EMAIL, email_verified: true })
+      .firestore();
+    await assertSucceeds(setDoc(doc(collegeDb, `users/${COLLEGE_UID}/tasks/c1`), { title: 'College task' }));
+    const collegeList = await assertSucceeds(getDocs(collection(collegeDb, `users/${COLLEGE_UID}/tasks`)));
+    assert.equal(collegeList.size, 1);
+    await assertFails(getDoc(doc(collegeDb, `users/${OWNER_UID}/tasks/task_1`)));
+
+    // Unverified college email is also denied
+    const unverifiedCollegeDb = testEnv
+      .authenticatedContext(COLLEGE_UID, { email: COLLEGE_EMAIL, email_verified: false })
+      .firestore();
+    await assertFails(setDoc(doc(unverifiedCollegeDb, `users/${COLLEGE_UID}/tasks/c2`), { title: 'Denied' }));
   });
 
   it('3. denies unauthenticated callers on all user paths', async () => {
