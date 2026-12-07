@@ -65,7 +65,10 @@ export async function verifyPersonalFirebaseAuth(
   }
 
   const allowedUid = (config.allowedUid ?? '').trim();
-  const allowedEmail = (config.allowedEmail ?? '').trim().toLowerCase();
+  const allowedEmails = (config.allowedEmail ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
   const tokenEmail = (verified.email ?? '').trim().toLowerCase();
 
   if (allowedUid) {
@@ -75,7 +78,22 @@ export async function verifyPersonalFirebaseAuth(
     return { ok: true, uid: verified.uid, email: verified.email, via: 'firebase' };
   }
 
-  if (!allowedEmail || tokenEmail !== allowedEmail) {
+  // Enforce email_verified when present on the verified JWT payload (rejects explicit false)
+  let emailVerifiedClaim: unknown;
+  try {
+    const token = (rawAuthHeader ?? '').replace(/^Bearer\s+/i, '').trim();
+    const payloadSeg = token.split('.')[1];
+    if (payloadSeg) {
+      emailVerifiedClaim = (JSON.parse(Buffer.from(payloadSeg, 'base64url').toString('utf8')) as { email_verified?: unknown }).email_verified;
+    }
+  } catch {
+    // ignore; verified already succeeded
+  }
+  if (emailVerifiedClaim === false) {
+    return { ok: false, status: 403, error: 'Forbidden: email not verified.' };
+  }
+
+  if (allowedEmails.length === 0 || !tokenEmail || !allowedEmails.includes(tokenEmail)) {
     return { ok: false, status: 403, error: 'Forbidden: email not in personal allowlist.' };
   }
 
