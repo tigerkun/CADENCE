@@ -266,11 +266,40 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
     return resolved.token;
   }
 
-  async function resolveBearerToken(ctx: PersistentAiQuotaContext): Promise<string | null> {
-    if (ctx.idToken && ctx.idToken.trim()) {
-      return ctx.idToken.trim();
+  async function logFirestoreHttpFailure(step: string, res: Response): Promise<void> {
+    const body = await res.text().catch(() => '');
+    const summary = body.replace(/\s+/g, ' ').slice(0, 200);
+    console.warn(`[firestoreAiQuota] ${step} returned HTTP ${res.status}${summary ? `: ${summary}` : ''}`);
+  }
+
+  function hasConfiguredServerCredentials(): boolean {
+    return Boolean(config.getServerAuthToken || loadServiceAccountFromEnv());
+  }
+
+  async function resolvePrimaryBearerTokens(ctx: PersistentAiQuotaContext): Promise<{
+    primary: string[];
+    allowAdcFallback: boolean;
+  }> {
+    const idTok = (ctx.idToken || '').trim();
+    const isEmulator = Boolean((process.env.FIRESTORE_EMULATOR_HOST || '').trim());
+
+    if (isEmulator) {
+      const list = idTok ? [idTok, 'owner'] : ['owner'];
+      return { primary: list, allowAdcFallback: false };
     }
-    return resolveServerAccessToken();
+
+    if (hasConfiguredServerCredentials()) {
+      const serverTok = await resolveServerAccessToken();
+      const list = Array.from(new Set([serverTok, idTok].filter((t): t is string => Boolean(t && t.trim()))));
+      return { primary: list, allowAdcFallback: false };
+    }
+
+    if (idTok) {
+      return { primary: [idTok], allowAdcFallback: true };
+    }
+
+    const serverTok = await resolveServerAccessToken();
+    return { primary: serverTok ? [serverTok] : [], allowAdcFallback: false };
   }
 
   async function runFirestoreAtomicConsume(
@@ -293,7 +322,10 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
         headers,
         body: JSON.stringify({ options: { readWrite: {} } }),
       });
-      if (!beginRes.ok) return null;
+      if (!beginRes.ok) {
+        await logFirestoreHttpFailure('beginTransaction', beginRes);
+        return null;
+      }
 
       const beginJson = (await beginRes.json()) as { transaction?: string };
       const transaction = beginJson.transaction;
@@ -324,6 +356,7 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
           existingCount = rawCount !== undefined ? Math.max(0, Number.parseInt(String(rawCount), 10) || 0) : 0;
         }
       } else {
+        await logFirestoreHttpFailure('batchGet', batchGetRes);
         await fetchFn(`${base}:rollback`, {
           method: 'POST',
           headers,
@@ -392,6 +425,7 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
         continue;
       }
 
+      await logFirestoreHttpFailure('commit', commitRes);
       return null;
     }
 
@@ -426,10 +460,36 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
       const day = getLocalDateKey(nowMs, timeZone);
       const nowIso = new Date(nowMs).toISOString();
       const uid = resolveOwnerUid(ctx);
-      const bearerToken = await resolveBearerToken(ctx);
+      const { primary, allowAdcFallback } = await resolvePrimaryBearerTokens(ctx);
+      const tried = new Set<string>();
 
-      if (!bearerToken) {
-        const cachedCount = readThroughCache && readThroughCache.dateLocal === day ? readThroughCache.usedToday : 0;
+      for (const token of primary) {
+        tried.add(token);
+        try {
+          const fsResult = await runFirestoreAtomicConsume(uid, token, day, nowIso);
+          if (fsResult) return fsResult;
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(`[firestoreAiQuota] transaction exception: ${msg}`);
+        }
+      }
+
+      if (allowAdcFallback) {
+        const adcToken = await resolveServerAccessToken();
+        if (adcToken && !tried.has(adcToken)) {
+          tried.add(adcToken);
+          try {
+            const fsResult = await runFirestoreAtomicConsume(uid, adcToken, day, nowIso);
+            if (fsResult) return fsResult;
+          } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.warn(`[firestoreAiQuota] ADC fallback exception: ${msg}`);
+          }
+        }
+      }
+
+      const cachedCount = readThroughCache && readThroughCache.dateLocal === day ? readThroughCache.usedToday : 0;
+      if (tried.size === 0) {
         return {
           allowed: false,
           usedToday: cachedCount,
@@ -442,14 +502,6 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
         };
       }
 
-      try {
-        const fsResult = await runFirestoreAtomicConsume(uid, bearerToken, day, nowIso);
-        if (fsResult) return fsResult;
-      } catch {
-        // Fail closed below so daily cap never leaks across restarts
-      }
-
-      const cachedCount = readThroughCache && readThroughCache.dateLocal === day ? readThroughCache.usedToday : 0;
       return {
         allowed: false,
         usedToday: cachedCount,
@@ -467,11 +519,13 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
     ): Promise<Omit<PersistentDailyAiCapCheck, 'allowed'>> {
       const day = getLocalDateKey(nowMs, timeZone);
       const uid = resolveOwnerUid(ctx);
-      const bearerToken = await resolveBearerToken(ctx);
+      const { primary, allowAdcFallback } = await resolvePrimaryBearerTokens(ctx);
+      const tried = new Set<string>();
 
-      if (bearerToken) {
+      for (const token of primary) {
+        tried.add(token);
         try {
-          const fsRead = await runFirestoreRead(uid, bearerToken, day);
+          const fsRead = await runFirestoreRead(uid, token, day);
           if (fsRead) {
             readThroughCache = { dateLocal: day, usedToday: fsRead.usedToday };
             return {
@@ -483,7 +537,28 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
             };
           }
         } catch {
-          // Fall through to read-through cache for status display only
+          // Try fallback credential or read-through cache
+        }
+      }
+
+      if (allowAdcFallback) {
+        const adcToken = await resolveServerAccessToken();
+        if (adcToken && !tried.has(adcToken)) {
+          try {
+            const fsRead = await runFirestoreRead(uid, adcToken, day);
+            if (fsRead) {
+              readThroughCache = { dateLocal: day, usedToday: fsRead.usedToday };
+              return {
+                usedToday: fsRead.usedToday,
+                dailyCap,
+                budgetAlertTriggered: fsRead.usedToday / dailyCap >= alertRatio,
+                dateLocal: day,
+                source: 'firestore',
+              };
+            }
+          } catch {
+            // Fall through to read-through cache for status display only
+          }
         }
       }
 
