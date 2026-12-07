@@ -975,11 +975,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           unsubAuth = fb.initAuth((authUser, token) => {
             setUser(authUser);
             setHasGoogleToken(Boolean(token));
-            if (authUser && !token) {
-              setTokenExpiredNotice(true);
-            } else {
-              setTokenExpiredNotice(false);
-            }
+            setTokenExpiredNotice(false);
           });
         })
         .catch(() => {

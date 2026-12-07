@@ -343,6 +343,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       return `${label}: ${mins === 0 ? 'just now' : `${mins}m ago`}`;
     }
     if (st.state === 'error') return `${label}: error`;
+    if (user && !hasGoogleToken) return `${label}: cached`;
     return `${label}: not connected`;
   };
 
@@ -521,7 +522,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <RefreshCw className={`w-3.5 h-3.5 ${isAnySyncing ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
               </button>
-            ) : !user ? (
+            ) : user ? (
+              <button
+                type="button"
+                disabled={isSigningIn}
+                onClick={() => void signInWithGoogle()}
+                className="ml-1 font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+              >
+                Refresh Google
+              </button>
+            ) : (
               <button
                 type="button"
                 disabled={isSigningIn}
@@ -530,7 +540,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               >
                 Connect Google
               </button>
-            ) : null}
+            )}
           </div>
         </div>
       </section>

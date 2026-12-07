@@ -137,7 +137,27 @@ const GEMINI_TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen';
 const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 const GEMINI_EMAIL_MODEL = process.env.GEMINI_EMAIL_MODEL || 'gemini-3.1-flash-lite';
 const GEMINI_TRANSCRIBE_MODEL = process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.5-transcribe';
-const AI_REQUEST_TIMEOUT_MS = 30_000;
+const AI_REQUEST_TIMEOUT_MS = 20_000;
+const GEMINI_FALLBACK_MODELS = Array.from(
+  new Set(
+    [
+      GEMINI_TEXT_MODEL,
+      GEMINI_FALLBACK_MODEL,
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+    ].filter(Boolean)
+  )
+);
+const GEMINI_TRANSCRIBE_MODELS = Array.from(
+  new Set(
+    [GEMINI_TRANSCRIBE_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'].filter(
+      Boolean
+    )
+  )
+);
 
 // N2: GEMINI_API_KEY lives strictly in server environment variables; never exposed to client
 const ai = new GoogleGenAI({
@@ -167,31 +187,58 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+function isTransientModelError(msg: string): boolean {
+  return (
+    msg.includes('503') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('overloaded') ||
+    msg.includes('high demand') ||
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('404') ||
+    msg.includes('NOT_FOUND') ||
+    msg.includes('timed out') ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('fetch failed')
+  );
+}
+
+async function callModelWithFallback(
+  models: string[],
+  logLabel: string,
+  params: Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>
+) {
+  let lastErr: unknown = new Error(`No ${logLabel} model available.`);
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i];
+    try {
+      return await withTimeout(
+        ai.models.generateContent({ model, ...params }),
+        AI_REQUEST_TIMEOUT_MS
+      );
+    } catch (err: unknown) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!isTransientModelError(msg) || i === models.length - 1) {
+        throw err;
+      }
+      console.warn(`[ai] ${logLabel} "${model}" unavailable (${msg.slice(0, 120)}), trying next fallback`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  throw lastErr;
+}
+
 async function generateWithFallback(
   params: Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>
 ) {
-  try {
-    return await withTimeout(
-      ai.models.generateContent({ model: GEMINI_TEXT_MODEL, ...params }),
-      AI_REQUEST_TIMEOUT_MS
-    );
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const isTransient =
-      msg.includes('503') ||
-      msg.includes('UNAVAILABLE') ||
-      msg.includes('overloaded') ||
-      msg.includes('timed out') ||
-      msg.includes('ECONNRESET') ||
-      msg.includes('fetch failed');
-    if (isTransient) {
-      return await withTimeout(
-        ai.models.generateContent({ model: GEMINI_FALLBACK_MODEL, ...params }),
-        AI_REQUEST_TIMEOUT_MS
-      );
-    }
-    throw err;
-  }
+  return callModelWithFallback(GEMINI_FALLBACK_MODELS, 'model', params);
+}
+
+async function transcribeWithFallback(
+  params: Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>
+) {
+  return callModelWithFallback(GEMINI_TRANSCRIBE_MODELS, 'transcribe model', params);
 }
 
 // ShortcutHealthEntry imported from ./src/lib/healthWebhook
@@ -668,18 +715,14 @@ async function startServer() {
         // fall back automatically to gemini-3.5-transcribe -> structured JSON extraction.
         if (audioBase64 && typeof audioBase64 === 'string' && cleanMime && isLikelyAudioFormatRejection(primaryMsg)) {
           try {
-            const transcribed = await withTimeout(
-              ai.models.generateContent({
-                model: GEMINI_TRANSCRIBE_MODEL,
-                contents: {
-                  parts: [
-                    { inlineData: { mimeType: cleanMime, data: audioBase64 } },
-                    { text: 'Transcribe this student voice note accurately into plain text.' },
-                  ],
-                },
-              }),
-              AI_REQUEST_TIMEOUT_MS
-            );
+            const transcribed = await transcribeWithFallback({
+              contents: {
+                parts: [
+                  { inlineData: { mimeType: cleanMime, data: audioBase64 } },
+                  { text: 'Transcribe this student voice note accurately into plain text.' },
+                ],
+              },
+            });
             const fallbackTranscript = (transcribed.text ?? '').trim();
             if (!fallbackTranscript) {
               res.status(422).json({
