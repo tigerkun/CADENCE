@@ -115,7 +115,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
                 Scroll down and tap <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">Add to Home Screen</span>, then tap <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">Add</span>.
               </li>
             </ol>
-            <p className="text-xs text-[#6B7280] dark:text-[#64748B]">
+            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
               Tip: On iPhone, also open Google Calendar and Google Classroom apps for reliable background lock-screen reminders.
             </p>
             <button
@@ -176,14 +176,14 @@ export const SWUpdateToast: React.FC = () => {
           if (updateFn) void updateFn();
           else window.location.reload();
         }}
-        className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8]"
+        className="min-h-[44px] px-3 rounded-lg bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8]"
       >
         Reload
       </button>
       <button
         type="button"
         onClick={() => setNeedRefresh(false)}
-        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg opacity-75 hover:opacity-100"
+        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg opacity-75 hover:opacity-100"
         aria-label="Dismiss update toast"
       >
         <X className="w-4 h-4" />

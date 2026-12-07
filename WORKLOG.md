@@ -310,4 +310,27 @@
 - Playwright iPhone viewport (`390×844`, `Asia/Kolkata`): **PASS (`scrollWidth: 390`, `0` console/page errors)** — verified default-OFF master toggle, zero Google OAuth / email-poll / Classroom-poll controls, native apps + `"New since last open"` note, Cron Firestore Auth status box in Deployment Check, mocked `Notification`/`PushManager` subscribe → Send test push → activity log → unsubscribe, and iOS Safari not-installed Home Screen banner.
 - **Status**: S7-lite GREEN. Stopping here and awaiting `"continue"`.
 
+---
+
+## Stage S8b & S8c — Performance (DEF-06), Accessibility & E2E Polish (DEF-09), Documentation (GREEN)
+
+### Delivered
+- **S8b Performance (`DEF-06`)**:
+  - **Cached Formatters (`src/lib/dates.ts`)**: Added bounded module-level `Intl.DateTimeFormat` caches for `getLocalDateParts` and `formatUtcForDisplay`, plus cached `Intl.NumberFormat` instances for `formatInr`.
+  - **O(N + D) Calendar Pre-Indexing (`src/lib/semesterCalendar.ts`, `src/lib/calendarViewHelpers.ts`, `src/components/SemesterCalendarView.tsx`)**: Added `computeDayWorkloadFromBuckets`, `buildDayWorkloadMap`, `indexTasksByDateLocal`, `indexAcademicEventsByDateLocal`, and `indexGoogleEventsByDateLocal` so Month and Semester views compute workloads and cell lookups in $O(T + E + G + D)$, plus `content-visibility: auto` (`containIntrinsicSize: auto 280px`) on Semester overview month cards.
+  - **Debounced Storage (`src/lib/debouncedStorage.ts`, `src/services/store.tsx`)**: Deferred `JSON.stringify` and `localStorage.setItem` on snapshot updates (`300 ms` debounce) with immediate synchronous flush on `visibilitychange` (`hidden`), `pagehide`, `beforeunload`, and unmount (plus `.cancel()` in `deleteAllUserData`).
+- **S8c Accessibility, Touch Targets & E2E Polish (`DEF-09`)**:
+  - Upgraded interactive controls in `PWAHelpers.tsx`, `SemesterCalendarView.tsx`, `GymMessView.tsx`, `TasksView.tsx`, and `DailyHabitsPanel.tsx` to `min-h-[44px]`.
+  - Added `aria-label`s to Gym/Mess `type="time"` inputs, fixed WCAG AA contrast on Today past timeline items (`TodayView.tsx`), Tasks Focus/completed items (`TasksView.tsx`), and Habit 7-day cells (`DailyHabitsPanel.tsx`), and enforced `16px` mobile input font-size under `@media (max-width: 767px)` in `src/index.css` to prevent iOS Safari focus auto-zoom.
+- **Documentation & Wrap-up**: Added `README.md` and `MANUAL_TEST_IPHONE.md`, verified `.env.example`, and updated `AUDIT.md`, `WORKLOG.md`, and `ROLLBACK.md`.
+
+### Stage S8b & S8c Green Gate Evidence
+- `npx tsc --noEmit`: **PASS (0 errors)**
+- `npm test`: **PASS (275/275 tests across 67 suites, 0 failures)** — includes `s8AuditHardening.test.ts` Fix 6 (`debouncedStorage` coalescing/flush/cancel + 500-task/180-day $O(N+D)$ parity & speed check).
+- `npx eslint firestore.rules`: **PASS (0 errors)** *(Note: `npm run test:rules` requires Firebase CLI / Firestore Emulator, not installed in this local environment.)*
+- `npm run build`: **PASS (0.90s)** — `index` `67.01 KB` gz + `vendor-react` `65.73 KB` gz + `vendor-icons` `9.95 KB` gz (`142.69 KB` eager JS gz).
+- **Playwright (390×844, 4× CPU, Fast 4G)**: Cold Today `2122 ms`, Warm Today `832 ms` (`FCP 832 ms`), Month View (500 tasks) `997 ms`, Semester Overview (500 tasks / 180d) `167 ms`.
+- **Playwright E2E & `axe-core` (Light & Dark across all 5 tabs)**: **0** serious/critical violations, **0** `smallInputs` (`< 16px`), **0** horizontal overflow (`overflowX: false`), **0** console/page errors.
+- **Mobile Lighthouse (`vite preview`)**: Performance **100** (`FCP 1280 ms`, `LCP 1280 ms`, `TBT 91 ms`, `CLS 0.002`), Accessibility **95**, Best Practices **100**, SEO **91**.
+
 

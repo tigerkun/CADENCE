@@ -462,7 +462,7 @@ export default function App() {
             <button
               type="button"
               onClick={cycleTheme}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
               aria-label="Toggle light and dark theme"
               title="Toggle theme"
             >
@@ -501,7 +501,7 @@ export default function App() {
                 type="button"
                 disabled={isSigningIn}
                 onClick={() => void signInWithGoogle()}
-                className="min-h-[38px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+                className="min-h-[44px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
               >
                 Connect Google
               </button>
@@ -509,7 +509,7 @@ export default function App() {
             <button
               type="button"
               onClick={cycleTheme}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8]"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8]"
               aria-label="Toggle light and dark mode"
             >
               {profile.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}

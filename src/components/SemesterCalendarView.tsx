@@ -14,20 +14,20 @@ import { isGoogleCalendarWritesEnabled } from '../lib/featureFlags';
 import { buildSemesterSyncPreview } from '../services/cadenceCalendarSync';
 import {
   buildMonthGridDays,
-  getGoogleEventsForLocalDate,
   getMonthLabel,
-  getTasksDueOnLocalDate,
+  indexAcademicEventsByDateLocal,
+  indexGoogleEventsByDateLocal,
+  indexTasksByDateLocal,
   listTermMonths,
   parseYearMonth,
   shiftYearMonth,
 } from '../lib/calendarViewHelpers';
 import { getLocalDateParts } from '../lib/dates';
 import {
-  computeDayWorkload,
+  buildDayWorkloadMap,
   deriveLoggedWorkoutDates,
   detectMergedCrunchRanges,
   expandClassesForVisibleRange,
-  getAcademicEventsForDate,
 } from '../lib/semesterCalendar';
 import { getMessMealsForDate } from '../lib/timeline';
 import { useCadence } from '../services/store';
@@ -219,14 +219,16 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
 
   const semesterCrunchRanges = useMemo(
     () =>
-      detectMergedCrunchRanges({
-        rangeStart: academicTerm.semesterStartDate,
-        rangeEnd: academicTerm.semesterEndDate,
-        tasks,
-        academicEvents,
-        timeZone: profile.timeZone,
-      }),
-    [academicTerm.semesterStartDate, academicTerm.semesterEndDate, tasks, academicEvents, profile.timeZone]
+      mode === 'semester'
+        ? detectMergedCrunchRanges({
+            rangeStart: academicTerm.semesterStartDate,
+            rangeEnd: academicTerm.semesterEndDate,
+            tasks,
+            academicEvents,
+            timeZone: profile.timeZone,
+          })
+        : [],
+    [academicTerm.semesterStartDate, academicTerm.semesterEndDate, academicEvents, mode, profile.timeZone, tasks]
   );
 
   const semesterSummary = useMemo(() => {
@@ -253,66 +255,113 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
 
   const activeCrunchRanges = mode === 'semester' ? semesterCrunchRanges : monthCrunchRanges;
 
-  // Memoize per-day workload & lookups across visible cells so Month/Semester stay < 16ms per frame
-  const monthWorkloadByDate = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof computeDayWorkload>>();
-    for (const cell of monthCells) {
-      map.set(
-        cell.dateLocal,
-        computeDayWorkload({
-          dateLocal: cell.dateLocal,
-          tasks,
-          academicEvents,
-          timeZone: profile.timeZone,
-        })
-      );
-    }
-    return map;
-  }, [academicEvents, monthCells, profile.timeZone, tasks]);
-
-  const semesterMonthsWithCells = useMemo(
-    () =>
-      termMonths.map((tm) => {
-        const cells = buildMonthGridDays(tm.year, tm.month, weekStartsOn);
-        const workloadByDate = new Map<string, ReturnType<typeof computeDayWorkload>>();
-        for (const cell of cells) {
-          if (!cell.inCurrentMonth) continue;
-          workloadByDate.set(
-            cell.dateLocal,
-            computeDayWorkload({
-              dateLocal: cell.dateLocal,
-              tasks,
-              academicEvents,
-              timeZone: profile.timeZone,
-            })
-          );
-        }
-        return { tm, cells, workloadByDate };
-      }),
-    [academicEvents, profile.timeZone, tasks, termMonths, weekStartsOn]
+  // Pre-index tasks, academic events, and Google events once in O(N + D) so Month & Semester cells do O(1) lookups.
+  const tasksByDateLocal = useMemo(
+    () => indexTasksByDateLocal(tasks, profile.timeZone),
+    [profile.timeZone, tasks]
   );
 
-  // M2 dry-run sync preview (pure computation — 0 network calls)
-  const syncPreview = useMemo(
+  const visibleBounds = useMemo(() => {
+    const firstMonthCell = monthCells[0]?.dateLocal ?? todayLocal;
+    const lastMonthCell = monthCells[monthCells.length - 1]?.dateLocal ?? todayLocal;
+    const firstTerm = termMonths[0]?.firstDate ?? firstMonthCell;
+    const lastTerm = termMonths[termMonths.length - 1]?.lastDate ?? lastMonthCell;
+    return {
+      minDate: firstMonthCell < firstTerm ? firstMonthCell : firstTerm,
+      maxDate: lastMonthCell > lastTerm ? lastMonthCell : lastTerm,
+    };
+  }, [monthCells, termMonths, todayLocal]);
+
+  const academicEventsByDateLocal = useMemo(
     () =>
-      buildSemesterSyncPreview({
+      indexAcademicEventsByDateLocal(
         academicEvents,
-        dayOrderOverrides,
-        tasks,
-        courses,
-        term: academicTerm,
-        gymDays,
-        timeZone: profile.timeZone,
-        includeClasses: false,
-      }),
-    [academicEvents, academicTerm, courses, dayOrderOverrides, gymDays, profile.timeZone, tasks]
+        visibleBounds.minDate,
+        visibleBounds.maxDate
+      ),
+    [academicEvents, visibleBounds.maxDate, visibleBounds.minDate]
   );
+
+  const googleEventsByDateLocal = useMemo(
+    () =>
+      indexGoogleEventsByDateLocal(
+        calendarEvents,
+        visibleBounds.minDate,
+        visibleBounds.maxDate,
+        profile.timeZone
+      ),
+    [calendarEvents, profile.timeZone, visibleBounds.maxDate, visibleBounds.minDate]
+  );
+
+  // Memoize per-day workload in O(T + E + D) across visible cells so Month/Semester stay < 16ms per frame
+  const monthWorkloadByDate = useMemo(
+    () =>
+      buildDayWorkloadMap({
+        dates: monthCells.map((c) => c.dateLocal),
+        tasks,
+        academicEvents,
+        timeZone: profile.timeZone,
+        preIndexedTasksByDate: tasksByDateLocal,
+        preIndexedEventsByDate: academicEventsByDateLocal,
+      }),
+    [academicEvents, academicEventsByDateLocal, monthCells, profile.timeZone, tasks, tasksByDateLocal]
+  );
+
+  const semesterMonthsWithCells = useMemo(() => {
+    if (mode !== 'semester') return [];
+    const monthEntries = termMonths.map((tm) => ({
+      tm,
+      cells: buildMonthGridDays(tm.year, tm.month, weekStartsOn),
+    }));
+    const allInMonthDates: string[] = [];
+    for (const entry of monthEntries) {
+      for (const cell of entry.cells) {
+        if (cell.inCurrentMonth) allInMonthDates.push(cell.dateLocal);
+      }
+    }
+    const workloadByDate = buildDayWorkloadMap({
+      dates: allInMonthDates,
+      tasks,
+      academicEvents,
+      timeZone: profile.timeZone,
+      preIndexedTasksByDate: tasksByDateLocal,
+      preIndexedEventsByDate: academicEventsByDateLocal,
+    });
+    return monthEntries.map((entry) => ({
+      tm: entry.tm,
+      cells: entry.cells,
+      workloadByDate,
+    }));
+  }, [
+    academicEvents,
+    academicEventsByDateLocal,
+    mode,
+    profile.timeZone,
+    tasks,
+    tasksByDateLocal,
+    termMonths,
+    weekStartsOn,
+  ]);
 
   const googleWritesOn = isGoogleCalendarWritesEnabled();
 
   const handleExportSemesterIcs = async () => {
     try {
-      const { buildSemesterIcsExport } = await import('../lib/ics');
+      const [{ buildSemesterIcsExport }, syncPreview] = await Promise.all([
+        import('../lib/ics'),
+        Promise.resolve(
+          buildSemesterSyncPreview({
+            academicEvents,
+            dayOrderOverrides,
+            tasks,
+            courses,
+            term: academicTerm,
+            gymDays,
+            timeZone: profile.timeZone,
+            includeClasses: false,
+          })
+        ),
+      ]);
       const icsText = buildSemesterIcsExport({
         academicEvents,
         tasks,
@@ -370,7 +419,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleShiftMonth(-1)}
-                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#4B5563] dark:text-[#94A3B8] hover:bg-white dark:hover:bg-[#161922]"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#4B5563] dark:text-[#94A3B8] hover:bg-white dark:hover:bg-[#161922]"
                   aria-label="Previous month"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -378,14 +427,14 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                 <button
                   type="button"
                   onClick={handleJumpToday}
-                  className="min-h-[40px] px-3 rounded-lg text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-white dark:hover:bg-[#161922] whitespace-nowrap"
+                  className="min-h-[44px] px-3 rounded-lg text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-white dark:hover:bg-[#161922] whitespace-nowrap"
                 >
                   Today
                 </button>
                 <button
                   type="button"
                   onClick={() => handleShiftMonth(1)}
-                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#4B5563] dark:text-[#94A3B8] hover:bg-white dark:hover:bg-[#161922]"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#4B5563] dark:text-[#94A3B8] hover:bg-white dark:hover:bg-[#161922]"
                   aria-label="Next month"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -420,7 +469,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
             <button
               type="button"
               onClick={onOpenImportModal}
-              className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <FileUp className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
               <span>Import Calendar</span>
@@ -428,8 +477,8 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
             <button
               type="button"
               onClick={() => void handleExportSemesterIcs()}
-              className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 whitespace-nowrap"
-              title={`Export ${syncPreview.preview.totalItems} items (.ics) · Google writes ${googleWritesOn ? 'ON' : 'OFF'}`}
+              className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 whitespace-nowrap"
+              title={`Export semester items (.ics) · Google writes ${googleWritesOn ? 'ON' : 'OFF'}`}
             >
               <Download className="w-3.5 h-3.5 text-[#15803D] dark:text-[#34D399]" />
               <span>Export .ics</span>
@@ -437,7 +486,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print</span>
@@ -456,7 +505,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleLayer(key)}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`min-h-[44px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                   active
                     ? 'bg-[#111827] dark:bg-[#F1F5F9] text-white dark:text-[#111827]'
                     : 'bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#6B7280] dark:text-[#94A3B8] border border-[#E4E7EF] dark:border-[#262B38] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
@@ -513,7 +562,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                 key={`${rng.startDate}_${rng.endDate}`}
                 type="button"
                 onClick={() => setSelectedDateLocal(rng.startDate)}
-                className="min-h-[36px] px-3 rounded-lg bg-white/85 dark:bg-[#161922] border border-[#B91C1C]/30 text-xs text-[#111827] dark:text-[#F1F5F9] hover:border-[#B91C1C] transition-colors inline-flex items-center gap-2"
+                className="min-h-[44px] px-3 rounded-lg bg-white/85 dark:bg-[#161922] border border-[#B91C1C]/30 text-xs text-[#111827] dark:text-[#F1F5F9] hover:border-[#B91C1C] transition-colors inline-flex items-center gap-2"
               >
                 <span className="font-mono tabular-nums font-semibold">
                   {rng.startDate === rng.endDate ? rng.startDate : `${rng.startDate} → ${rng.endDate}`}
@@ -547,7 +596,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
               const inTerm =
                 cell.dateLocal >= academicTerm.semesterStartDate &&
                 cell.dateLocal <= academicTerm.semesterEndDate;
-              const dayAcademic = getAcademicEventsForDate(academicEvents, cell.dateLocal);
+              const dayAcademic = academicEventsByDateLocal.get(cell.dateLocal) ?? [];
               const holidays = layers.holidays
                 ? dayAcademic.filter((e) => e.type === 'holiday' || e.type === 'break')
                 : [];
@@ -559,7 +608,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                 : [];
               const override = overrideByDate.get(cell.dateLocal);
               const dayClasses = layers.classes ? monthExpandedClasses.get(cell.dateLocal) ?? [] : [];
-              const dayTasks = getTasksDueOnLocalDate(tasks, cell.dateLocal, profile.timeZone).filter(
+              const dayTasks = (tasksByDateLocal.get(cell.dateLocal) ?? []).filter(
                 (t) =>
                   !t.completed &&
                   (t.source === 'voice'
@@ -573,7 +622,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                 ? getMessMealsForDate(messSchedule, cell.dateLocal).meals
                 : [];
               const googleEvs = layers.googleEvents
-                ? getGoogleEventsForLocalDate(calendarEvents, cell.dateLocal, profile.timeZone)
+                ? googleEventsByDateLocal.get(cell.dateLocal) ?? []
                 : [];
               const workload = monthWorkloadByDate.get(cell.dateLocal) ?? {
                 dateLocal: cell.dateLocal,
@@ -651,10 +700,12 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                       ? 'bg-[#DCFCE7]/30 dark:bg-[#052E16]/20'
                       : ''
                   }`}
-                  aria-label={`${cell.dateLocal}${workload.band !== 'none' ? `, ${workload.band} workload` : ''}${
-                    exams.length > 0 ? `, ${exams.length} exam` : ''
-                  }${dayTasks.length > 0 ? `, ${dayTasks.length} due` : ''}`}
                 >
+                  <span className="sr-only">
+                    {`${cell.dateLocal}${workload.band !== 'none' ? `, ${workload.band} workload` : ''}${
+                      exams.length > 0 ? `, ${exams.length} exam` : ''
+                    }${dayTasks.length > 0 ? `, ${dayTasks.length} due` : ''}`}{' '}
+                  </span>
                   <div className="w-full space-y-1">
                     {/* Top Date Row */}
                     <div className="flex items-center justify-between gap-1">
@@ -663,7 +714,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                           isToday
                             ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#2563EB] text-white'
                             : !inTerm
-                            ? 'opacity-55'
+                            ? 'text-[#6B7280] dark:text-[#94A3B8]'
                             : 'text-[#111827] dark:text-[#F1F5F9]'
                         }`}
                       >
@@ -769,6 +820,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
             return (
               <div
                 key={`${tm.year}-${tm.month}`}
+                style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 280px' }}
                 className="print-break-avoid rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -813,7 +865,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                     const inTerm =
                       cell.dateLocal >= academicTerm.semesterStartDate &&
                       cell.dateLocal <= academicTerm.semesterEndDate;
-                    const dayEvs = getAcademicEventsForDate(academicEvents, cell.dateLocal);
+                    const dayEvs = academicEventsByDateLocal.get(cell.dateLocal) ?? [];
                     const isHoliday =
                       layers.holidays &&
                       dayEvs.some((e) => e.type === 'holiday' || e.type === 'break');
@@ -846,7 +898,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                             : ''
                         } ${
                           !inTerm
-                            ? 'opacity-40'
+                            ? 'bg-[#F6F7FA]/40 dark:bg-[#0D0F14]/40'
                             : workload.band !== 'none'
                             ? intensityCellTint(workload.band)
                             : isHoliday
@@ -854,7 +906,11 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                             : 'bg-[#F6F7FA]/60 dark:bg-[#0D0F14]/60'
                         }`}
                       >
-                        <span className="font-mono tabular-nums text-[11px] text-[#111827] dark:text-[#F1F5F9] leading-none">
+                        <span className={`font-mono tabular-nums text-[11px] leading-none ${
+                          !inTerm
+                            ? 'text-[#6B7280] dark:text-[#94A3B8]'
+                            : 'text-[#111827] dark:text-[#F1F5F9]'
+                        }`}>
                           {cell.day}
                         </span>
                         <span className="text-[9px] leading-none mt-0.5 font-mono">

@@ -110,6 +110,15 @@ Git is maintained locally on branch `main` inside the workspace root (`/app/appl
 - **S7a (`1d9b1a9`) & S7b (`3f0ada1`) & S7c (`d5f745c`)**: Initial cron tick, `firestore.rules` `/serverOnly/**` deny rule (Rules Test #7), 48h reminder plan (`src/lib/reminderPlan.ts`), exact-pinned `web-push@3.6.7`, Service Worker `/sw-push.js`, `NotificationsSettingsPanel.tsx`, `DeploymentCheckCard.tsx`, and `docs/BACKGROUND_ALERTS_SETUP.md`.
 - **S7-lite Pivot (HEAD)**: Cleanly removed server-side Google OAuth (`/api/google/oauth/*`), Gmail/Classroom background polling, `src/lib/tokenCrypto.ts`, `TOKEN_ENCRYPTION_KEY`, and Cloud Scheduler instructions. Kept 7 Cadence reminder kinds (`class`, `meal`, `task`, `reminder`, `study_block`, `gym`, `exam`), automatic debounced data-change + nightly 48h plan sync in `src/App.tsx`, `<= 3` Firestore reads/tick, explicit Firestore cron auth diagnostics (`diagnoseAuth()` in `src/lib/serverFirestoreStore.ts` + `DeploymentCheckCard.tsx`), Settings coverage note (native Mail/Gmail & Classroom apps + `"New since last open"`), and rewrote `docs/BACKGROUND_ALERTS_SETUP.md` for free external cron or GitHub Actions.
 
+### 13. Stage S8b & S8c — Performance (DEF-06), A11y Polish (DEF-09) & Docs (`antigravity/finish-s8`)
+- **Files Created**:
+  - `src/lib/debouncedStorage.ts` — 300 ms debounced `localStorage` writer with deferred serialization and `flush()`/`cancel()`.
+  - `README.md`, `MANUAL_TEST_IPHONE.md` — project overview, env setup, and physical iPhone verification checklist.
+- **Files Modified**:
+  - `src/lib/dates.ts`, `src/lib/semesterCalendar.ts`, `src/lib/calendarViewHelpers.ts`, `src/components/SemesterCalendarView.tsx`, `src/services/store.tsx` — `Intl.DateTimeFormat`/`Intl.NumberFormat` caching, $O(N+D)$ calendar pre-indexing, `content-visibility: auto`, and debounced snapshot persistence with flush on `visibilitychange`/`pagehide`/`beforeunload`.
+  - `src/index.css`, `src/components/PWAHelpers.tsx`, `src/components/GymMessView.tsx`, `src/components/TodayView.tsx`, `src/components/TasksView.tsx`, `src/components/DailyHabitsPanel.tsx` — `min-h-[44px]` touch targets, `16px` mobile input font-size, time input `aria-label`s, and WCAG AA contrast fixes.
+  - `src/lib/__tests__/s8AuditHardening.test.ts`, `AUDIT.md`, `WORKLOG.md`, `ROLLBACK.md`.
+
 ---
 
 ## How to Roll Back Safely

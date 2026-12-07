@@ -808,7 +808,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                     <div className="font-mono text-2xl font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
                       {String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:
                       {String(elapsedSec % 60).padStart(2, '0')}
-                      <span className="text-xs font-normal text-[#6B7280] dark:text-[#64748B]">
+                      <span className="text-xs font-normal text-[#6B7280] dark:text-[#94A3B8]">
                         {' '}
                         / 01:30
                       </span>

@@ -23,6 +23,7 @@ import type {
   UndoResult,
 } from '../actions/types';
 import { getLocalDateParts } from '../lib/dates';
+import { createDebouncedStorageWriter } from '../lib/debouncedStorage';
 import { createDefaultHabits } from '../lib/habits';
 import { migrateLegacyAcademicTermToEvents, type LegacyAcademicTermInput } from '../lib/migrations';
 import type { EmailReviewEdits, GmailErrorReason } from '../lib/emailDigest';
@@ -833,6 +834,39 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   // Persist local snapshot offline cache so Today renders immediately even offline (P4).
+  // Debounced (~300ms) so rapid state updates don't block main thread with repeated JSON.stringify,
+  // and flushed immediately on pagehide / visibilitychange(hidden) / beforeunload.
+  const debouncedSnapshotWriterRef = useRef(
+    createDebouncedStorageWriter({ delayMs: 300 })
+  );
+
+  useEffect(() => {
+    const writer = debouncedSnapshotWriterRef.current;
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        writer.flush();
+      }
+    };
+    const onPageHide = () => writer.flush();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', onPageHide);
+      window.addEventListener('beforeunload', onPageHide);
+    }
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', onPageHide);
+        window.removeEventListener('beforeunload', onPageHide);
+      }
+      writer.flush();
+    };
+  }, []);
+
   // Skip the initial render since we just hydrated from localStorage, avoiding a redundant main-thread JSON write on boot.
   const hasHydratedSnapshotRef = useRef(false);
   useEffect(() => {
@@ -840,48 +874,44 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       hasHydratedSnapshotRef.current = true;
       return;
     }
-    try {
-      const snap: PersistedLocalSnapshot = {
-        schemaVersion: SCHEMA_VERSION,
-        profile,
-        academicTerm,
-        academicEvents,
-        dayOrderOverrides,
-        courses,
-        attendanceLogs,
-        tasks,
-        messSchedule,
-        gymDays,
-        workoutLogs,
-        payments,
-        paymentReviewQueue,
-        recurringDues,
-        dailyMetrics,
-        habits,
-        calendarEvents,
-        emailDigest,
-        emailReviewQueue,
-        processedEmailIds,
-        processedPaymentEmailIds,
-        classroomCourses,
-        commandHistory,
-        studyBlocks,
-        focusSessions,
-        examPrepPlans,
-        courseGrades,
-        personalReminders,
-        uiPrefs,
-        driveBackupMeta,
-        splitPeople,
-        splitExpenses,
-        splitSettlements,
-        whiteboardNotes,
-        lectureRecaps,
-      };
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snap));
-    } catch {
-      // Ignore storage quota issues
-    }
+    const snap: PersistedLocalSnapshot = {
+      schemaVersion: SCHEMA_VERSION,
+      profile,
+      academicTerm,
+      academicEvents,
+      dayOrderOverrides,
+      courses,
+      attendanceLogs,
+      tasks,
+      messSchedule,
+      gymDays,
+      workoutLogs,
+      payments,
+      paymentReviewQueue,
+      recurringDues,
+      dailyMetrics,
+      habits,
+      calendarEvents,
+      emailDigest,
+      emailReviewQueue,
+      processedEmailIds,
+      processedPaymentEmailIds,
+      classroomCourses,
+      commandHistory,
+      studyBlocks,
+      focusSessions,
+      examPrepPlans,
+      courseGrades,
+      personalReminders,
+      uiPrefs,
+      driveBackupMeta,
+      splitPeople,
+      splitExpenses,
+      splitSettlements,
+      whiteboardNotes,
+      lectureRecaps,
+    };
+    debouncedSnapshotWriterRef.current.schedule(LOCAL_STORAGE_KEY, () => JSON.stringify(snap));
   }, [
     profile,
     academicTerm,
@@ -3286,6 +3316,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       try {
+        debouncedSnapshotWriterRef.current.cancel();
         localStorage.removeItem(LOCAL_STORAGE_KEY);
         const keysToRemove: string[] = [];
         for (let i = 0; i < localStorage.length; i++) {

@@ -551,7 +551,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setExtractedPreview(null)}
-                  className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280]"
+                  className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280] dark:text-[#94A3B8]"
                 >
                   Discard
                 </button>
@@ -735,7 +735,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <div className="flex items-start justify-between gap-3">
                       <h3
                         className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] ${
-                          task.completed ? 'line-through opacity-60' : ''
+                          task.completed ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : ''
                         }`}
                       >
                         {task.title}
@@ -772,13 +772,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       {task.isSample && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[#6B7280]">Sample</span>
+                          <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">Sample</span>
                         </>
                       )}
                     </div>
 
                     {/* Exact transparent Why line (L1) */}
-                    <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#64748B]">
+                    <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
                       {priority.whyLine}
                     </p>
                   </div>
@@ -825,7 +825,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           e.stopPropagation();
                           setFocusModalTask(task);
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-[#059669]/40 text-[#059669] dark:text-[#34D399] hover:bg-[#ECFDF5] dark:hover:bg-[#052E16]/40 inline-flex items-center gap-1 font-medium"
+                        className="min-h-[44px] px-2.5 rounded-lg border border-[#047857]/40 text-[#047857] dark:text-[#34D399] hover:bg-[#ECFDF5] dark:hover:bg-[#052E16]/40 inline-flex items-center gap-1 font-medium"
                       >
                         <Timer className="w-3.5 h-3.5" />
                         <span>Focus</span>
@@ -909,7 +909,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         void deleteTask(task.id);
                         showToast('Deleted task.');
                       }}
-                      className="min-h-[34px] px-2 text-[#6B7280] hover:text-[#B91C1C] ml-auto"
+                      className="min-h-[34px] px-2 text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C] ml-auto"
                       aria-label="Delete task"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -933,12 +933,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             onChange={() => void handleToggleSubtask(task, st.id)}
                             className="w-4 h-4 accent-[#2563EB]"
                           />
-                          <span className={st.done ? 'line-through opacity-60' : 'text-[#111827] dark:text-[#F1F5F9]'}>
+                          <span className={st.done ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : 'text-[#111827] dark:text-[#F1F5F9]'}>
                             {st.title}
                           </span>
                         </span>
                         {st.dueAtUtc && (
-                          <span className="font-mono text-[11px] text-[#6B7280] shrink-0">
+                          <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8] shrink-0">
                             {formatUtcForDisplay(st.dueAtUtc, profile.timeZone, { includeTime: false })}
                           </span>
                         )}
@@ -948,7 +948,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 )}
 
                 {task.transcript && (
-                  <div className="pl-9 text-[11px] text-[#6B7280] dark:text-[#64748B] flex items-center gap-1.5">
+                  <div className="pl-9 text-[11px] text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-1.5">
                     <Calendar className="w-3 h-3 shrink-0" />
                     <span className="truncate">Voice note: &ldquo;{task.transcript}&rdquo;</span>
                   </div>
@@ -967,7 +967,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           {flags.whiteboardPhotosEnabled && (
             <Suspense
               fallback={
-                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280]">
+                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
                   Loading whiteboard notes…
                 </div>
               }
@@ -978,7 +978,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           {flags.lectureRecapEnabled && (
             <Suspense
               fallback={
-                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280]">
+                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
                   Loading lecture recap…
                 </div>
               }

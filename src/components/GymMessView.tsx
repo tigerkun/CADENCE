@@ -881,10 +881,10 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                   : 'bg-[#F6F7FA] dark:bg-[#0D0F14]'
                               }`}
                             >
-                              <span className="w-11 font-mono font-semibold text-[#6B7280]">
+                              <span className="w-11 font-mono font-semibold text-[#6B7280] dark:text-[#94A3B8]">
                                 Set {sIdx + 1}
                               </span>
-                              <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                              <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
                                 <span>Reps</span>
                                 <input
                                   aria-label={`Set ${sIdx + 1} reps`}
@@ -895,7 +895,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                   className="w-16 min-h-[34px] rounded-md bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
                                 />
                               </label>
-                              <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                              <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
                                 <span>{weightUnit}</span>
                                 <input
                                   aria-label={`Set ${sIdx + 1} weight (${weightUnit})`}
@@ -1005,6 +1005,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <span>Movable slot:</span>
                   <input
                     type="time"
+                    aria-label="Gym slot start time"
                     value={currentGymDay.startLocal}
                     onChange={(e) => void saveGymDay({ ...currentGymDay, startLocal: e.target.value })}
                     className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
@@ -1012,6 +1013,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <span>–</span>
                   <input
                     type="time"
+                    aria-label="Gym slot end time"
                     value={currentGymDay.endLocal}
                     onChange={(e) => void saveGymDay({ ...currentGymDay, endLocal: e.target.value })}
                     className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
@@ -1079,7 +1081,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 {aiRecoveryNote && (
                   <p className="text-[#4B5563] dark:text-[#94A3B8]">• {aiRecoveryNote}</p>
                 )}
-                <p className="text-[11px] text-[#6B7280] dark:text-[#64748B] pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
                   {FITNESS_DISCLAIMER}
                 </p>
               </div>
@@ -1181,7 +1183,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             exercises: currentGymDay.exercises.filter((_, i) => i !== idx),
                           })
                         }
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[#6B7280] hover:text-[#B91C1C]"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C]"
                         aria-label={`Remove ${ex.name}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1189,7 +1191,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                      <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                      <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
                         <span>Sets</span>
                         <input
                           type="number"
@@ -1201,18 +1203,18 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                               sets: Math.max(1, Math.min(8, Number(e.target.value) || 1)),
                             })
                           }
-                          className="w-14 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono md-compact"
+                          className="w-14 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
                         />
                       </label>
-                      <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                      <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
                         <span>Reps</span>
                         <input
                           value={slot.reps}
                           onChange={(e) => void handleUpdateSlot(idx, { reps: e.target.value })}
-                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono md-compact"
+                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
                         />
                       </label>
-                      <label className="inline-flex items-center gap-1 text-[#6B7280]">
+                      <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
                         <span>{weightUnit}</span>
                         <input
                           type="number"
@@ -1225,11 +1227,11 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             const asKg = weightUnit === 'lb' ? lbToKg(rawVal) : rawVal;
                             void handleUpdateSlot(idx, { weightKg: asKg });
                           }}
-                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono md-compact"
+                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
                         />
                       </label>
                       {ex.substitutions.length > 0 && (
-                        <span className="text-[11px] text-[#6B7280] dark:text-[#64748B] ml-auto">
+                        <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] ml-auto">
                           Swaps:{' '}
                           {ex.substitutions
                             .slice(0, 2)
@@ -1286,13 +1288,13 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                           {log.durationMinutes ? ` · ${log.durationMinutes} min` : ''}
                         </div>
                         {log.notes && (
-                          <div className="text-[#6B7280] dark:text-[#64748B]">{log.notes}</div>
+                          <div className="text-[#6B7280] dark:text-[#94A3B8]">{log.notes}</div>
                         )}
                       </div>
                       <button
                         type="button"
                         onClick={() => void deleteWorkoutLog(log.id)}
-                        className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center text-[#6B7280] hover:text-[#B91C1C]"
+                        className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C]"
                         aria-label={`Delete workout ${log.id}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1597,7 +1599,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                           type="button"
                           data-testid={`mess-skip-toggle-${meal.type}`}
                           onClick={() => void skipMeal(todayParts.dateLocal, meal.type)}
-                          className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-medium ${
+                          className={`min-h-[44px] px-2.5 rounded-lg border text-xs font-medium ${
                             isSkippedToday
                               ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#F59E0B]/40 text-[#B45309] dark:text-[#FBBF24]'
                               : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]'
@@ -1608,12 +1610,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                       )}
                       <input
                         type="time"
+                        aria-label={`${meal.type} start time`}
                         value={meal.startLocal}
                         onChange={(e) => void updateMeal(meal.type, { startLocal: e.target.value })}
                         className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
                       />
                       <input
                         type="time"
+                        aria-label={`${meal.type} end time`}
                         value={meal.endLocal}
                         onChange={(e) => void updateMeal(meal.type, { endLocal: e.target.value })}
                         className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
@@ -1622,7 +1626,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         <button
                           type="button"
                           onClick={() => handleScheduleMealAlert(meal)}
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
+                          className="min-h-[44px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
                           title="Create recurring native alert on Cadence Google Calendar"
                         >
                           <Bell className="w-3.5 h-3.5 text-[#15803D]" />
@@ -1659,7 +1663,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         );
                       })}
                       {hiddenDietCount > 0 && (
-                        <span className="text-[11px] text-[#6B7280]">
+                        <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
                           ({hiddenDietCount} hidden by {messDietaryFilter} filter)
                         </span>
                       )}

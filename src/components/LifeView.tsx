@@ -2847,7 +2847,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-[#6B7280] dark:text-[#64748B]">
+              <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
                 Note: Quiet hours silence in-app Cadence banners only — they cannot suppress alerts already written to your Google Calendar. Use iOS Focus / Do Not Disturb to mute native calendar popups overnight.
               </p>
             </section>

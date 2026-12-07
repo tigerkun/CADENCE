@@ -496,20 +496,22 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                             type="button"
                             onClick={() => void toggleHabitCompletion(habit.id, day.dateLocal)}
                             aria-pressed={checked}
-                            aria-label={`${habit.title} on ${day.dayShort} ${day.dateLocal}: ${
-                              checked ? 'completed' : 'not completed'
-                            }`}
                             title={`${day.dayShort} (${day.dateLocal})`}
-                            className={`w-8 h-10 rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
+                            className={`w-8 min-h-[44px] rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
                               checked
                                 ? 'bg-[#15803D] border-[#15803D] text-white dark:bg-[#059669] dark:border-[#059669]'
                                 : day.isToday
                                 ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 border-[#2563EB]/50 text-[#1D4ED8] dark:text-[#93C5FD]'
-                                : 'bg-[#F6F7FA] dark:bg-[#0D0F14] border-[#E4E7EF] dark:border-[#262B38] text-[#6B7280] dark:text-[#94A3B8] hover:border-[#9CA3AF]'
+                                : 'bg-[#F6F7FA] dark:bg-[#0D0F14] border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#CBD5E1] hover:border-[#9CA3AF]'
                             }`}
                           >
+                            <span className="sr-only">
+                              {`${habit.title} on ${day.dayShort} ${day.dateLocal}: ${
+                                checked ? 'completed' : 'not completed'
+                              } `}
+                            </span>
                             <span className="leading-none font-medium">{day.dayShort.slice(0, 1)}</span>
-                            <span className="leading-none font-mono tabular-nums text-[9px] opacity-85">
+                            <span className="leading-none font-mono tabular-nums text-[9px]">
                               {day.dayNum}
                             </span>
                           </button>
