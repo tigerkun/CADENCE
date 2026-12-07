@@ -115,6 +115,8 @@ export interface UserProfile {
   sleepTimeLocal?: string; // default "23:00"
   gradeScale?: GradeScaleBand[];
   gradeScaleConfirmed?: boolean;
+  // Classroom course visibility filter (user can hide old unarchived courses)
+  hiddenClassroomCourseIds?: string[];
   onboardingCompleted: boolean;
   schemaVersion: SchemaVersion;
   updatedAtUtc: string;
@@ -246,6 +248,7 @@ export interface TaskItem {
   ownerId: string;
   id: string;
   externalId?: string; // Classroom courseWork.id for idempotent sync
+  classroomCourseId?: string; // Google Classroom course.id for per-class filtering/hiding
   classroomSubmissionState?: ClassroomSubmissionState;
   calendarEventId?: string; // Cadence secondary calendar event ID (B3, A4)
   title: string;
@@ -269,6 +272,15 @@ export interface TaskItem {
   updatedAtUtc: string;
   isSample?: boolean;
   schemaVersion: SchemaVersion;
+}
+
+export interface ClassroomAnnouncement {
+  id: string;
+  courseId: string;
+  courseName: string;
+  text: string;
+  updateTime: string;
+  alternateLink?: string;
 }
 
 export type MealType = 'Breakfast' | 'Lunch' | 'Snacks' | 'Dinner';

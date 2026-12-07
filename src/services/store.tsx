@@ -41,6 +41,7 @@ import {
   type AttendanceStatus,
   type CadenceBackupPayload,
   type CalendarLayerPrefs,
+  type ClassroomAnnouncement,
   type CollegeEmailDigestItem,
   type CommandHistoryEntry,
   type Course,
@@ -134,6 +135,7 @@ interface PersistedLocalSnapshot {
   processedEmailIds?: string[];
   processedPaymentEmailIds?: string[];
   classroomCourses: ClassroomCourseSummary[];
+  classroomAnnouncements?: ClassroomAnnouncement[];
   commandHistory?: CommandHistoryEntry[];
   studyBlocks?: StudyBlock[];
   focusSessions?: FocusSession[];
@@ -182,6 +184,7 @@ function createInitialSnapshot(ownerId: string): PersistedLocalSnapshot {
     processedEmailIds: [],
     processedPaymentEmailIds: [],
     classroomCourses: [],
+    classroomAnnouncements: [],
     commandHistory: [],
     studyBlocks: [],
     focusSessions: [],
@@ -348,6 +351,7 @@ interface CadenceContextValue {
   isPullingEmails: boolean;
   isScanningBankAlerts: boolean;
   classroomCourses: ClassroomCourseSummary[];
+  classroomAnnouncements: ClassroomAnnouncement[];
   pendingShortcutExtracts: PendingShortcutExtract[];
   // S6a collections
   studyBlocks: StudyBlock[];
@@ -388,6 +392,8 @@ interface CadenceContextValue {
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
   syncGoogleWorkspace: () => Promise<void>;
+  refreshClassroomSync: () => Promise<void>;
+  updateHiddenClassroomCourses: (hiddenIds: string[]) => Promise<void>;
   getServerAuthHeaders: () => Promise<Record<string, string>>;
   // Mutations
   updateProfile: (patch: Partial<UserProfile>) => Promise<void>;
@@ -591,6 +597,9 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isPullingEmails, setIsPullingEmails] = useState(false);
   const [isScanningBankAlerts, setIsScanningBankAlerts] = useState(false);
   const [classroomCourses, setClassroomCourses] = useState<ClassroomCourseSummary[]>(initial.classroomCourses);
+  const [classroomAnnouncements, setClassroomAnnouncements] = useState<ClassroomAnnouncement[]>(
+    initial.classroomAnnouncements ?? []
+  );
   const [pendingShortcutExtracts, setPendingShortcutExtracts] = useState<PendingShortcutExtract[]>([]);
   const [studyBlocks, setStudyBlocks] = useState<StudyBlock[]>(initial.studyBlocks ?? []);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>(initial.focusSessions ?? []);
@@ -897,6 +906,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       processedEmailIds,
       processedPaymentEmailIds,
       classroomCourses,
+      classroomAnnouncements,
       commandHistory,
       studyBlocks,
       focusSessions,
@@ -934,6 +944,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     processedEmailIds,
     processedPaymentEmailIds,
     classroomCourses,
+    classroomAnnouncements,
     commandHistory,
     studyBlocks,
     focusSessions,
@@ -1357,86 +1368,142 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => window.clearTimeout(timer);
   }, [pullPendingShortcutsExtracts, pullPendingShortcutsHealth, user]);
 
+  const extractTaskClassroomCourseId = (t: TaskItem): string | undefined => {
+    if (t.classroomCourseId) return t.classroomCourseId;
+    if (t.externalId?.startsWith('classroom_')) {
+      const rest = t.externalId.slice('classroom_'.length);
+      const sep = rest.indexOf('_');
+      if (sep > 0) return rest.slice(0, sep);
+    }
+    return undefined;
+  };
+
   // Browser-direct Google Workspace Sync (S3, P4, P5)
-  const syncGoogleWorkspace = useCallback(async () => {
-    const token = getLoadedAccessToken();
-    if (!token) {
-      setHasGoogleToken(false);
-      setTokenExpiredNotice(Boolean(user));
-      setSyncStatus({
-        calendar: { state: 'disconnected' },
-        classroom: { state: 'disconnected' },
-        gmail: { state: 'disconnected' },
-      });
-      return;
-    }
-
-    setSyncStatus({
-      calendar: { state: 'syncing' },
-      classroom: { state: 'syncing' },
-      gmail: { state: 'syncing' },
-    });
-
-    const nowIso = new Date().toISOString();
-    const gws = await import('./googleWorkspace');
-
-    const [calRes, clsRes, gmailRes] = await Promise.allSettled([
-      gws.fetchPrimaryCalendarEvents(token, 7),
-      gws.fetchClassroomSync(token, ownerId, tasks, profile.timeZone),
-      gws.fetchWhitelistedGmailDigest(token, profile.collegeSenderWhitelist, profile.bankAlertEnabled, emailDigest),
-    ]);
-
-    let anyAuthExpired = false;
-
-    if (calRes.status === 'fulfilled') {
-      setCalendarEvents(calRes.value);
-      setSyncStatus((s) => ({ ...s, calendar: { state: 'ok', lastSyncedAtUtc: nowIso } }));
-    } else {
-      if (calRes.reason instanceof gws.WorkspaceAuthError && calRes.reason.status === 401) anyAuthExpired = true;
-      setSyncStatus((s) => ({
-        ...s,
-        calendar: { state: 'error', errorMessage: calRes.reason?.message || 'Calendar sync failed' },
-      }));
-    }
-
-    if (clsRes.status === 'fulfilled') {
-      setClassroomCourses(clsRes.value.classroomCourses);
-      // Merge non-destructively with existing non-classroom tasks
-      setTasks((prev) => {
-        const byExt = new Map(clsRes.value.mergedTasks.map((t) => [t.externalId!, t]));
-        const kept = prev.filter((t) => !t.externalId || !byExt.has(t.externalId));
-        return [...kept, ...clsRes.value.mergedTasks];
-      });
-      for (const t of clsRes.value.mergedTasks) {
-        void writeFirestoreDoc('tasks', t.id, t as unknown as Record<string, unknown>);
+  const runWorkspaceSync = useCallback(
+    async (opts?: { forceRefresh?: boolean; hiddenIdsOverride?: string[] }) => {
+      const token = getLoadedAccessToken();
+      if (!token) {
+        setHasGoogleToken(false);
+        setTokenExpiredNotice(Boolean(user));
+        setSyncStatus({
+          calendar: { state: 'disconnected' },
+          classroom: { state: 'disconnected' },
+          gmail: { state: 'disconnected' },
+        });
+        return;
       }
-      setSyncStatus((s) => ({ ...s, classroom: { state: 'ok', lastSyncedAtUtc: nowIso } }));
-    } else {
-      if (clsRes.reason instanceof gws.WorkspaceAuthError && clsRes.reason.status === 401) anyAuthExpired = true;
-      setSyncStatus((s) => ({
-        ...s,
-        classroom: { state: 'error', errorMessage: clsRes.reason?.message || 'Classroom sync failed' },
-      }));
-    }
 
-    if (gmailRes.status === 'fulfilled') {
-      setEmailDigest(gmailRes.value);
-      setSyncStatus((s) => ({ ...s, gmail: { state: 'ok', lastSyncedAtUtc: nowIso } }));
-    } else {
-      if (gmailRes.reason instanceof gws.WorkspaceAuthError && gmailRes.reason.status === 401) anyAuthExpired = true;
-      setSyncStatus((s) => ({
-        ...s,
-        gmail: { state: 'error', errorMessage: gmailRes.reason?.message || 'Gmail sync failed' },
-      }));
-    }
+      setSyncStatus({
+        calendar: { state: 'syncing' },
+        classroom: { state: 'syncing' },
+        gmail: { state: 'syncing' },
+      });
 
-    if (anyAuthExpired) {
-      const { fb } = await loadFirebaseRuntime();
-      fb.clearAccessToken();
-      setHasGoogleToken(false);
-      setTokenExpiredNotice(true);
-    }
-  }, [emailDigest, ownerId, profile.bankAlertEnabled, profile.collegeSenderWhitelist, profile.timeZone, tasks, user, writeFirestoreDoc]);
+      const effectiveHiddenIds = opts?.hiddenIdsOverride ?? profile.hiddenClassroomCourseIds ?? [];
+      const hiddenSet = new Set(effectiveHiddenIds);
+      const nowIso = new Date().toISOString();
+      const gws = await import('./googleWorkspace');
+
+      const [calRes, clsRes, gmailRes] = await Promise.allSettled([
+        gws.fetchPrimaryCalendarEvents(token, 7, undefined, { forceRefresh: opts?.forceRefresh }),
+        gws.fetchClassroomSync(token, ownerId, tasks, profile.timeZone, {
+          forceRefresh: opts?.forceRefresh,
+          hiddenCourseIds: effectiveHiddenIds,
+        }),
+        gws.fetchWhitelistedGmailDigest(
+          token,
+          profile.collegeSenderWhitelist,
+          profile.bankAlertEnabled,
+          emailDigest,
+          { forceRefresh: opts?.forceRefresh }
+        ),
+      ]);
+
+      let anyAuthExpired = false;
+
+      if (calRes.status === 'fulfilled') {
+        setCalendarEvents(calRes.value);
+        setSyncStatus((s) => ({ ...s, calendar: { state: 'ok', lastSyncedAtUtc: nowIso } }));
+      } else {
+        if (calRes.reason instanceof gws.WorkspaceAuthError && calRes.reason.status === 401) anyAuthExpired = true;
+        setSyncStatus((s) => ({
+          ...s,
+          calendar: { state: 'error', errorMessage: calRes.reason?.message || 'Calendar sync failed' },
+        }));
+      }
+
+      if (clsRes.status === 'fulfilled') {
+        const activeVisibleIds = new Set(
+          clsRes.value.classroomCourses.map((c) => c.id).filter((id) => !hiddenSet.has(id))
+        );
+        setClassroomCourses(clsRes.value.classroomCourses);
+        setClassroomAnnouncements(
+          clsRes.value.announcements.filter((ann) => activeVisibleIds.has(ann.courseId))
+        );
+        // Merge Classroom tasks and drop archived/hidden Classroom items cleanly
+        setTasks((prev) => {
+          const byExt = new Map(clsRes.value.mergedTasks.map((t) => [t.externalId!, t]));
+          const kept = prev.filter((t) => {
+            if (t.externalId && byExt.has(t.externalId)) return false;
+            const isClassroom = t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'));
+            if (isClassroom) {
+              const cid = extractTaskClassroomCourseId(t);
+              if (cid && !activeVisibleIds.has(cid)) return false;
+            }
+            return true;
+          });
+          return [...kept, ...clsRes.value.mergedTasks];
+        });
+        for (const t of clsRes.value.mergedTasks) {
+          void writeFirestoreDoc('tasks', t.id, t as unknown as Record<string, unknown>);
+        }
+        setSyncStatus((s) => ({ ...s, classroom: { state: 'ok', lastSyncedAtUtc: nowIso } }));
+      } else {
+        if (clsRes.reason instanceof gws.WorkspaceAuthError && clsRes.reason.status === 401) anyAuthExpired = true;
+        setSyncStatus((s) => ({
+          ...s,
+          classroom: { state: 'error', errorMessage: clsRes.reason?.message || 'Classroom sync failed' },
+        }));
+      }
+
+      if (gmailRes.status === 'fulfilled') {
+        setEmailDigest(gmailRes.value);
+        setSyncStatus((s) => ({ ...s, gmail: { state: 'ok', lastSyncedAtUtc: nowIso } }));
+      } else {
+        if (gmailRes.reason instanceof gws.WorkspaceAuthError && gmailRes.reason.status === 401) anyAuthExpired = true;
+        setSyncStatus((s) => ({
+          ...s,
+          gmail: { state: 'error', errorMessage: gmailRes.reason?.message || 'Gmail sync failed' },
+        }));
+      }
+
+      if (anyAuthExpired) {
+        const { fb } = await loadFirebaseRuntime();
+        fb.clearAccessToken();
+        setHasGoogleToken(false);
+        setTokenExpiredNotice(true);
+      }
+    },
+    [
+      emailDigest,
+      ownerId,
+      profile.bankAlertEnabled,
+      profile.collegeSenderWhitelist,
+      profile.hiddenClassroomCourseIds,
+      profile.timeZone,
+      tasks,
+      user,
+      writeFirestoreDoc,
+    ]
+  );
+
+  const syncGoogleWorkspace = useCallback(async () => {
+    await runWorkspaceSync();
+  }, [runWorkspaceSync]);
+
+  const refreshClassroomSync = useCallback(async () => {
+    await runWorkspaceSync({ forceRefresh: true });
+  }, [runWorkspaceSync]);
 
   const signInWithGoogle = useCallback(async () => {
     setIsSigningIn(true);
@@ -1596,6 +1663,27 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await dispatchAction('profile.update', { patch });
     },
     [dispatchAction]
+  );
+
+  const updateHiddenClassroomCourses = useCallback(
+    async (hiddenIds: string[]) => {
+      const cleanHidden = Array.from(new Set(hiddenIds.map((x) => x.trim()).filter(Boolean)));
+      await updateProfile({ hiddenClassroomCourseIds: cleanHidden });
+      const hiddenSet = new Set(cleanHidden);
+      setClassroomAnnouncements((prev) => prev.filter((ann) => !hiddenSet.has(ann.courseId)));
+      setTasks((prev) =>
+        prev.filter((t) => {
+          const isClassroom = t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'));
+          if (!isClassroom) return true;
+          const cid = extractTaskClassroomCourseId(t);
+          return !cid || !hiddenSet.has(cid);
+        })
+      );
+      if (getLoadedAccessToken()) {
+        void runWorkspaceSync({ forceRefresh: true, hiddenIdsOverride: cleanHidden });
+      }
+    },
+    [runWorkspaceSync, updateProfile]
   );
 
   const updateAcademicTerm = useCallback(
@@ -3357,6 +3445,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setProcessedPaymentEmailIds([]);
       setGmailAccessError(null);
       setClassroomCourses([]);
+      setClassroomAnnouncements([]);
       setCommandHistory([]);
       setStudyBlocks([]);
       setFocusSessions([]);
@@ -3412,6 +3501,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     isPullingEmails,
     isScanningBankAlerts,
     classroomCourses,
+    classroomAnnouncements,
     pendingShortcutExtracts,
     studyBlocks,
     focusSessions,
@@ -3448,6 +3538,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     signInWithGoogle,
     signOutUser,
     syncGoogleWorkspace,
+    refreshClassroomSync,
+    updateHiddenClassroomCourses,
     getServerAuthHeaders,
     updateProfile,
     updateAcademicTerm,

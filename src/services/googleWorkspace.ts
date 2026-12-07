@@ -14,6 +14,7 @@ import { isGoogleCalendarWritesEnabled } from '../lib/featureFlags';
 import { normalizeGoogleCalendarEvent } from '../lib/semesterCalendar';
 import {
   SCHEMA_VERSION,
+  type ClassroomAnnouncement,
   type ClassroomSubmissionState,
   type CollegeEmailDigestItem,
   type Course,
@@ -331,7 +332,24 @@ export interface ClassroomCourseSummary {
 export interface ClassroomSyncOutput {
   classroomCourses: ClassroomCourseSummary[];
   mergedTasks: TaskItem[];
-  announcements: Array<{ id: string; courseName: string; text: string; updateTime: string }>;
+  announcements: ClassroomAnnouncement[];
+}
+
+async function fetchClassroomPages<TPage extends { nextPageToken?: string }>(
+  buildUrl: (pageToken?: string) => string,
+  accessToken: string,
+  fetchFn: typeof fetch,
+  maxPages = 4
+): Promise<TPage[]> {
+  const pages: TPage[] = [];
+  let pageToken: string | undefined;
+  for (let i = 0; i < maxPages; i += 1) {
+    const res = await gFetch<TPage>(buildUrl(pageToken), accessToken, undefined, fetchFn);
+    pages.push(res);
+    if (!res.nextPageToken) break;
+    pageToken = res.nextPageToken;
+  }
+  return pages;
 }
 
 export async function fetchClassroomSync(
@@ -339,31 +357,50 @@ export async function fetchClassroomSync(
   ownerId: string,
   existingTasks: TaskItem[],
   timeZone: string = DEFAULT_TIMEZONE,
-  opts?: { forceRefresh?: boolean; nowMs?: number; fetchFn?: typeof fetch }
+  opts?: { forceRefresh?: boolean; nowMs?: number; fetchFn?: typeof fetch; hiddenCourseIds?: string[] }
 ): Promise<ClassroomSyncOutput> {
   const nowMs = opts?.nowMs ?? Date.now();
   const fetchFn = opts?.fetchFn ?? fetch;
-  const cacheKey = `gclassroom:${ownerId}:${timeZone}`;
+  const hiddenSorted = Array.from(new Set((opts?.hiddenCourseIds ?? []).map((id) => id.trim()).filter(Boolean))).sort();
+  const hiddenSet = new Set(hiddenSorted);
+  const cacheKey = hiddenSorted.length > 0
+    ? `gclassroom:${ownerId}:${timeZone}:${hiddenSorted.join(',')}`
+    : `gclassroom:${ownerId}:${timeZone}`;
 
   if (!opts?.forceRefresh) {
     const cached = getCached<ClassroomSyncOutput>(cacheKey, nowMs);
     if (cached) return cached;
   }
 
-  const coursesRes = await gFetch<{
+  // Strictly fetch ACTIVE classes only (never ARCHIVED, PROVISIONED, DECLINED, SUSPENDED)
+  const coursePages = await fetchClassroomPages<{
     courses?: Array<{ id: string; name: string; section?: string; courseState?: string }>;
+    nextPageToken?: string;
   }>(
-    'https://classroom.googleapis.com/v1/courses?courseStates=ACTIVE&pageSize=25&fields=courses(id,name,section)',
+    (pageToken) => {
+      const qs = new URLSearchParams({
+        courseStates: 'ACTIVE',
+        pageSize: '100',
+        fields: 'courses(id,name,section,courseState),nextPageToken',
+      });
+      if (pageToken) qs.set('pageToken', pageToken);
+      return `https://classroom.googleapis.com/v1/courses?${qs.toString()}`;
+    },
     accessToken,
-    undefined,
-    fetchFn
+    fetchFn,
+    5
   );
 
-  const classroomCourses: ClassroomCourseSummary[] = (coursesRes.courses ?? []).map((c) => ({
-    id: c.id,
-    name: c.name,
-    section: c.section,
-  }));
+  const classroomCourses: ClassroomCourseSummary[] = coursePages
+    .flatMap((p) => p.courses ?? [])
+    .filter((c) => !c.courseState || c.courseState === 'ACTIVE')
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      section: c.section,
+    }));
+
+  const visibleCourses = classroomCourses.filter((c) => !hiddenSet.has(c.id)).slice(0, 40);
 
   const nowIso = new Date(nowMs).toISOString();
   const existingByExternalId = new Map(
@@ -371,108 +408,139 @@ export async function fetchClassroomSync(
   );
 
   const mergedTasks: TaskItem[] = [];
-  const announcements: Array<{ id: string; courseName: string; text: string; updateTime: string }> = [];
+  const announcements: ClassroomAnnouncement[] = [];
 
-  await Promise.allSettled(
-    classroomCourses.slice(0, 12).map(async (course) => {
-      const [cwRes, subRes, annRes] = await Promise.allSettled([
-        gFetch<{
-          courseWork?: Array<{
-            id: string;
-            title: string;
-            description?: string;
-            dueDate?: { year?: number; month?: number; day?: number };
-            dueTime?: { hours?: number; minutes?: number };
-            maxPoints?: number;
-          }>;
-        }>(
-          `https://classroom.googleapis.com/v1/courses/${encodeURIComponent(course.id)}/courseWork?pageSize=25&fields=courseWork(id,title,description,dueDate,dueTime,maxPoints)`,
-          accessToken,
-          undefined,
-          fetchFn
-        ),
-        gFetch<{
-          studentSubmissions?: Array<{
-            courseWorkId: string;
-            state?: ClassroomSubmissionState;
-          }>;
-        }>(
-          `https://classroom.googleapis.com/v1/courses/${encodeURIComponent(course.id)}/courseWork/-/studentSubmissions?userId=me&pageSize=40&fields=studentSubmissions(courseWorkId,state)`,
-          accessToken,
-          undefined,
-          fetchFn
-        ),
-        gFetch<{
-          announcements?: Array<{ id: string; text?: string; updateTime?: string }>;
-        }>(
-          `https://classroom.googleapis.com/v1/courses/${encodeURIComponent(course.id)}/announcements?pageSize=5&fields=announcements(id,text,updateTime)`,
-          accessToken,
-          undefined,
-          fetchFn
-        ),
-      ]);
+  // Process visible ACTIVE courses in bounded batches of 6 so large active lists never get truncated
+  for (let i = 0; i < visibleCourses.length; i += 6) {
+    const batch = visibleCourses.slice(i, i + 6);
+    await Promise.allSettled(
+      batch.map(async (course) => {
+        const courseEncoded = encodeURIComponent(course.id);
+        const [cwRes, subRes, annRes] = await Promise.allSettled([
+          fetchClassroomPages<{
+            courseWork?: Array<{
+              id: string;
+              title: string;
+              description?: string;
+              dueDate?: { year?: number; month?: number; day?: number };
+              dueTime?: { hours?: number; minutes?: number };
+              maxPoints?: number;
+            }>;
+            nextPageToken?: string;
+          }>(
+            (pageToken) => {
+              const qs = new URLSearchParams({
+                pageSize: '100',
+                fields: 'courseWork(id,title,description,dueDate,dueTime,maxPoints),nextPageToken',
+              });
+              if (pageToken) qs.set('pageToken', pageToken);
+              return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/courseWork?${qs.toString()}`;
+            },
+            accessToken,
+            fetchFn,
+            3
+          ),
+          fetchClassroomPages<{
+            studentSubmissions?: Array<{
+              courseWorkId: string;
+              state?: ClassroomSubmissionState;
+            }>;
+            nextPageToken?: string;
+          }>(
+            (pageToken) => {
+              const qs = new URLSearchParams({
+                userId: 'me',
+                pageSize: '100',
+                fields: 'studentSubmissions(courseWorkId,state),nextPageToken',
+              });
+              if (pageToken) qs.set('pageToken', pageToken);
+              return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/courseWork/-/studentSubmissions?${qs.toString()}`;
+            },
+            accessToken,
+            fetchFn,
+            3
+          ),
+          gFetch<{
+            announcements?: Array<{ id: string; text?: string; updateTime?: string; alternateLink?: string }>;
+          }>(
+            `https://classroom.googleapis.com/v1/courses/${courseEncoded}/announcements?pageSize=15&fields=announcements(id,text,updateTime,alternateLink)`,
+            accessToken,
+            undefined,
+            fetchFn
+          ),
+        ]);
 
-      const subByCwId = new Map<string, ClassroomSubmissionState>();
-      if (subRes.status === 'fulfilled') {
-        for (const s of subRes.value.studentSubmissions ?? []) {
-          if (s.state) subByCwId.set(s.courseWorkId, s.state);
-        }
-      }
-
-      if (cwRes.status === 'fulfilled') {
-        for (const cw of cwRes.value.courseWork ?? []) {
-          const extId = `classroom_${course.id}_${cw.id}`;
-          const prev = existingByExternalId.get(extId);
-          const { dueAtUtc, hasDueTime } = convertClassroomDueDate(
-            { dueDate: cw.dueDate, dueTime: cw.dueTime },
-            timeZone
-          );
-          const subState = subByCwId.get(cw.id);
-          const isSubmitted = subState === 'TURNED_IN' || subState === 'RETURNED';
-
-          mergedTasks.push({
-            ownerId,
-            id: prev?.id ?? `task_gc_${cw.id}`,
-            externalId: extId,
-            classroomSubmissionState: subState,
-            calendarEventId: prev?.calendarEventId,
-            title: cw.title || 'Classroom Assignment',
-            notes: prev?.notes ?? (cw.description ? cw.description.slice(0, 1500) : undefined),
-            source: 'classroom',
-            courseId: prev?.courseId,
-            subjectLabel: prev?.subjectLabel ?? course.name,
-            dueAtUtc,
-            hasDueTime,
-            remindAtUtc: prev?.remindAtUtc,
-            weightPct: prev?.weightPct ?? null,
-            effort: prev?.effort ?? 'medium',
-            completed: prev?.completed || isSubmitted,
-            archived: prev?.archived ?? false,
-            subtasksById: prev?.subtasksById ?? {},
-            firstSeenAt: prev?.firstSeenAt ?? nowIso,
-            openedAt: prev?.openedAt ?? null,
-            lastSyncedAt: nowIso,
-            updatedAtUtc: nowIso,
-            isSample: false,
-            schemaVersion: SCHEMA_VERSION,
-          });
-        }
-      }
-
-      if (annRes.status === 'fulfilled') {
-        for (const ann of annRes.value.announcements ?? []) {
-          if (ann.text) {
-            announcements.push({
-              id: ann.id,
-              courseName: course.name,
-              text: ann.text.slice(0, 400),
-              updateTime: ann.updateTime || nowIso,
-            });
+        const subByCwId = new Map<string, ClassroomSubmissionState>();
+        if (subRes.status === 'fulfilled') {
+          for (const page of subRes.value) {
+            for (const s of page.studentSubmissions ?? []) {
+              if (s.state) subByCwId.set(s.courseWorkId, s.state);
+            }
           }
         }
-      }
-    })
-  );
+
+        if (cwRes.status === 'fulfilled') {
+          for (const page of cwRes.value) {
+            for (const cw of page.courseWork ?? []) {
+              const extId = `classroom_${course.id}_${cw.id}`;
+              const prev = existingByExternalId.get(extId);
+              const { dueAtUtc, hasDueTime } = convertClassroomDueDate(
+                { dueDate: cw.dueDate, dueTime: cw.dueTime },
+                timeZone
+              );
+              const subState = subByCwId.get(cw.id);
+              const isSubmitted = subState === 'TURNED_IN' || subState === 'RETURNED';
+
+              mergedTasks.push({
+                ownerId,
+                id: prev?.id ?? `task_gc_${cw.id}`,
+                externalId: extId,
+                classroomCourseId: course.id,
+                classroomSubmissionState: subState,
+                calendarEventId: prev?.calendarEventId,
+                title: cw.title || 'Classroom Assignment',
+                notes: prev?.notes ?? (cw.description ? cw.description.slice(0, 1500) : undefined),
+                source: 'classroom',
+                courseId: prev?.courseId,
+                subjectLabel: course.name,
+                dueAtUtc,
+                hasDueTime,
+                remindAtUtc: prev?.remindAtUtc,
+                weightPct: prev?.weightPct ?? null,
+                effort: prev?.effort ?? 'medium',
+                completed: isSubmitted || (prev?.completed ?? false),
+                archived: prev?.archived ?? false,
+                subtasksById: prev?.subtasksById ?? {},
+                firstSeenAt: prev?.firstSeenAt ?? nowIso,
+                openedAt: prev?.openedAt ?? null,
+                lastSyncedAt: nowIso,
+                updatedAtUtc: nowIso,
+                isSample: false,
+                schemaVersion: SCHEMA_VERSION,
+              });
+            }
+          }
+        }
+
+        if (annRes.status === 'fulfilled') {
+          for (const ann of annRes.value.announcements ?? []) {
+            if (ann.text) {
+              announcements.push({
+                id: ann.id,
+                courseId: course.id,
+                courseName: course.name,
+                text: ann.text.slice(0, 800),
+                updateTime: ann.updateTime || nowIso,
+                alternateLink: ann.alternateLink,
+              });
+            }
+          }
+        }
+      })
+    );
+  }
+
+  announcements.sort((a, b) => Date.parse(b.updateTime) - Date.parse(a.updateTime));
 
   const output: ClassroomSyncOutput = { classroomCourses, mergedTasks, announcements };
   setCached(cacheKey, output, GOOGLE_CLASSROOM_CACHE_TTL_MS, nowMs);
