@@ -37,12 +37,26 @@ if (typeof window !== 'undefined') {
   setPersistence(auth, browserLocalPersistence).catch(() => {});
 }
 
-const configWithDb = firebaseConfig as typeof firebaseConfig & { firestoreDatabaseId?: string };
-const hasConfiguredFirestoreDb = Boolean(configWithDb.firestoreDatabaseId);
+export function resolveFirestoreConfig(config: {
+  projectId?: string;
+  firestoreDatabaseId?: string;
+}): { isAvailable: boolean; databaseId: string } {
+  const hasProject = Boolean((config.projectId || '').trim());
+  const configuredDb = (config.firestoreDatabaseId || '').trim();
+  return {
+    isAvailable: hasProject,
+    databaseId: configuredDb || '(default)',
+  };
+}
+
+const firestoreResolved = resolveFirestoreConfig(
+  firebaseConfig as typeof firebaseConfig & { firestoreDatabaseId?: string }
+);
 
 // Local-first IndexedDB cache for instant hydration and offline reads (no wasted boot probe!)
 function initCachedFirestore(): Firestore {
-  const databaseId = hasConfiguredFirestoreDb ? configWithDb.firestoreDatabaseId : undefined;
+  const databaseId =
+    firestoreResolved.databaseId === '(default)' ? undefined : firestoreResolved.databaseId;
   try {
     if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') {
       return initializeFirestore(
@@ -63,8 +77,8 @@ function initCachedFirestore(): Firestore {
 
 export const db: Firestore = initCachedFirestore();
 
-// Enabled whenever a Firestore database ID is present in firebase-applet-config.json (0 wasted network probes on boot)
-export const isFirestoreAvailable = hasConfiguredFirestoreDb;
+// Enabled whenever projectId is present in firebase-applet-config.json; missing firestoreDatabaseId defaults to '(default)' (matching server.ts)
+export const isFirestoreAvailable = firestoreResolved.isAvailable;
 
 export enum OperationType {
   CREATE = 'create',

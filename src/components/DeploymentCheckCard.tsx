@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Globe, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 import type { DeploymentCheckResponse } from '../lib/deploymentCheck';
+import { loadFirebaseRuntime } from '../services/firebaseLoader';
 
 const ENV_ROWS: Array<{
   key: keyof DeploymentCheckResponse['env'];
@@ -36,6 +37,7 @@ const ENV_ROWS: Array<{
 
 export const DeploymentCheckCard: React.FC = () => {
   const [data, setData] = useState<DeploymentCheckResponse | null>(null);
+  const [clientFirestoreAvailable, setClientFirestoreAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +58,9 @@ export const DeploymentCheckCard: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
+      void loadFirebaseRuntime()
+        .then(({ fb }) => setClientFirestoreAvailable(fb.isFirestoreAvailable))
+        .catch(() => setClientFirestoreAvailable(false));
       const res = await fetch('/api/deployment-check', { cache: 'no-store' });
       if (!res.ok) {
         throw new Error(`Deployment check returned HTTP ${res.status}`);
@@ -129,6 +134,41 @@ export const DeploymentCheckCard: React.FC = () => {
       )}
 
       {/* Server Environment Booleans + Firestore Probe */}
+      {clientFirestoreAvailable !== null && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2.5 text-xs">
+          <div className="min-w-0">
+            <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              Firestore (client) available
+            </div>
+            <div className="text-[#6B7280] dark:text-[#94A3B8]">
+              {clientFirestoreAvailable
+                ? 'Client Firebase SDK configured for Firestore sync.'
+                : 'Client Firestore disabled (missing Firebase projectId/config).'}
+            </div>
+          </div>
+          <span
+            data-testid="deployment-client-firestore-status"
+            className={`inline-flex items-center gap-1 font-semibold shrink-0 ${
+              clientFirestoreAvailable
+                ? 'text-[#15803D] dark:text-[#34D399]'
+                : 'text-[#B91C1C] dark:text-[#F87171]'
+            }`}
+          >
+            {clientFirestoreAvailable ? (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Yes</span>
+              </>
+            ) : (
+              <>
+                <XCircle className="w-4 h-4" />
+                <span>No</span>
+              </>
+            )}
+          </span>
+        </div>
+      )}
+
       {data && (
         <div className="space-y-2" data-testid="deployment-check-results">
           <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2.5 text-xs">
