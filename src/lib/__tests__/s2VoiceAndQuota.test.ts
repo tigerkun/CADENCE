@@ -286,6 +286,59 @@ describe('Adjustment #1 — Persistent Firestore Daily AI Call Counter', () => {
     assert.equal(missingHealth.shortcutFirestoreReady, false);
     assert.equal(missingHealth.probeStatus, 'no_credentials');
   });
+
+  it('prefers server OAuth2 token over Firebase ID token when server credentials are available (fixes production beginTransaction 403)', async () => {
+    const mockFs = createMockFirestoreRestFetch();
+    const seenAuthHeaders: string[] = [];
+    const quota = createPersistentDailyAiQuota({
+      projectId: 'test-proj',
+      dailyCap: 10,
+      defaultOwnerUid: 'owner_1',
+      firestoreBaseUrl: 'https://mock.firestore.local',
+      getServerAuthToken: async () => 'sa_oauth2_token',
+      fetchImpl: async (input, init) => {
+        const auth = (init?.headers as Record<string, string> | undefined)?.Authorization || '';
+        seenAuthHeaders.push(auth);
+        if (String(input).endsWith(':beginTransaction') && auth === 'Bearer firebase_id_token') {
+          return new Response(JSON.stringify({ error: { code: 403, message: 'PERMISSION_DENIED' } }), {
+            status: 403,
+          });
+        }
+        return mockFs.fetchImpl(input, init);
+      },
+    });
+
+    const dayMs = Date.parse('2026-12-07T14:50:00.000Z');
+    const res = await quota.consume({ uid: 'owner_1', idToken: 'firebase_id_token', authVia: 'firebase' }, dayMs);
+    assert.equal(res.allowed, true);
+    assert.equal(res.usedToday, 1);
+    assert.equal(res.source, 'firestore');
+    assert.equal(seenAuthHeaders[0], 'Bearer sa_oauth2_token');
+
+    const status = await quota.getStatus({ uid: 'owner_1', idToken: 'firebase_id_token', authVia: 'firebase' }, dayMs);
+    assert.equal(status.usedToday, 1);
+    assert.equal(status.source, 'firestore');
+  });
+
+  it('falls back to Firebase ID token when configured server token resolver returns null', async () => {
+    const mockFs = createMockFirestoreRestFetch();
+    const quota = createPersistentDailyAiQuota({
+      projectId: 'test-proj',
+      dailyCap: 10,
+      defaultOwnerUid: 'owner_1',
+      firestoreBaseUrl: 'https://mock.firestore.local',
+      getServerAuthToken: async () => null,
+      fetchImpl: mockFs.fetchImpl,
+    });
+
+    const res = await quota.consume(
+      { uid: 'owner_1', idToken: 'firebase_id_token', authVia: 'firebase' },
+      Date.parse('2026-12-07T14:50:00.000Z')
+    );
+    assert.equal(res.allowed, true);
+    assert.equal(res.usedToday, 1);
+    assert.equal(res.source, 'firestore');
+  });
 });
 
 describe('Spike (a) — iOS Safari Audio MIME Normalization & Fallback Guards', () => {
