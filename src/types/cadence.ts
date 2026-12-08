@@ -973,3 +973,93 @@ export interface LectureRecap {
 }
 
 
+
+// ---------------------------------------------------------------------------
+// Phase B: bounded Firestore-backed Google sync (mail, classroomPosts, syncState)
+// ---------------------------------------------------------------------------
+
+export type SyncSourceKind = 'gmail' | 'classroom' | 'calendar';
+
+/**
+ * Resumable cursor for one sync source. Stored under users/{uid}/syncState/doc.
+ * `historyId` is the Gmail historyId watermark; `watermarkIso` is the
+ * updateTime/creationTime high-water mark for Classroom; `pageToken` lets a
+ * capped run resume mid-pagination instead of restarting.
+ */
+export interface SyncCursor {
+  historyId?: string;
+  watermarkIso?: string;
+  pageToken?: string | null;
+  /** True once a full (non-incremental) pass has completed for this source. */
+  backfillComplete?: boolean;
+  lastSyncStartedAtUtc?: string;
+  lastSyncCompletedAtUtc?: string;
+  /** Consecutive failure count; drives exponential backoff. */
+  failCount: number;
+  backoffUntilUtc?: string;
+  lastError?: string;
+}
+
+export type SyncRunMode = 'backfill' | 'incremental' | 'resume';
+
+export interface SyncStateDoc {
+  ownerId: string;
+  /** Keyed by source: 'gmail', 'calendar', or `classroom:${courseId}`. */
+  cursors: Record<string, SyncCursor>;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+/** One stored Gmail message under users/{uid}/mail/{gmailMessageId}. */
+export interface MailMessageDoc {
+  ownerId: string;
+  /** Gmail message id (doc id). */
+  id: string;
+  threadId?: string;
+  from: string;
+  fromEmail?: string;
+  fromDomain?: string;
+  subject: string;
+  snippet: string;
+  receivedAtUtc: string;
+  labelIds: string[];
+  /** Whitelisted / college-domain / professor senders only. */
+  whitelisted: boolean;
+  senderCategory: CollegeEmailDigestItem['senderCategory'];
+  bulkSkippedReason?: string;
+  /** B3: rules-vs-AI classification outcome. */
+  classification?: 'rule' | 'ai' | 'skipped';
+  classificationReason?: string;
+  /** B4: set when the user opens the message in the Mail screen. */
+  openedAtUtc?: string;
+  /** Soft-deleted upstream (trashed/archived out of query) — kept for audit. */
+  removedAtUtc?: string;
+  firstSeenAtUtc: string;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
+
+/** One stored Classroom stream item under users/{uid}/classroomPosts/{id}. */
+export interface ClassroomPostDoc {
+  ownerId: string;
+  /** `${courseId}:${announcementId}` or coursework id — doc id. */
+  id: string;
+  courseId: string;
+  courseName: string;
+  kind: 'announcement' | 'courseWork';
+  text: string;
+  title?: string;
+  dueDate?: string;
+  maxPoints?: number;
+  creationTime?: string;
+  updateTime: string;
+  alternateLink?: string;
+  topicId?: string;
+  materials?: ClassroomAnnouncement['materials'];
+  /** Submission state for coursework, when known. */
+  submissionState?: ClassroomSubmissionState;
+  removedAtUtc?: string;
+  firstSeenAtUtc: string;
+  updatedAtUtc: string;
+  schemaVersion: SchemaVersion;
+}
