@@ -1490,6 +1490,23 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           hiddenCourseIds: profile.hiddenClassroomCourseIds ?? [],
         },
       });
+
+      // B3: rules-passed mail gets a bounded AI classification pass.
+      try {
+        const { classifyPendingMailDocs } = await import('./mailClassifier');
+        const { writeDocsBatch } = await import('./syncFirestore');
+        await classifyPendingMailDocs({
+          ownerId: user.uid,
+          timeZone: profile.timeZone,
+          courses,
+          deps: {
+            getAuthHeaders: getServerAuthHeaders,
+            writeDocs: (uid, docs) => writeDocsBatch(uid, 'mail', docs),
+          },
+        });
+      } catch {
+        // Classification is best-effort; docs stay 'rule' and retry next run.
+      }
     } catch {
       // Sync failures are captured in syncState cursors; UI surfaces them via syncStateDoc.
     } finally {
@@ -1498,6 +1515,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [
     courses,
+    getServerAuthHeaders,
     profile.bankAlertEnabled,
     profile.bankSenderWhitelist,
     profile.collegeSenderWhitelist,
@@ -1508,6 +1526,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     profile.emailIncludeUpdates,
     profile.hiddenClassroomCourseIds,
     profile.selectedClassroomCourseIds,
+    profile.timeZone,
     profile.whitelistSeedVersion,
     refreshBoundedSyncData,
     user,

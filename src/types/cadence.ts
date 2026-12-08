@@ -1034,6 +1034,11 @@ export interface MailMessageDoc {
   /** B3: rules-vs-AI classification outcome. */
   classification?: 'rule' | 'ai' | 'skipped';
   classificationReason?: string;
+  /** B3: AI batch verdict (only when classification === 'ai'). */
+  aiCategory?: EmailDigestCategory;
+  aiActionable?: boolean;
+  aiConfidence?: ConfidenceLevel;
+  aiClassifiedAtUtc?: string;
   /** B4: set when the user opens the message in the Mail screen. */
   openedAtUtc?: string;
   /** Soft-deleted upstream (trashed/archived out of query) — kept for audit. */
