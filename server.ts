@@ -1490,7 +1490,7 @@ async function startServer() {
         messageId: sanitizePlainText(String(e?.messageId || `msg_${idx}`), 140),
         from: sanitizePlainText(String(e?.from || ''), 160),
         subject: sanitizePlainText(String(e?.subject || ''), 200),
-        dateUtc: sanitizePlainText(String(e?.dateUtc || ''), 60),
+        dateUtc: sanitizePlainText(String(e?.dateUtc || e?.receivedAtUtc || ''), 60),
         bodyText: sanitizePlainText(String(e?.bodyText || ''), 1600),
       }));
 

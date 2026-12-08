@@ -95,6 +95,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     syncStatus,
     signInWithGoogle,
     syncGoogleWorkspace,
+    syncNow,
     setAttendanceStatus,
     saveTask,
     markTaskOpened,
@@ -338,14 +339,28 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const formatSyncState = (label: string, st: (typeof syncStatus)['calendar']) => {
     if (st.state === 'syncing') return `${label}: syncing…`;
+    if (st.authState === 'api_not_enabled') {
+      return `${label}: API not enabled (${st.apiName || 'Google API'})`;
+    }
+    if (st.authState === 'missing_scope') {
+      return `${label}: missing scope (${st.missingScope || 'read-only'})`;
+    }
+    if (st.authState === 'blocked') return `${label}: blocked`;
+    if (st.authState === 'expired' || (st.state === 'error' && st.authState !== 'cached')) {
+      return `${label}: expired (Refresh Google)`;
+    }
+    if (st.authState === 'cached') return `${label}: cached`;
     if (st.state === 'ok' && st.lastSyncedAtUtc) {
       const mins = Math.max(0, Math.round((now.getTime() - Date.parse(st.lastSyncedAtUtc)) / 60000));
-      return `${label}: ${mins === 0 ? 'just now' : `${mins}m ago`}`;
+      return `${label}: connected · ${mins === 0 ? 'just now' : `${mins}m ago`}`;
     }
     if (st.state === 'error') return `${label}: error`;
     if (user && !hasGoogleToken) return `${label}: cached`;
     return `${label}: not connected`;
   };
+
+  const excludedClassesCount =
+    profile.excludedClassroomCourseIds?.length ?? profile.hiddenClassroomCourseIds?.length ?? 0;
 
   const isAnySyncing =
     syncStatus.calendar.state === 'syncing' ||
@@ -512,15 +527,30 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <span>{formatSyncState('Classroom', syncStatus.classroom)}</span>
             <span aria-hidden="true">·</span>
             <span>{formatSyncState('Gmail', syncStatus.gmail)}</span>
+            {excludedClassesCount > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  data-testid="today-excluded-classes-pill"
+                  onClick={() => onNavigateTab('tasks')}
+                  className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                >
+                  {excludedClassesCount} {excludedClassesCount === 1 ? 'class' : 'classes'} excluded
+                </button>
+              </>
+            )}
             {hasGoogleToken ? (
               <button
                 type="button"
+                data-testid="today-sync-now-btn"
                 disabled={isAnySyncing}
-                onClick={() => void syncGoogleWorkspace()}
+                onClick={() => void syncNow()}
                 className="ml-1 min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 font-medium"
+                title="Bypass 15-min cache and sync Calendar, Classroom & Gmail now"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isAnySyncing ? 'animate-spin' : ''}`} />
-                <span>Refresh</span>
+                <span>Sync now</span>
               </button>
             ) : user ? (
               <button

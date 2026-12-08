@@ -6,8 +6,10 @@ import {
   classifyGmailError,
   isNewsletterOrBulkEmail,
   matchesSenderWhitelist,
+  normalizeEmailDigestDays,
   parseEmailHeaderAddress,
   sanitizePlainText,
+  type EmailDigestDaysWindow,
   type GmailErrorReason,
 } from '../lib/emailDigest';
 import { isGoogleCalendarWritesEnabled } from '../lib/featureFlags';
@@ -15,10 +17,12 @@ import { normalizeGoogleCalendarEvent } from '../lib/semesterCalendar';
 import {
   SCHEMA_VERSION,
   type ClassroomAnnouncement,
+  type ClassroomMaterial,
   type ClassroomSubmissionState,
   type CollegeEmailDigestItem,
   type Course,
   type GoogleCalendarEvent,
+  type SourceAuthState,
   type TaskItem,
 } from '../types/cadence';
 
@@ -61,10 +65,22 @@ function setCached<T>(key: string, value: T, ttlMs: number, nowMs = Date.now()):
 export class WorkspaceAuthError extends Error {
   status: number;
   reason: GmailErrorReason;
-  constructor(message: string, status: number, reason?: GmailErrorReason) {
+  authState: SourceAuthState;
+  apiName?: string;
+  missingScope?: string;
+  constructor(
+    message: string,
+    status: number,
+    reason?: GmailErrorReason,
+    extra?: { authState?: SourceAuthState; apiName?: string; missingScope?: string }
+  ) {
     super(message);
     this.status = status;
     this.reason = reason ?? (status === 401 ? 'token_expired' : 'scope_denied');
+    this.authState =
+      extra?.authState ?? (this.reason === 'token_expired' ? 'expired' : 'missing_scope');
+    this.apiName = extra?.apiName;
+    this.missingScope = extra?.missingScope;
   }
 }
 
@@ -87,7 +103,8 @@ async function gFetch<T>(
   url: string,
   accessToken: string,
   init?: RequestInit,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  serviceName: 'Gmail' | 'Google Classroom' | 'Google Calendar' = 'Gmail'
 ): Promise<T> {
   const res = await fetchFn(url, {
     ...init,
@@ -99,12 +116,16 @@ async function gFetch<T>(
   });
   if (res.status === 401 || res.status === 403) {
     const errText = await res.text().catch(() => '');
-    const classified = classifyGmailError(res.status, errText);
-    throw new WorkspaceAuthError(classified.message, res.status, classified.reason);
+    const classified = classifyGmailError(res.status, errText, serviceName);
+    throw new WorkspaceAuthError(classified.message, res.status, classified.reason, {
+      authState: classified.authState,
+      apiName: classified.apiName,
+      missingScope: classified.missingScope,
+    });
   }
   if (!res.ok) {
     const errText = await res.text().catch(() => res.statusText);
-    throw new Error(`Google API error (${res.status}): ${errText.slice(0, 200)}`);
+    throw new Error(`${serviceName} API error (${res.status}): ${errText.slice(0, 200)}`);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -155,7 +176,8 @@ export async function fetchPrimaryCalendarRange(
     `https://www.googleapis.com/calendar/v3/calendars/primary/events?${query.toString()}`,
     accessToken,
     undefined,
-    params.fetchFn ?? fetch
+    params.fetchFn ?? fetch,
+    'Google Calendar'
   );
 
   const normalized = (data.items ?? [])
@@ -327,24 +349,73 @@ export interface ClassroomCourseSummary {
   id: string;
   name: string;
   section?: string;
+  updateTime?: string;
+  lastActivityUtc?: string;
 }
 
 export interface ClassroomSyncOutput {
   classroomCourses: ClassroomCourseSummary[];
   mergedTasks: TaskItem[];
   announcements: ClassroomAnnouncement[];
+  fromCache?: boolean;
+}
+
+interface RawClassroomMaterial {
+  driveFile?: { driveFile?: { title?: string; alternateLink?: string } };
+  youtubeVideo?: { title?: string; alternateLink?: string };
+  link?: { title?: string; url?: string };
+  form?: { title?: string; formUrl?: string };
+}
+
+function extractClassroomMaterials(raw?: RawClassroomMaterial[]): ClassroomMaterial[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: ClassroomMaterial[] = [];
+  for (const item of raw) {
+    if (item.driveFile?.driveFile) {
+      out.push({
+        kind: 'driveFile',
+        title: item.driveFile.driveFile.title || 'Drive file',
+        url: item.driveFile.driveFile.alternateLink,
+      });
+    } else if (item.youtubeVideo) {
+      out.push({
+        kind: 'youtubeVideo',
+        title: item.youtubeVideo.title || 'YouTube video',
+        url: item.youtubeVideo.alternateLink,
+      });
+    } else if (item.link) {
+      out.push({
+        kind: 'link',
+        title: item.link.title || item.link.url || 'Link',
+        url: item.link.url,
+      });
+    } else if (item.form) {
+      out.push({
+        kind: 'form',
+        title: item.form.title || 'Google Form',
+        url: item.form.formUrl,
+      });
+    }
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 async function fetchClassroomPages<TPage extends { nextPageToken?: string }>(
   buildUrl: (pageToken?: string) => string,
   accessToken: string,
   fetchFn: typeof fetch,
-  maxPages = 4
+  maxPages = 5
 ): Promise<TPage[]> {
   const pages: TPage[] = [];
   let pageToken: string | undefined;
   for (let i = 0; i < maxPages; i += 1) {
-    const res = await gFetch<TPage>(buildUrl(pageToken), accessToken, undefined, fetchFn);
+    const res = await gFetch<TPage>(
+      buildUrl(pageToken),
+      accessToken,
+      undefined,
+      fetchFn,
+      'Google Classroom'
+    );
     pages.push(res);
     if (!res.nextPageToken) break;
     pageToken = res.nextPageToken;
@@ -352,36 +423,58 @@ async function fetchClassroomPages<TPage extends { nextPageToken?: string }>(
   return pages;
 }
 
+const CLASSROOM_ANNOUNCEMENTS_WINDOW_MS = 120 * 24 * 60 * 60 * 1000;
+
 export async function fetchClassroomSync(
   accessToken: string,
   ownerId: string,
   existingTasks: TaskItem[],
   timeZone: string = DEFAULT_TIMEZONE,
-  opts?: { forceRefresh?: boolean; nowMs?: number; fetchFn?: typeof fetch; hiddenCourseIds?: string[] }
+  opts?: {
+    forceRefresh?: boolean;
+    nowMs?: number;
+    fetchFn?: typeof fetch;
+    selectedCourseIds?: string[];
+    hiddenCourseIds?: string[];
+  }
 ): Promise<ClassroomSyncOutput> {
   const nowMs = opts?.nowMs ?? Date.now();
   const fetchFn = opts?.fetchFn ?? fetch;
-  const hiddenSorted = Array.from(new Set((opts?.hiddenCourseIds ?? []).map((id) => id.trim()).filter(Boolean))).sort();
-  const hiddenSet = new Set(hiddenSorted);
-  const cacheKey = hiddenSorted.length > 0
-    ? `gclassroom:${ownerId}:${timeZone}:${hiddenSorted.join(',')}`
-    : `gclassroom:${ownerId}:${timeZone}`;
+  const hasExplicitSelection = Array.isArray(opts?.selectedCourseIds);
+  const selectedSorted = hasExplicitSelection
+    ? Array.from(new Set(opts!.selectedCourseIds!.map((id) => id.trim()).filter(Boolean))).sort()
+    : null;
+  const hiddenSorted = Array.from(
+    new Set((opts?.hiddenCourseIds ?? []).map((id) => id.trim()).filter(Boolean))
+  ).sort();
+  const cacheScopeKey = selectedSorted
+    ? `sel:${selectedSorted.join(',')}`
+    : hiddenSorted.length > 0
+    ? `hid:${hiddenSorted.join(',')}`
+    : 'all';
+  const cacheKey = `gclassroom:${ownerId}:${timeZone}:${cacheScopeKey}`;
 
   if (!opts?.forceRefresh) {
     const cached = getCached<ClassroomSyncOutput>(cacheKey, nowMs);
-    if (cached) return cached;
+    if (cached) return { ...cached, fromCache: true };
   }
 
   // Strictly fetch ACTIVE classes only (never ARCHIVED, PROVISIONED, DECLINED, SUSPENDED)
   const coursePages = await fetchClassroomPages<{
-    courses?: Array<{ id: string; name: string; section?: string; courseState?: string }>;
+    courses?: Array<{
+      id: string;
+      name: string;
+      section?: string;
+      courseState?: string;
+      updateTime?: string;
+    }>;
     nextPageToken?: string;
   }>(
     (pageToken) => {
       const qs = new URLSearchParams({
         courseStates: 'ACTIVE',
         pageSize: '100',
-        fields: 'courses(id,name,section,courseState),nextPageToken',
+        fields: 'courses(id,name,section,courseState,updateTime),nextPageToken',
       });
       if (pageToken) qs.set('pageToken', pageToken);
       return `https://classroom.googleapis.com/v1/courses?${qs.toString()}`;
@@ -398,22 +491,30 @@ export async function fetchClassroomSync(
       id: c.id,
       name: c.name,
       section: c.section,
+      updateTime: c.updateTime,
+      lastActivityUtc: c.updateTime,
     }));
 
-  const visibleCourses = classroomCourses.filter((c) => !hiddenSet.has(c.id)).slice(0, 40);
+  const selectedSet = selectedSorted ? new Set(selectedSorted) : null;
+  const hiddenSet = new Set(hiddenSorted);
+  const targetCourses = selectedSet
+    ? classroomCourses.filter((c) => selectedSet.has(c.id))
+    : classroomCourses.filter((c) => !hiddenSet.has(c.id));
 
   const nowIso = new Date(nowMs).toISOString();
+  const cutoff120dMs = nowMs - CLASSROOM_ANNOUNCEMENTS_WINDOW_MS;
   const existingByExternalId = new Map(
     existingTasks.filter((t) => t.externalId).map((t) => [t.externalId!, t])
   );
 
   const mergedTasks: TaskItem[] = [];
   const announcements: ClassroomAnnouncement[] = [];
+  let firstAuthError: WorkspaceAuthError | null = null;
 
-  // Process visible ACTIVE courses in bounded batches of 6 so large active lists never get truncated
-  for (let i = 0; i < visibleCourses.length; i += 6) {
-    const batch = visibleCourses.slice(i, i + 6);
-    await Promise.allSettled(
+  // Process selected ACTIVE courses in bounded batches of 6 (no 40-course cap)
+  for (let i = 0; i < targetCourses.length; i += 6) {
+    const batch = targetCourses.slice(i, i + 6);
+    await Promise.all(
       batch.map(async (course) => {
         const courseEncoded = encodeURIComponent(course.id);
         const [cwRes, subRes, annRes] = await Promise.allSettled([
@@ -425,25 +526,32 @@ export async function fetchClassroomSync(
               dueDate?: { year?: number; month?: number; day?: number };
               dueTime?: { hours?: number; minutes?: number };
               maxPoints?: number;
+              topicId?: string;
+              alternateLink?: string;
+              updateTime?: string;
+              materials?: RawClassroomMaterial[];
             }>;
             nextPageToken?: string;
           }>(
             (pageToken) => {
               const qs = new URLSearchParams({
                 pageSize: '100',
-                fields: 'courseWork(id,title,description,dueDate,dueTime,maxPoints),nextPageToken',
+                fields:
+                  'courseWork(id,title,description,dueDate,dueTime,maxPoints,topicId,alternateLink,updateTime,materials),nextPageToken',
               });
               if (pageToken) qs.set('pageToken', pageToken);
               return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/courseWork?${qs.toString()}`;
             },
             accessToken,
             fetchFn,
-            3
+            5
           ),
           fetchClassroomPages<{
             studentSubmissions?: Array<{
               courseWorkId: string;
               state?: ClassroomSubmissionState;
+              late?: boolean;
+              assignedGrade?: number;
             }>;
             nextPageToken?: string;
           }>(
@@ -451,30 +559,60 @@ export async function fetchClassroomSync(
               const qs = new URLSearchParams({
                 userId: 'me',
                 pageSize: '100',
-                fields: 'studentSubmissions(courseWorkId,state),nextPageToken',
+                fields: 'studentSubmissions(courseWorkId,state,late,assignedGrade),nextPageToken',
               });
               if (pageToken) qs.set('pageToken', pageToken);
               return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/courseWork/-/studentSubmissions?${qs.toString()}`;
             },
             accessToken,
             fetchFn,
-            3
+            5
           ),
-          gFetch<{
-            announcements?: Array<{ id: string; text?: string; updateTime?: string; alternateLink?: string }>;
+          fetchClassroomPages<{
+            announcements?: Array<{
+              id: string;
+              text?: string;
+              creationTime?: string;
+              updateTime?: string;
+              alternateLink?: string;
+              materials?: RawClassroomMaterial[];
+            }>;
+            nextPageToken?: string;
           }>(
-            `https://classroom.googleapis.com/v1/courses/${courseEncoded}/announcements?pageSize=15&fields=announcements(id,text,updateTime,alternateLink)`,
+            (pageToken) => {
+              const qs = new URLSearchParams({
+                pageSize: '100',
+                fields:
+                  'announcements(id,text,creationTime,updateTime,alternateLink,materials),nextPageToken',
+              });
+              if (pageToken) qs.set('pageToken', pageToken);
+              return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/announcements?${qs.toString()}`;
+            },
             accessToken,
-            undefined,
-            fetchFn
+            fetchFn,
+            5
           ),
         ]);
 
-        const subByCwId = new Map<string, ClassroomSubmissionState>();
+        for (const r of [cwRes, subRes, annRes]) {
+          if (r.status === 'rejected' && r.reason instanceof WorkspaceAuthError && !firstAuthError) {
+            firstAuthError = r.reason;
+          }
+        }
+
+        let latestActivityMs = course.updateTime ? Date.parse(course.updateTime) : 0;
+        const subByCwId = new Map<
+          string,
+          { state?: ClassroomSubmissionState; late?: boolean; assignedGrade?: number | null }
+        >();
         if (subRes.status === 'fulfilled') {
           for (const page of subRes.value) {
             for (const s of page.studentSubmissions ?? []) {
-              if (s.state) subByCwId.set(s.courseWorkId, s.state);
+              subByCwId.set(s.courseWorkId, {
+                state: s.state,
+                late: s.late,
+                assignedGrade: typeof s.assignedGrade === 'number' ? s.assignedGrade : null,
+              });
             }
           }
         }
@@ -482,13 +620,17 @@ export async function fetchClassroomSync(
         if (cwRes.status === 'fulfilled') {
           for (const page of cwRes.value) {
             for (const cw of page.courseWork ?? []) {
+              const cwTs = cw.updateTime ? Date.parse(cw.updateTime) : 0;
+              if (Number.isFinite(cwTs) && cwTs > latestActivityMs) latestActivityMs = cwTs;
+
               const extId = `classroom_${course.id}_${cw.id}`;
               const prev = existingByExternalId.get(extId);
               const { dueAtUtc, hasDueTime } = convertClassroomDueDate(
                 { dueDate: cw.dueDate, dueTime: cw.dueTime },
                 timeZone
               );
-              const subState = subByCwId.get(cw.id);
+              const subInfo = subByCwId.get(cw.id);
+              const subState = subInfo?.state;
               const isSubmitted = subState === 'TURNED_IN' || subState === 'RETURNED';
 
               mergedTasks.push({
@@ -497,6 +639,11 @@ export async function fetchClassroomSync(
                 externalId: extId,
                 classroomCourseId: course.id,
                 classroomSubmissionState: subState,
+                classroomLate: subInfo?.late,
+                classroomAssignedGrade: subInfo?.assignedGrade ?? null,
+                classroomTopicId: cw.topicId,
+                classroomAlternateLink: cw.alternateLink,
+                classroomMaterials: extractClassroomMaterials(cw.materials),
                 calendarEventId: prev?.calendarEventId,
                 title: cw.title || 'Classroom Assignment',
                 notes: prev?.notes ?? (cw.description ? cw.description.slice(0, 1500) : undefined),
@@ -523,36 +670,60 @@ export async function fetchClassroomSync(
         }
 
         if (annRes.status === 'fulfilled') {
-          for (const ann of annRes.value.announcements ?? []) {
-            if (ann.text) {
-              announcements.push({
-                id: ann.id,
-                courseId: course.id,
-                courseName: course.name,
-                text: ann.text.slice(0, 800),
-                updateTime: ann.updateTime || nowIso,
-                alternateLink: ann.alternateLink,
-              });
+          for (const page of annRes.value) {
+            for (const ann of page.announcements ?? []) {
+              const annIso = ann.updateTime || ann.creationTime || nowIso;
+              const annTs = Date.parse(annIso);
+              if (Number.isFinite(annTs) && annTs > latestActivityMs) latestActivityMs = annTs;
+              if (Number.isFinite(annTs) && annTs < cutoff120dMs) continue;
+              const materials = extractClassroomMaterials(ann.materials);
+              if (ann.text || materials) {
+                announcements.push({
+                  id: ann.id,
+                  courseId: course.id,
+                  courseName: course.name,
+                  text: (ann.text || '').slice(0, 2400),
+                  creationTime: ann.creationTime,
+                  updateTime: annIso,
+                  alternateLink: ann.alternateLink,
+                  materials,
+                });
+              }
             }
           }
+        }
+
+        if (latestActivityMs > 0) {
+          course.lastActivityUtc = new Date(latestActivityMs).toISOString();
         }
       })
     );
   }
 
+  if (firstAuthError) {
+    throw firstAuthError;
+  }
+
   announcements.sort((a, b) => Date.parse(b.updateTime) - Date.parse(a.updateTime));
 
-  const output: ClassroomSyncOutput = { classroomCourses, mergedTasks, announcements };
+  const output: ClassroomSyncOutput = {
+    classroomCourses,
+    mergedTasks,
+    announcements,
+    fromCache: false,
+  };
   setCached(cacheKey, output, GOOGLE_CLASSROOM_CACHE_TTL_MS, nowMs);
   return output;
 }
 
-// ---------------- S5a: Privacy-Minimized Read-Only Gmail Pull (15-min TTL, Metadata-First, Newsletter Skip) ----------------
+// ---------------- S5a: Privacy-Minimized Read-Only Gmail Pull (15-min TTL, Metadata-First, Whitelist Override) ----------------
 
 export interface GmailDigestFetchResult {
   items: CollegeEmailDigestItem[];
   skippedNewsletters: number;
   skippedNonWhitelisted: number;
+  resultSizeEstimate: number;
+  fetchedMessageCount: number;
   fromCache: boolean;
 }
 
@@ -561,9 +732,13 @@ export async function fetchGmailDigestHeaders(
   params: {
     whitelist: string[];
     courses?: Course[];
-    daysWindow?: 7 | 14 | 30;
+    daysWindow?: EmailDigestDaysWindow;
     includeBankAlerts?: boolean;
     bankSenders?: string[];
+    includeUpdates?: boolean;
+    includePromotions?: boolean;
+    includeSocial?: boolean;
+    includeSent?: boolean;
     existingDigest?: CollegeEmailDigestItem[];
     forceRefresh?: boolean;
     nowMs?: number;
@@ -573,13 +748,17 @@ export async function fetchGmailDigestHeaders(
 ): Promise<GmailDigestFetchResult> {
   const fetchFn = params.fetchFn ?? fetch;
   const nowMs = params.nowMs ?? Date.now();
-  const daysWindow = params.daysWindow === 7 || params.daysWindow === 30 ? params.daysWindow : 14;
+  const daysWindow = normalizeEmailDigestDays(params.daysWindow);
   const query = buildGmailDigestQuery({
     whitelist: params.whitelist,
     courses: params.courses,
     daysWindow,
     includeBankAlerts: params.includeBankAlerts,
     bankSenders: params.bankSenders,
+    includeUpdates: params.includeUpdates ?? true,
+    includePromotions: params.includePromotions ?? false,
+    includeSocial: params.includeSocial ?? false,
+    includeSent: params.includeSent ?? false,
   });
 
   const cacheKey = `gmail:digest:${daysWindow}:${query}`;
@@ -590,13 +769,43 @@ export async function fetchGmailDigestHeaders(
     }
   }
 
-  const maxResults = Math.max(5, Math.min(30, params.maxResults ?? 20));
-  const listRes = await gFetch<{ messages?: Array<{ id: string }> }>(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${maxResults}&q=${encodeURIComponent(query)}&fields=messages(id)`,
-    accessToken,
-    undefined,
-    fetchFn
-  );
+  const maxMessages = Math.max(20, Math.min(500, params.maxResults ?? 250));
+  const messageIds: string[] = [];
+  let pageToken: string | undefined;
+  let resultSizeEstimate = 0;
+
+  while (messageIds.length < maxMessages) {
+    const pageLimit = Math.min(100, maxMessages - messageIds.length);
+    const qs = new URLSearchParams({
+      maxResults: String(pageLimit),
+      q: query,
+      fields: 'messages(id),nextPageToken,resultSizeEstimate',
+    });
+    if (pageToken) qs.set('pageToken', pageToken);
+    const listRes = await gFetch<{
+      messages?: Array<{ id: string }>;
+      nextPageToken?: string;
+      resultSizeEstimate?: number;
+    }>(
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages?${qs.toString()}`,
+      accessToken,
+      undefined,
+      fetchFn,
+      'Gmail'
+    );
+    if (typeof listRes.resultSizeEstimate === 'number' && resultSizeEstimate === 0) {
+      resultSizeEstimate = listRes.resultSizeEstimate;
+    }
+    for (const m of listRes.messages ?? []) {
+      messageIds.push(m.id);
+    }
+    if (!listRes.nextPageToken || (listRes.messages ?? []).length === 0) break;
+    pageToken = listRes.nextPageToken;
+  }
+
+  if (resultSizeEstimate < messageIds.length) {
+    resultSizeEstimate = messageIds.length;
+  }
 
   const prevById = new Map((params.existingDigest ?? []).map((e) => [e.id, e]));
   const nowIso = new Date(nowMs).toISOString();
@@ -609,81 +818,100 @@ export async function fetchGmailDigestHeaders(
   const metadataFields =
     'format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe&metadataHeaders=Precedence&metadataHeaders=Auto-Submitted&fields=id,snippet,internalDate,payload/headers';
 
-  await Promise.allSettled(
-    (listRes.messages ?? []).slice(0, maxResults).map(async (m) => {
-      const meta = await gFetch<{
-        id: string;
-        snippet?: string;
-        internalDate?: string;
-        payload?: { headers?: Array<{ name: string; value: string }> };
-      }>(
-        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(m.id)}?${metadataFields}`,
-        accessToken,
-        undefined,
-        fetchFn
-      );
+  let firstAuthError: WorkspaceAuthError | null = null;
+  for (let i = 0; i < messageIds.length; i += 15) {
+    const batch = messageIds.slice(i, i + 15);
+    const settled = await Promise.allSettled(
+      batch.map(async (msgId) => {
+        const meta = await gFetch<{
+          id: string;
+          snippet?: string;
+          internalDate?: string;
+          payload?: { headers?: Array<{ name: string; value: string }> };
+        }>(
+          `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(msgId)}?${metadataFields}`,
+          accessToken,
+          undefined,
+          fetchFn,
+          'Gmail'
+        );
 
-      const getH = (n: string) =>
-        meta.payload?.headers?.find((h) => h.name.toLowerCase() === n.toLowerCase())?.value ?? '';
-      const rawFrom = getH('From');
-      const parsedFrom = parseEmailHeaderAddress(rawFrom);
-      const from =
-        parsedFrom.displayName && parsedFrom.email && parsedFrom.displayName !== parsedFrom.email
-          ? `${parsedFrom.displayName} <${parsedFrom.email}>`
-          : parsedFrom.email || parsedFrom.displayName || sanitizePlainText(rawFrom, 180);
-      const subject = sanitizePlainText(getH('Subject'), 220) || '(No subject)';
-      const listUnsubscribe = getH('List-Unsubscribe');
-      const precedence = getH('Precedence');
-      const autoSubmitted = getH('Auto-Submitted');
+        const getH = (n: string) =>
+          meta.payload?.headers?.find((h) => h.name.toLowerCase() === n.toLowerCase())?.value ?? '';
+        const rawFrom = getH('From');
+        const parsedFrom = parseEmailHeaderAddress(rawFrom);
+        const from =
+          parsedFrom.displayName && parsedFrom.email && parsedFrom.displayName !== parsedFrom.email
+            ? `${parsedFrom.displayName} <${parsedFrom.email}>`
+            : parsedFrom.email || parsedFrom.displayName || sanitizePlainText(rawFrom, 180);
+        const subject = sanitizePlainText(getH('Subject'), 220) || '(No subject)';
+        const listUnsubscribe = getH('List-Unsubscribe');
+        const precedence = getH('Precedence');
+        const autoSubmitted = getH('Auto-Submitted');
 
-      // Skip newsletters / bulk mail BEFORE any body fetch or AI call
-      const bulkCheck = isNewsletterOrBulkEmail({
-        from: rawFrom,
-        subject,
-        listUnsubscribe,
-        precedence,
-        autoSubmitted,
-      });
-      if (bulkCheck.skip) {
-        skippedNewsletters += 1;
-        return;
+        // A1: Pass whitelist & courses so whitelisted/college senders NEVER get dropped by bulk heuristics
+        const bulkCheck = isNewsletterOrBulkEmail(
+          {
+            from: rawFrom,
+            subject,
+            listUnsubscribe,
+            precedence,
+            autoSubmitted,
+          },
+          { whitelist: params.whitelist, courses: params.courses }
+        );
+        if (bulkCheck.skip) {
+          skippedNewsletters += 1;
+          return;
+        }
+
+        const senderCategory = classifyEmailSenderCategory(rawFrom, subject);
+        const bankSenderMatch =
+          Boolean(params.includeBankAlerts) &&
+          (senderCategory === 'Bank/UPI' ||
+            matchesSenderWhitelist(rawFrom, params.bankSenders ?? [], []));
+        if (
+          enforceWhitelist &&
+          !bankSenderMatch &&
+          !matchesSenderWhitelist(rawFrom, params.whitelist, params.courses ?? [])
+        ) {
+          skippedNonWhitelisted += 1;
+          return;
+        }
+
+        const prev = prevById.get(meta.id);
+        items.push({
+          id: meta.id,
+          from,
+          senderCategory,
+          subject,
+          dateUtc: meta.internalDate
+            ? new Date(Number(meta.internalDate)).toISOString()
+            : nowIso,
+          snippet: sanitizePlainText(meta.snippet || '', 260),
+          firstSeenAtUtc: prev?.firstSeenAtUtc ?? nowIso,
+          opened: prev?.opened ?? false,
+        });
+      })
+    );
+    for (const s of settled) {
+      if (s.status === 'rejected' && s.reason instanceof WorkspaceAuthError && !firstAuthError) {
+        firstAuthError = s.reason;
       }
+    }
+  }
 
-      const senderCategory = classifyEmailSenderCategory(rawFrom, subject);
-      const bankSenderMatch =
-        Boolean(params.includeBankAlerts) &&
-        (senderCategory === 'Bank/UPI' ||
-          matchesSenderWhitelist(rawFrom, params.bankSenders ?? [], []));
-      if (
-        enforceWhitelist &&
-        !bankSenderMatch &&
-        !matchesSenderWhitelist(rawFrom, params.whitelist, params.courses ?? [])
-      ) {
-        skippedNonWhitelisted += 1;
-        return;
-      }
-
-      const prev = prevById.get(meta.id);
-      items.push({
-        id: meta.id,
-        from,
-        senderCategory,
-        subject,
-        dateUtc: meta.internalDate
-          ? new Date(Number(meta.internalDate)).toISOString()
-          : nowIso,
-        snippet: sanitizePlainText(meta.snippet || '', 260),
-        firstSeenAtUtc: prev?.firstSeenAtUtc ?? nowIso,
-        opened: prev?.opened ?? false,
-      });
-    })
-  );
+  if (firstAuthError && items.length === 0) {
+    throw firstAuthError;
+  }
 
   items.sort((a, b) => Date.parse(b.dateUtc) - Date.parse(a.dateUtc));
   const result: GmailDigestFetchResult = {
     items,
     skippedNewsletters,
     skippedNonWhitelisted,
+    resultSizeEstimate,
+    fetchedMessageCount: messageIds.length,
     fromCache: false,
   };
   setCached(cacheKey, result, GMAIL_DIGEST_CACHE_TTL_MS, nowMs);
@@ -697,8 +925,12 @@ export async function fetchWhitelistedGmailDigest(
   existingDigest: CollegeEmailDigestItem[],
   opts?: {
     courses?: Course[];
-    daysWindow?: 7 | 14 | 30;
+    daysWindow?: EmailDigestDaysWindow;
     bankSenders?: string[];
+    includeUpdates?: boolean;
+    includePromotions?: boolean;
+    includeSocial?: boolean;
+    includeSent?: boolean;
     forceRefresh?: boolean;
     nowMs?: number;
     fetchFn?: typeof fetch;
@@ -710,6 +942,10 @@ export async function fetchWhitelistedGmailDigest(
     daysWindow: opts?.daysWindow,
     includeBankAlerts,
     bankSenders: opts?.bankSenders,
+    includeUpdates: opts?.includeUpdates,
+    includePromotions: opts?.includePromotions,
+    includeSocial: opts?.includeSocial,
+    includeSent: opts?.includeSent,
     existingDigest,
     forceRefresh: opts?.forceRefresh,
     nowMs: opts?.nowMs,

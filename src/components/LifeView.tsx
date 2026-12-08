@@ -119,11 +119,15 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     emailReviewQueue,
     processedEmailIds,
     gmailAccessError,
+    gmailSyncStats,
+    classroomCourses,
+    syncStatus,
     isPullingEmails,
     isScanningBankAlerts,
     signInWithGoogle,
     signOutUser,
     syncGoogleWorkspace,
+    syncNow,
     getServerAuthHeaders,
     updateProfile,
     saveMessSchedule,
@@ -210,6 +214,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
   const [newCatBudgetName, setNewCatBudgetName] = useState('Food & Canteen');
   const [newCatBudgetAmt, setNewCatBudgetAmt] = useState('');
   const [newSettingsFavDish, setNewSettingsFavDish] = useState('');
+  const [showPromoSocialToggles, setShowPromoSocialToggles] = useState(false);
 
   // Budget cycle calculation (S5b: exact cycle range, over-budget state, category budgets & top categories)
   const budgetStatus = useMemo(
@@ -1795,11 +1800,38 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     disabled={isPullingEmails}
                     onClick={() => void pullGmailDigest({ forceRefresh: true })}
                     className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5"
+                    title="Bypass 15-min cache and fetch Gmail headers now"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isPullingEmails ? 'animate-spin' : ''}`} />
-                    <span>{isPullingEmails ? 'Refreshing…' : 'Refresh Digest'}</span>
+                    <span>{isPullingEmails ? 'Syncing…' : 'Sync now'}</span>
                   </button>
                 </div>
+                {(gmailSyncStats || syncStatus.gmail.lastSyncedAtUtc) && (
+                  <div
+                    data-testid="gmail-sync-coverage-bar"
+                    className="px-5 py-2.5 bg-[#F6F7FA] dark:bg-[#0D0F14] border-b border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4B5563] dark:text-[#94A3B8]"
+                  >
+                    {gmailSyncStats ? (
+                      <span>
+                        Gmail reports about <strong>{gmailSyncStats.resultSizeEstimate}</strong> messages in this window; showing{' '}
+                        <strong>{emailDigest.length}</strong>{' '}
+                        <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                          (skipped: {gmailSyncStats.skippedNewsletters} newsletters, {gmailSyncStats.skippedNonWhitelisted} not whitelisted)
+                        </span>
+                      </span>
+                    ) : (
+                      <span>Showing {emailDigest.length} messages</span>
+                    )}
+                    {syncStatus.gmail.lastSyncedAtUtc && (
+                      <span>
+                        Last successful sync:{' '}
+                        {formatUtcForDisplay(syncStatus.gmail.lastSyncedAtUtc, profile.timeZone, {
+                          hasDueTime: true,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {emailReviewQueue.filter((e) => e.status === 'pending').length === 0 ? (
                   <div className="p-6 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
@@ -1850,7 +1882,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                               </div>
                             </div>
                             <a
-                              href={buildGmailMessageUrl(item.messageId)}
+                              href={buildGmailMessageUrl(item.messageId, user?.email)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 shrink-0"
@@ -2060,7 +2092,9 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
 
                 {emailDigest.length === 0 ? (
                   <div className="p-6 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                    {hasGoogleToken
+                    {gmailAccessError
+                      ? gmailAccessError.message
+                      : hasGoogleToken
                       ? 'No recent emails matched your sender whitelist.'
                       : 'Sign in with Google to pull whitelisted college emails.'}
                   </div>
@@ -2082,7 +2116,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                               {formatUtcForDisplay(em.dateUtc, profile.timeZone, { includeTime: false })}
                             </span>
                             <a
-                              href={buildGmailMessageUrl(em.id)}
+                              href={buildGmailMessageUrl(em.id, user?.email)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline"
@@ -2220,16 +2254,16 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   ))}
                 </div>
 
-                {/* Digest Window (7/14/30d), Auto-Refresh & Reset Processed IDs */}
+                {/* Digest Window (7/14/30/60/90d), Category Toggles, Auto-Refresh & Reset Processed IDs */}
                 <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#4B5563] dark:text-[#94A3B8]">Date window</span>
                     <select
                       aria-label="Email digest days window"
-                      value={profile.emailDigestDays ?? 14}
+                      value={profile.emailDigestDays ?? 30}
                       onChange={(e) =>
                         void updateProfile({
-                          emailDigestDays: Number(e.target.value) as 7 | 14 | 30,
+                          emailDigestDays: Number(e.target.value) as 7 | 14 | 30 | 60 | 90,
                         })
                       }
                       className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5"
@@ -2237,7 +2271,66 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       <option value={7}>Last 7 days</option>
                       <option value={14}>Last 14 days</option>
                       <option value={30}>Last 30 days</option>
+                      <option value={60}>Last 60 days</option>
+                      <option value={90}>Last 90 days</option>
                     </select>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={profile.emailIncludeUpdates !== false}
+                      onChange={(e) => void updateProfile({ emailIncludeUpdates: e.target.checked })}
+                      className="w-4 h-4 accent-[#2563EB]"
+                    />
+                    <span>Include Gmail Updates category (recommended)</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile.emailIncludeSent)}
+                      onChange={(e) => void updateProfile({ emailIncludeSent: e.target.checked })}
+                      className="w-4 h-4 accent-[#2563EB]"
+                    />
+                    <span>Include Sent mail</span>
+                  </label>
+
+                  <div className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPromoSocialToggles((v) => !v)}
+                      className="w-full flex items-center justify-between text-left font-medium text-[#4B5563] dark:text-[#94A3B8]"
+                    >
+                      <span>Promotions &amp; Social categories</span>
+                      <span className="text-[11px]">{showPromoSocialToggles ? 'Hide' : 'Show'}</span>
+                    </button>
+                    {showPromoSocialToggles && (
+                      <div className="space-y-1.5 pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                        <label className="flex items-center gap-2 text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(profile.emailIncludePromotions)}
+                            onChange={(e) =>
+                              void updateProfile({ emailIncludePromotions: e.target.checked })
+                            }
+                            className="w-4 h-4 accent-[#2563EB]"
+                          />
+                          <span>Include Promotions</span>
+                        </label>
+                        <label className="flex items-center gap-2 text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(profile.emailIncludeSocial)}
+                            onChange={(e) =>
+                              void updateProfile({ emailIncludeSocial: e.target.checked })
+                            }
+                            className="w-4 h-4 accent-[#2563EB]"
+                          />
+                          <span>Include Social</span>
+                        </label>
+                      </div>
+                    )}
                   </div>
 
                   <label className="flex items-center gap-2 text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
@@ -3157,6 +3250,17 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     >
                       Refresh Google Token
                     </button>
+                    {hasGoogleToken && (
+                      <button
+                        type="button"
+                        data-testid="settings-sync-now-btn"
+                        onClick={() => void syncNow()}
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] text-white font-medium inline-flex items-center gap-1.5"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Sync now</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void signOutUser()}
@@ -3164,6 +3268,31 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     >
                       Sign Out
                     </button>
+                  </div>
+                  <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 space-y-1 text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
+                    <div>
+                      <strong>My current classes:</strong>{' '}
+                      {profile.selectedClassroomCourseIds?.length ?? classroomCourses.length} selected ·{' '}
+                      {profile.excludedClassroomCourseIds?.length ?? profile.hiddenClassroomCourseIds?.length ?? 0} excluded
+                      {!profile.classroomSelectionConfirmed && classroomCourses.length > 0
+                        ? ' (confirm in Tasks → Classes)'
+                        : ''}
+                    </div>
+                    <div>
+                      <strong>Last successful sync:</strong>{' '}
+                      Calendar:{' '}
+                      {syncStatus.calendar.lastSyncedAtUtc
+                        ? formatUtcForDisplay(syncStatus.calendar.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
+                        : 'never'}{' '}
+                      · Classroom:{' '}
+                      {syncStatus.classroom.lastSyncedAtUtc
+                        ? formatUtcForDisplay(syncStatus.classroom.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
+                        : 'never'}{' '}
+                      · Gmail:{' '}
+                      {syncStatus.gmail.lastSyncedAtUtc
+                        ? formatUtcForDisplay(syncStatus.gmail.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
+                        : 'never'}
+                    </div>
                   </div>
                 </div>
               ) : (
