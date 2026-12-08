@@ -100,7 +100,12 @@ export interface UserProfile {
   wakeLockEnabled?: boolean;
   screenTimeGoalMinutes?: number;
   // S5a: Read-Only Gmail Digest & Email-Derived Deadlines
-  emailDigestDays?: 7 | 14 | 30;
+  emailDigestDays?: 7 | 14 | 30 | 60 | 90;
+  emailIncludeUpdates?: boolean; // default true
+  emailIncludePromotions?: boolean; // default false
+  emailIncludeSocial?: boolean; // default false
+  emailIncludeSent?: boolean; // default false
+  whitelistSeedVersion?: number;
   emailAutoRefresh?: boolean;
   emailLastOpenedAtUtc?: string;
   // S5b: Money, Mess & Maps
@@ -115,7 +120,11 @@ export interface UserProfile {
   sleepTimeLocal?: string; // default "23:00"
   gradeScale?: GradeScaleBand[];
   gradeScaleConfirmed?: boolean;
-  // Classroom course visibility filter (user can hide old unarchived courses)
+  // Current-Classes Policy: explicit allowlist replaces denylist
+  selectedClassroomCourseIds?: string[];
+  excludedClassroomCourseIds?: string[];
+  classroomSelectionConfirmed?: boolean;
+  /** @deprecated Migrated into selectedClassroomCourseIds / excludedClassroomCourseIds */
   hiddenClassroomCourseIds?: string[];
   onboardingCompleted: boolean;
   schemaVersion: SchemaVersion;
@@ -244,12 +253,23 @@ export interface Subtask {
   done: boolean;
 }
 
+export interface ClassroomMaterial {
+  title: string;
+  url?: string;
+  kind: 'driveFile' | 'youtubeVideo' | 'link' | 'form';
+}
+
 export interface TaskItem {
   ownerId: string;
   id: string;
   externalId?: string; // Classroom courseWork.id for idempotent sync
   classroomCourseId?: string; // Google Classroom course.id for per-class filtering/hiding
   classroomSubmissionState?: ClassroomSubmissionState;
+  classroomLate?: boolean;
+  classroomAssignedGrade?: number | null;
+  classroomTopicId?: string;
+  classroomAlternateLink?: string;
+  classroomMaterials?: ClassroomMaterial[];
   calendarEventId?: string; // Cadence secondary calendar event ID (B3, A4)
   title: string;
   notes?: string;
@@ -279,8 +299,11 @@ export interface ClassroomAnnouncement {
   courseId: string;
   courseName: string;
   text: string;
+  creationTime?: string;
   updateTime: string;
   alternateLink?: string;
+  topicId?: string;
+  materials?: ClassroomMaterial[];
 }
 
 export type MealType = 'Breakfast' | 'Lunch' | 'Snacks' | 'Dinner';
@@ -538,10 +561,23 @@ export interface EmailReviewItem {
   createdEntityId?: string;
 }
 
+export type SourceAuthState =
+  | 'connected'
+  | 'expired'
+  | 'cached'
+  | 'blocked'
+  | 'api_not_enabled'
+  | 'missing_scope'
+  | 'disconnected';
+
 export interface SourceSyncStatus {
   state: 'idle' | 'syncing' | 'ok' | 'error' | 'disconnected';
+  authState?: SourceAuthState;
   lastSyncedAtUtc?: string;
+  cachedAtUtc?: string;
   errorMessage?: string;
+  apiName?: string;
+  missingScope?: string;
 }
 
 export interface SyncStatusMap {

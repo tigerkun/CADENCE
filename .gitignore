@@ -7,3 +7,9 @@ coverage/
 .env*
 !.env.example
 .cadence-server-data/
+private-fixtures/
+private-fixtures/*.png
+private-fixtures/*.jpg
+private-fixtures/*.jpeg
+private-fixtures/*.webp
+private-fixtures/*.pdf

@@ -12,16 +12,61 @@ import {
   type Course,
   type EmailDigestCategory,
   type EmailReviewItem,
+  type SourceAuthState,
   type TaskItem,
 } from '../types/cadence';
 
 export const MAX_EMAIL_BATCH_SIZE = 10;
 export const GMAIL_DIGEST_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+export const DEFAULT_COLLEGE_DOMAIN = '@vitbhopal.ac.in';
+export const CLASSROOM_NOTIFICATION_SENDER = 'no-reply@classroom.google.com';
+export const DEFAULT_COLLEGE_WHITELIST: string[] = [
+  DEFAULT_COLLEGE_DOMAIN,
+  CLASSROOM_NOTIFICATION_SENDER,
+  'classroom.google.com',
+  '.edu',
+  'examcell',
+  'placement',
+  'dean',
+  'prof',
+];
+export const CURRENT_WHITELIST_SEED_VERSION = 2;
+
+export type EmailDigestDaysWindow = 7 | 14 | 30 | 60 | 90;
+
+export function normalizeEmailDigestDays(raw?: number): EmailDigestDaysWindow {
+  if (raw === 7 || raw === 14 || raw === 30 || raw === 60 || raw === 90) return raw;
+  return 30;
+}
+
+export function ensureDefaultCollegeWhitelist(
+  existing: string[] | undefined,
+  seedVersion?: number
+): { whitelist: string[]; seedVersion: number; changed: boolean } {
+  const base = Array.isArray(existing) ? existing.map((s) => s.trim()).filter(Boolean) : [];
+  if (seedVersion && seedVersion >= CURRENT_WHITELIST_SEED_VERSION && base.length > 0) {
+    return { whitelist: base, seedVersion, changed: false };
+  }
+  const lowerSet = new Set(base.map((x) => x.toLowerCase()));
+  const merged = [...base];
+  for (const required of [DEFAULT_COLLEGE_DOMAIN, CLASSROOM_NOTIFICATION_SENDER, 'classroom.google.com']) {
+    if (!lowerSet.has(required.toLowerCase())) {
+      merged.unshift(required);
+      lowerSet.add(required.toLowerCase());
+    }
+  }
+  return {
+    whitelist: merged,
+    seedVersion: CURRENT_WHITELIST_SEED_VERSION,
+    changed: merged.length !== base.length || seedVersion !== CURRENT_WHITELIST_SEED_VERSION,
+  };
+}
 
 export type GmailErrorReason =
   | 'token_expired'
   | 'scope_denied'
   | 'workspace_blocked'
+  | 'api_not_enabled'
   | 'network'
   | 'unknown';
 
@@ -88,8 +133,14 @@ export function sanitizePlainText(input: string, maxLen = 2000): string {
   return out;
 }
 
-export function buildGmailMessageUrl(messageId: string): string {
+export function buildGmailMessageUrl(messageId: string, authUserEmail?: string | null): string {
   const clean = encodeURIComponent((messageId || '').trim());
+  const cleanEmail = (authUserEmail || '').trim();
+  if (cleanEmail) {
+    return clean
+      ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(cleanEmail)}#all/${clean}`
+      : `https://mail.google.com/mail/?authuser=${encodeURIComponent(cleanEmail)}#inbox`;
+  }
   return clean ? `https://mail.google.com/mail/u/0/#all/${clean}` : 'https://mail.google.com/mail/u/0/#inbox';
 }
 
@@ -98,15 +149,18 @@ export function parseEmailHeaderAddress(rawFrom: string): {
   email: string;
   domain: string;
 } {
-  const cleaned = sanitizePlainText(rawFrom || '', 240);
-  const angleMatch = cleaned.match(/^(.*?)<\s*([^<>\s]+@[^<>\s]+)\s*>/);
+  const raw = String(rawFrom || '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .slice(0, 320);
+  const angleMatch = raw.match(/^(.*?)<\s*([^<>\s]+@[^<>\s]+)\s*>/);
   let displayName = '';
   let email = '';
 
   if (angleMatch) {
-    displayName = angleMatch[1].replace(/^["'\s]+|["'\s]+$/g, '').trim();
-    email = angleMatch[2].trim().toLowerCase();
+    displayName = sanitizePlainText(angleMatch[1], 140).replace(/^["'\s]+|["'\s]+$/g, '').trim();
+    email = sanitizePlainText(angleMatch[2], 180).trim().toLowerCase();
   } else {
+    const cleaned = sanitizePlainText(raw, 240);
     const bareMatch = cleaned.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
     if (bareMatch) {
       email = bareMatch[1].toLowerCase();
@@ -122,14 +176,45 @@ export function parseEmailHeaderAddress(rawFrom: string): {
 
 export function classifyGmailError(
   status: number,
-  bodyText: string
-): { reason: GmailErrorReason; message: string } {
+  bodyText: string,
+  serviceName: 'Gmail' | 'Google Classroom' | 'Google Calendar' = 'Gmail'
+): {
+  reason: GmailErrorReason;
+  authState: SourceAuthState;
+  message: string;
+  apiName?: string;
+  missingScope?: string;
+} {
   const lower = (bodyText || '').toLowerCase();
-  if (status === 401 || lower.includes('invalid credentials') || lower.includes('token') && lower.includes('expired')) {
+  const apiFullName =
+    serviceName === 'Google Classroom'
+      ? 'Google Classroom API (classroom.googleapis.com)'
+      : serviceName === 'Google Calendar'
+      ? 'Google Calendar API (calendar-json.googleapis.com)'
+      : 'Gmail API (gmail.googleapis.com)';
+
+  if (
+    status === 401 ||
+    lower.includes('invalid credentials') ||
+    (lower.includes('token') && lower.includes('expired'))
+  ) {
     return {
       reason: 'token_expired',
-      message:
-        'Your Google session expired. Tap Reconnect Google to refresh read-only Gmail access, or use Paste Email Text below.',
+      authState: 'expired',
+      message: `Your Google session expired. Tap Refresh Google to refresh ${serviceName} access.`,
+    };
+  }
+  if (
+    lower.includes('accessnotconfigured') ||
+    lower.includes('api has not been used') ||
+    lower.includes('is disabled') ||
+    lower.includes('not been enabled')
+  ) {
+    return {
+      reason: 'api_not_enabled',
+      authState: 'api_not_enabled',
+      apiName: apiFullName,
+      message: `${apiFullName} is not enabled for this Google Cloud project.`,
     };
   }
   if (
@@ -141,25 +226,30 @@ export function classifyGmailError(
   ) {
     return {
       reason: 'workspace_blocked',
-      message:
-        'Your college Google Workspace admin restricts Gmail API access. Use Paste Email Text or iPhone Share Sheet instead.',
+      authState: 'blocked',
+      message: `Your college Google Workspace admin restricts ${serviceName} API access.`,
     };
   }
   if (
     status === 403 ||
     lower.includes('insufficient') ||
+    lower.includes('access_token_scope_insufficient') ||
     lower.includes('permission') ||
     lower.includes('scope')
   ) {
+    const scopeMatch = (bodyText || '').match(/https:\/\/www\.googleapis\.com\/auth\/[a-zA-Z0-9._-]+/);
+    const missingScope = scopeMatch ? scopeMatch[0] : `${serviceName} read-only scope`;
     return {
       reason: 'scope_denied',
-      message:
-        'Read-only Gmail permission was not granted. Reconnect Google and allow read-only Gmail access, or paste emails manually.',
+      authState: 'missing_scope',
+      missingScope,
+      message: `Missing Google permission (${missingScope}). Reconnect Google and allow access.`,
     };
   }
   return {
     reason: 'unknown',
-    message: `Gmail read error (${status}). You can still paste email text directly below.`,
+    authState: 'blocked',
+    message: `${serviceName} read error (${status}).`,
   };
 }
 
@@ -191,23 +281,51 @@ const NEWSLETTER_SENDER_PATTERNS = [
 const CRITICAL_COLLEGE_OVERRIDE_RE =
   /\b(exam|mid[- ]?sem|end[- ]?sem|quiz|assignment|deadline|submission|viva|lab|timetable|reschedul|cancel|fee|hostel|mess|placement|shortlist|interview|grade|attendance|hall ticket|admit card)\b/i;
 
-export function isNewsletterOrBulkEmail(headers: {
-  from: string;
-  subject: string;
-  listUnsubscribe?: string;
-  precedence?: string;
-  autoSubmitted?: string;
-}): { skip: boolean; reason?: string } {
+export function isNewsletterOrBulkEmail(
+  headers: {
+    from: string;
+    subject: string;
+    listUnsubscribe?: string;
+    precedence?: string;
+    autoSubmitted?: string;
+  },
+  options?: {
+    whitelist?: string[];
+    courses?: Course[];
+  }
+): { skip: boolean; reason?: string } {
   const { email, domain } = parseEmailHeaderAddress(headers.from);
   const subject = headers.subject || '';
   const precedence = (headers.precedence || '').trim().toLowerCase();
   const listUnsub = (headers.listUnsubscribe || '').trim();
   const autoSubmitted = (headers.autoSubmitted || '').trim().toLowerCase();
 
+  // A1: College domain & Classroom notification sender + explicit sender whitelist ALWAYS override bulk/list-unsubscribe heuristics.
+  const collegeDom = DEFAULT_COLLEGE_DOMAIN.slice(1).toLowerCase();
+  const isCollegeOrClassroomDomain =
+    domain === collegeDom ||
+    domain.endsWith(`.${collegeDom}`) ||
+    domain === 'classroom.google.com' ||
+    domain.endsWith('.classroom.google.com') ||
+    email === CLASSROOM_NOTIFICATION_SENDER;
+  if (isCollegeOrClassroomDomain) {
+    return { skip: false };
+  }
+
+  const hasExplicitWhitelist =
+    (options?.whitelist && options.whitelist.length > 0) ||
+    Boolean(options?.courses?.some((c) => Boolean(c.professorEmail)));
+  if (
+    hasExplicitWhitelist &&
+    matchesSenderWhitelist(headers.from, options?.whitelist ?? [], options?.courses ?? [])
+  ) {
+    return { skip: false };
+  }
+
   // Never skip urgent academic/exam/fee/placement notices even if sent via college mailing list
   const looksAcademicCritical = CRITICAL_COLLEGE_OVERRIDE_RE.test(subject);
 
-  if (NEWSLETTER_SENDER_PATTERNS.some((re) => re.test(email) || re.test(domain))) {
+  if (NEWSLETTER_SENDER_PATTERNS.some((re) => re.test(email) || re.test(domain)) && !looksAcademicCritical) {
     return { skip: true, reason: 'bulk_sender' };
   }
   if (NEWSLETTER_SUBJECT_PATTERNS.some((re) => re.test(subject)) && !looksAcademicCritical) {
@@ -261,11 +379,15 @@ export function matchesSenderWhitelist(
 export function buildGmailDigestQuery(params: {
   whitelist: string[];
   courses?: Course[];
-  daysWindow?: 7 | 14 | 30;
+  daysWindow?: EmailDigestDaysWindow;
   includeBankAlerts?: boolean;
   bankSenders?: string[];
+  includeUpdates?: boolean;
+  includePromotions?: boolean;
+  includeSocial?: boolean;
+  includeSent?: boolean;
 }): string {
-  const days = params.daysWindow === 7 || params.daysWindow === 30 ? params.daysWindow : 14;
+  const days = normalizeEmailDigestDays(params.daysWindow);
   const senderTerms = new Set<string>();
 
   for (const raw of params.whitelist || []) {
@@ -283,11 +405,17 @@ export function buildGmailDigestQuery(params: {
     }
   }
 
-  const base = `newer_than:${days}d -in:spam -in:trash -category:promotions -category:social`;
+  const parts = [`newer_than:${days}d`, '-in:spam', '-in:trash'];
+  if (params.includeUpdates === false) parts.push('-category:updates');
+  if (!params.includePromotions) parts.push('-category:promotions');
+  if (!params.includeSocial) parts.push('-category:social');
+  if (!params.includeSent) parts.push('-in:sent');
+
+  const base = parts.join(' ');
   if (senderTerms.size === 0) {
     return base;
   }
-  const fromClause = `(${Array.from(senderTerms).slice(0, 25).join(' OR ')})`;
+  const fromClause = `(${Array.from(senderTerms).slice(0, 30).join(' OR ')})`;
   return `${base} ${fromClause}`;
 }
 
