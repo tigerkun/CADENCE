@@ -281,3 +281,70 @@ describe('N1 Firestore Rules Smoke Test (Personal-Use Mode)', () => {
 });
 
 
+
+describe('Phase B bounded sync collections (mail / classroomPosts / syncState)', () => {
+  const PHASE_B_COLS = ['mail', 'classroomPosts', 'syncState'] as const;
+
+  it('owner can read/write/list the bounded sync collections', async () => {
+    const ownerDb = testEnv
+      .authenticatedContext(OWNER_UID, { email: OWNER_EMAIL, email_verified: true })
+      .firestore();
+
+    const mailRef = doc(ownerDb, `users/${OWNER_UID}/mail/msg_1`);
+    await assertSucceeds(
+      setDoc(mailRef, {
+        ownerId: OWNER_UID,
+        id: 'msg_1',
+        from: 'Prof <p@vitbhopal.ac.in>',
+        subject: 'HW',
+        whitelisted: true,
+        schemaVersion: 1,
+      })
+    );
+    await assertSucceeds(getDoc(mailRef));
+    await assertSucceeds(getDocs(collection(ownerDb, `users/${OWNER_UID}/mail`)));
+
+    const postRef = doc(ownerDb, `users/${OWNER_UID}/classroomPosts/c1:ann:a1`);
+    await assertSucceeds(
+      setDoc(postRef, {
+        ownerId: OWNER_UID,
+        id: 'c1:ann:a1',
+        courseId: 'c1',
+        kind: 'announcement',
+        text: 'Class cancelled',
+        updateTime: '2026-02-01T00:00:00Z',
+        schemaVersion: 1,
+      })
+    );
+    await assertSucceeds(getDoc(postRef));
+
+    const stateRef = doc(ownerDb, `users/${OWNER_UID}/syncState/latest`);
+    await assertSucceeds(
+      setDoc(stateRef, {
+        ownerId: OWNER_UID,
+        cursors: { gmail: { historyId: 'h1', failCount: 0 } },
+        updatedAtUtc: '2026-02-01T00:00:00Z',
+        schemaVersion: 1,
+      })
+    );
+    const stateSnap = await assertSucceeds(getDoc(stateRef));
+    assert.equal(stateSnap.data()?.cursors?.gmail?.historyId, 'h1');
+  });
+
+  it('other users and anonymous callers are denied on all three collections', async () => {
+    const otherDb = testEnv
+      .authenticatedContext(OTHER_UID, { email: OTHER_EMAIL, email_verified: true })
+      .firestore();
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+
+    for (const col of PHASE_B_COLS) {
+      const docId = col === 'syncState' ? 'latest' : 'x1';
+      for (const db of [otherDb, anonDb]) {
+        await assertFails(getDoc(doc(db, `users/${OWNER_UID}/${col}/${docId}`)));
+        await assertFails(getDocs(collection(db, `users/${OWNER_UID}/${col}`)));
+        await assertFails(setDoc(doc(db, `users/${OWNER_UID}/${col}/${docId}`), { hacked: true }));
+        await assertFails(deleteDoc(doc(db, `users/${OWNER_UID}/${col}/${docId}`)));
+      }
+    }
+  });
+});
