@@ -43,6 +43,12 @@ import {
 } from './src/lib/emailDigest';
 import { SyllabusTopicsResponseSchema } from './src/lib/examPrep';
 import { buildDeploymentCheckPayload } from './src/lib/deploymentCheck';
+import {
+  buildModelChains,
+  requestHasInlineMedia,
+  runModelChain,
+  summarizeModelError,
+} from './src/lib/geminiModelChain';
 import { WhiteboardExtractResponseSchema } from './src/lib/whiteboardNotes';
 import crypto from 'node:crypto';
 import {
@@ -133,30 +139,11 @@ const persistentAiQuota = createPersistentDailyAiQuota({
 // Content-hash LRU cache: repeated identical uploads/extractions return at $0 immediately
 const aiResultCache = createContentHashCache<unknown>(50);
 
-const GEMINI_TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-4-hydrogen';
-const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
-const GEMINI_EMAIL_MODEL = process.env.GEMINI_EMAIL_MODEL || 'gemini-3.1-flash-lite';
-const GEMINI_TRANSCRIBE_MODEL = process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.5-transcribe';
+const GEMINI_TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite';
 const AI_REQUEST_TIMEOUT_MS = 20_000;
-const GEMINI_FALLBACK_MODELS = Array.from(
-  new Set(
-    [
-      GEMINI_TEXT_MODEL,
-      GEMINI_FALLBACK_MODEL,
-      'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-3.6-flash',
-      'gemini-2.5-flash',
-    ].filter(Boolean)
-  )
-);
-const GEMINI_TRANSCRIBE_MODELS = Array.from(
-  new Set(
-    [GEMINI_TRANSCRIBE_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'].filter(
-      Boolean
-    )
-  )
-);
+const MODEL_CHAINS = buildModelChains(process.env);
+// Process-lifetime memory of models that reported permanent failure (retired/404).
+const deadGeminiModels = new Set<string>();
 
 // N2: GEMINI_API_KEY lives strictly in server environment variables; never exposed to client
 const ai = new GoogleGenAI({
@@ -168,76 +155,33 @@ const ai = new GoogleGenAI({
   },
 });
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`AI request timed out after ${Math.round(timeoutMs / 1000)}s. Please try again.`));
-    }, timeoutMs);
-    promise.then(
-      (val) => {
-        clearTimeout(timer);
-        resolve(val);
-      },
-      (err) => {
-        clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
-}
-
-function isTransientModelError(msg: string): boolean {
-  return (
-    msg.includes('503') ||
-    msg.includes('UNAVAILABLE') ||
-    msg.includes('overloaded') ||
-    msg.includes('high demand') ||
-    msg.includes('429') ||
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.includes('404') ||
-    msg.includes('NOT_FOUND') ||
-    msg.includes('timed out') ||
-    msg.includes('ECONNRESET') ||
-    msg.includes('fetch failed')
-  );
-}
+type GenerateParams = Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>;
 
 async function callModelWithFallback(
   models: string[],
   logLabel: string,
-  params: Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>
+  params: GenerateParams
 ) {
-  let lastErr: unknown = new Error(`No ${logLabel} model available.`);
-  for (let i = 0; i < models.length; i += 1) {
-    const model = models[i];
-    try {
-      return await withTimeout(
-        ai.models.generateContent({ model, ...params }),
-        AI_REQUEST_TIMEOUT_MS
-      );
-    } catch (err: unknown) {
-      lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!isTransientModelError(msg) || i === models.length - 1) {
-        throw err;
-      }
-      console.warn(`[ai] ${logLabel} "${model}" unavailable (${msg.slice(0, 120)}), trying next fallback`);
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
-  throw lastErr;
+  const { response } = await runModelChain({
+    models,
+    deadModels: deadGeminiModels,
+    generate: (model, p) => ai.models.generateContent({ model, ...p }),
+    params,
+    timeoutMs: AI_REQUEST_TIMEOUT_MS,
+    label: logLabel,
+  });
+  return response;
 }
 
-async function generateWithFallback(
-  params: Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>
-) {
-  return callModelWithFallback(GEMINI_FALLBACK_MODELS, 'model', params);
+async function generateWithFallback(params: GenerateParams) {
+  // Media-bearing requests (images, PDFs, audio) go through the stronger
+  // vision chain; text-only requests use the cheap text chain.
+  const chain = requestHasInlineMedia(params.contents) ? MODEL_CHAINS.vision : MODEL_CHAINS.text;
+  return callModelWithFallback(chain, 'model', params);
 }
 
-async function transcribeWithFallback(
-  params: Omit<Parameters<typeof ai.models.generateContent>[0], 'model'>
-) {
-  return callModelWithFallback(GEMINI_TRANSCRIBE_MODELS, 'transcribe model', params);
+async function transcribeWithFallback(params: GenerateParams) {
+  return callModelWithFallback(MODEL_CHAINS.transcribe, 'transcribe model', params);
 }
 
 // ShortcutHealthEntry imported from ./src/lib/healthWebhook
@@ -549,6 +493,70 @@ async function startServer() {
       shortcutConfigured: SHORTCUT_SECRET.length >= 16,
       cacheEntries: aiResultCache.size(),
     });
+  });
+
+  // Test AI: one minimal probe per model role (text/vision/transcribe), counted
+  // as a single daily-cap call and rate-limited to one run per 15s per user.
+  const aiProbeLastRun = new Map<string, number>();
+  const AI_PROBE_MIN_INTERVAL_MS = 15_000;
+  app.post('/api/ai/test-models', requirePersonalAuth, async (req, res) => {
+    if (!ensureGeminiKey(res)) return;
+    const authed = req as AuthedRequest;
+    const probeUid = authed.personalUid;
+    if (!probeUid) {
+      res.status(401).json({ error: 'Personal auth required.' });
+      return;
+    }
+    const nowMs = Date.now();
+    const lastRun = aiProbeLastRun.get(probeUid) ?? 0;
+    if (nowMs - lastRun < AI_PROBE_MIN_INTERVAL_MS) {
+      res.status(429).json({
+        error: `Test AI is rate-limited to once per ${Math.round(AI_PROBE_MIN_INTERVAL_MS / 1000)}s.`,
+      });
+      return;
+    }
+    aiProbeLastRun.set(probeUid, nowMs);
+
+    if (!(await consumeDailyAiQuota(req, res))) return;
+
+    const roles: Array<{ role: 'text' | 'vision' | 'transcribe'; chain: string[] }> = [
+      { role: 'text', chain: MODEL_CHAINS.text },
+      { role: 'vision', chain: MODEL_CHAINS.vision },
+      { role: 'transcribe', chain: MODEL_CHAINS.transcribe },
+    ];
+    const results: Array<{
+      role: string;
+      model: string | null;
+      ok: boolean;
+      reason: string | null;
+    }> = [];
+    for (const { role, chain } of roles) {
+      const model = chain.find((m) => !deadGeminiModels.has(m));
+      if (!model) {
+        results.push({
+          role,
+          model: null,
+          ok: false,
+          reason: 'Every model in this chain is marked permanently unavailable.',
+        });
+        continue;
+      }
+      try {
+        await runModelChain({
+          models: [model],
+          deadModels: deadGeminiModels,
+          generate: (m, p: GenerateParams) => ai.models.generateContent({ model: m, ...p }),
+          params: { contents: 'Reply with exactly: OK' },
+          timeoutMs: AI_REQUEST_TIMEOUT_MS,
+          label: `${role} probe`,
+          retryDelayMs: 0,
+        });
+        results.push({ role, model, ok: true, reason: null });
+      } catch (err) {
+        results.push({ role, model, ok: false, reason: summarizeModelError(err) });
+      }
+    }
+    res.json({ ok: results.every((r) => r.ok), results, capCallsConsumed: 1 });
   });
 
   // Clear server inbox + /serverOnly/{uid}/docs/* (push subscriptions, alertState, reminderPlan) during "Delete All My Data"
