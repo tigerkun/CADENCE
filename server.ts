@@ -398,6 +398,37 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '12mb' }));
 
+  // Baseline security headers on every response. CSP allows the app's real
+  // surface: self-hosted assets, Firebase/Google APIs, GIS OAuth popup,
+  // blob: media for voice recordings, data: images. frame-ancestors/XFO are
+  // intentionally omitted so the in-IDE browser preview iframe keeps working.
+  app.use((_req, res, next) => {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        "script-src 'self' https://apis.google.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://accounts.google.com",
+        "frame-src https://accounts.google.com https://apis.google.com https://*.firebaseapp.com",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "media-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; ')
+    );
+    next();
+  });
+
   app.get('/api/ping', (_req, res) => {
     res.json({ ok: true, model: GEMINI_TEXT_MODEL });
   });
