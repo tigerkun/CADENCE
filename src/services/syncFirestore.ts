@@ -177,3 +177,44 @@ export async function readRecentClassroomPosts(
     return [];
   }
 }
+
+/** B4: mark a mail doc opened (Mail screen). */
+export async function markMailOpened(uid: string, id: string): Promise<void> {
+  const { fb, fs } = await loadFirebaseRuntime();
+  if (!fb.isFirestoreAvailable) return;
+  try {
+    await fs.updateDoc(fs.doc(fb.db, 'users', uid, MAIL_COLLECTION, id), {
+      openedAtUtc: new Date().toISOString(),
+    });
+  } catch (err) {
+    fb.handleFirestoreError(err, fb.OperationType.WRITE, `users/${uid}/${MAIL_COLLECTION}/${id}`, true);
+  }
+}
+
+/** B4 retention: delete docs older than cutoffIso, bounded per call. */
+export async function pruneOldDocs(
+  uid: string,
+  colPath: string,
+  dateField: string,
+  cutoffIso: string,
+  limit = 200
+): Promise<number> {
+  const { fb, fs } = await loadFirebaseRuntime();
+  if (!fb.isFirestoreAvailable) return 0;
+  try {
+    const q = fs.query(
+      fs.collection(fb.db, 'users', uid, colPath),
+      fs.where(dateField, '<', cutoffIso),
+      fs.limit(limit)
+    );
+    const snap = await fs.getDocs(q);
+    if (snap.empty) return 0;
+    const batch = fs.writeBatch(fb.db);
+    for (const d of snap.docs) batch.delete(d.ref);
+    await batch.commit();
+    return snap.size;
+  } catch (err) {
+    fb.handleFirestoreError(err, fb.OperationType.DELETE, `users/${uid}/${colPath}`, true);
+    return 0;
+  }
+}

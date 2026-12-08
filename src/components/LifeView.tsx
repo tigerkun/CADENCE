@@ -8,7 +8,9 @@ import {
   Download,
   ExternalLink,
   Flame,
+  GraduationCap,
   HeartPulse,
+  Inbox,
   KeyRound,
   Loader2,
   Mail,
@@ -71,6 +73,8 @@ import {
   type WeightUnit,
 } from '../types/cadence';
 import { DailyHabitsPanel } from './DailyHabitsPanel';
+import { ClassroomFeedPanel } from './ClassroomFeedPanel';
+import { MailSyncPanel } from './MailSyncPanel';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { PWAInstallButton } from './PWAHelpers';
 
@@ -158,13 +162,15 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     showToast,
   } = useCadence();
 
-  const [subtab, setSubtab] = useState<'habits' | 'reminders' | 'payments' | 'health' | 'email' | 'settings'>(() => {
+  const [subtab, setSubtab] = useState<'habits' | 'reminders' | 'payments' | 'health' | 'email' | 'mail' | 'classroom' | 'settings'>(() => {
     if (
       initialSubtab === 'habits' ||
       initialSubtab === 'reminders' ||
       initialSubtab === 'payments' ||
       initialSubtab === 'health' ||
       initialSubtab === 'email' ||
+      initialSubtab === 'mail' ||
+      initialSubtab === 'classroom' ||
       initialSubtab === 'settings'
     ) {
       return initialSubtab;
@@ -179,6 +185,8 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
       initialSubtab === 'payments' ||
       initialSubtab === 'health' ||
       initialSubtab === 'email' ||
+      initialSubtab === 'mail' ||
+      initialSubtab === 'classroom' ||
       initialSubtab === 'settings'
     ) {
       setSubtab(initialSubtab);
@@ -693,6 +701,8 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
               ['payments', paymentReviewQueue.length > 0 ? `Payments (${paymentReviewQueue.length})` : 'Payments', CreditCard, true],
               ['health', 'Health & Shortcuts', HeartPulse, true],
               ['email', `Email (${emailReviewQueue.length || emailDigest.length})`, Mail, true],
+              ['mail', 'Synced Mail', Inbox, true],
+              ['classroom', 'Classroom', GraduationCap, true],
               ['settings', 'Settings', Settings, true],
             ] as const
           )
@@ -2390,6 +2400,12 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
       )}
 
       {/* ================= SUBTAB 4: SETTINGS, BACKUP & DELETE ALL ================= */}
+      {/* ================= SUBTAB: SYNCED MAIL (Phase B) ================= */}
+      {subtab === 'mail' && <MailSyncPanel />}
+
+      {/* ================= SUBTAB: CLASSROOM FEED (Phase B) ================= */}
+      {subtab === 'classroom' && <ClassroomFeedPanel />}
+
       {subtab === 'settings' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 space-y-4">
