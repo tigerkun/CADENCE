@@ -47,6 +47,7 @@ import {
   type CadenceBackupPayload,
   type CalendarLayerPrefs,
   type ClassroomAnnouncement,
+  type ClassroomPostDoc,
   type CollegeEmailDigestItem,
   type CommandHistoryEntry,
   type Course,
@@ -64,6 +65,7 @@ import {
   type GymDay,
   type HubTab,
   type LectureRecap,
+  type MailMessageDoc,
   type MealType,
   type MessSchedule,
   type PaymentItem,
@@ -76,6 +78,7 @@ import {
   type SplitSettlement,
   type StudyBlock,
   type SourceAuthState,
+  type SyncStateDoc,
   type SyncStatusMap,
   type TaskItem,
   type UiPrefs,
@@ -379,6 +382,13 @@ interface CadenceContextValue {
   isScanningBankAlerts: boolean;
   classroomCourses: ClassroomCourseSummary[];
   classroomAnnouncements: ClassroomAnnouncement[];
+  // Phase B bounded Firestore sync (mail / classroomPosts / syncState)
+  mailDocs: MailMessageDoc[];
+  classroomPostDocs: ClassroomPostDoc[];
+  syncStateDoc: SyncStateDoc | null;
+  fullSyncRunning: boolean;
+  runBoundedSync: () => Promise<void>;
+  refreshBoundedSyncData: () => Promise<void>;
   pendingShortcutExtracts: PendingShortcutExtract[];
   // S6a collections
   studyBlocks: StudyBlock[];
@@ -648,6 +658,11 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [classroomAnnouncements, setClassroomAnnouncements] = useState<ClassroomAnnouncement[]>(
     initial.classroomAnnouncements ?? []
   );
+  // Phase B bounded sync collections (loaded lazily — not part of cold-open budget)
+  const [mailDocs, setMailDocs] = useState<MailMessageDoc[]>([]);
+  const [classroomPostDocs, setClassroomPostDocs] = useState<ClassroomPostDoc[]>([]);
+  const [syncStateDoc, setSyncStateDoc] = useState<SyncStateDoc | null>(null);
+  const [fullSyncRunning, setFullSyncRunning] = useState(false);
   const [pendingShortcutExtracts, setPendingShortcutExtracts] = useState<PendingShortcutExtract[]>([]);
   const [studyBlocks, setStudyBlocks] = useState<StudyBlock[]>(initial.studyBlocks ?? []);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>(initial.focusSessions ?? []);
@@ -1424,6 +1439,85 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updateProfileRef = useRef<((patch: Partial<UserProfile>) => Promise<void>) | null>(null);
 
+  // Phase B: bounded persistent Google sync → Firestore (mail/classroomPosts/syncState).
+  // Lazy readers keep these collections out of the cold-open listener budget.
+  const refreshBoundedSyncData = useCallback(async () => {
+    if (!user) {
+      setMailDocs([]);
+      setClassroomPostDocs([]);
+      setSyncStateDoc(null);
+      return;
+    }
+    const uid = user.uid;
+    const sf = await import('./syncFirestore');
+    const [mail, posts, state] = await Promise.all([
+      sf.readRecentMail(uid),
+      sf.readRecentClassroomPosts(uid),
+      sf.readSyncState(uid),
+    ]);
+    setMailDocs(mail);
+    setClassroomPostDocs(posts);
+    setSyncStateDoc(state);
+  }, [user]);
+
+  const runBoundedSync = useCallback(async () => {
+    const token = getLoadedAccessToken();
+    if (!token || !user) return;
+    setFullSyncRunning(true);
+    try {
+      const whitelistInfo = ensureDefaultCollegeWhitelist(
+        profile.collegeSenderWhitelist,
+        profile.whitelistSeedVersion
+      );
+      const { runFullSync } = await import('./fullSync');
+      const effectiveSelectedIds = Array.isArray(profile.selectedClassroomCourseIds)
+        ? profile.selectedClassroomCourseIds
+        : undefined;
+      await runFullSync({
+        accessToken: token,
+        ownerId: user.uid,
+        whitelist: whitelistInfo.whitelist,
+        courses,
+        daysWindow: profile.emailDigestDays ?? 30,
+        includeBankAlerts: profile.bankAlertEnabled,
+        bankSenders: profile.bankSenderWhitelist,
+        includeUpdates: profile.emailIncludeUpdates ?? true,
+        includePromotions: profile.emailIncludePromotions ?? false,
+        includeSocial: profile.emailIncludeSocial ?? false,
+        includeSent: profile.emailIncludeSent ?? false,
+        classroom: {
+          selectedCourseIds: effectiveSelectedIds,
+          hiddenCourseIds: profile.hiddenClassroomCourseIds ?? [],
+        },
+      });
+    } catch {
+      // Sync failures are captured in syncState cursors; UI surfaces them via syncStateDoc.
+    } finally {
+      setFullSyncRunning(false);
+      void refreshBoundedSyncData();
+    }
+  }, [
+    courses,
+    profile.bankAlertEnabled,
+    profile.bankSenderWhitelist,
+    profile.collegeSenderWhitelist,
+    profile.emailDigestDays,
+    profile.emailIncludePromotions,
+    profile.emailIncludeSent,
+    profile.emailIncludeSocial,
+    profile.emailIncludeUpdates,
+    profile.hiddenClassroomCourseIds,
+    profile.selectedClassroomCourseIds,
+    profile.whitelistSeedVersion,
+    refreshBoundedSyncData,
+    user,
+  ]);
+
+  // Hydrate bounded sync collections whenever the signed-in user changes.
+  useEffect(() => {
+    void refreshBoundedSyncData();
+  }, [refreshBoundedSyncData]);
+
   // Browser-direct Google Workspace Sync (S3, P4, P5, Phase A)
   const runWorkspaceSync = useCallback(
     async (opts?: { forceRefresh?: boolean; hiddenIdsOverride?: string[]; selectedIdsOverride?: string[] }) => {
@@ -1645,6 +1739,12 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }));
       }
 
+      // Phase B: kick the bounded persistent sync after a successful workspace pull.
+      // Engine self-throttles via syncState cursors (min interval + backoff).
+      if (gmailRes.status === 'fulfilled' || clsRes.status === 'fulfilled') {
+        void runBoundedSync();
+      }
+
       if (anyAuthExpired) {
         const { fb } = await loadFirebaseRuntime();
         fb.clearAccessToken();
@@ -1673,6 +1773,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       profile.selectedClassroomCourseIds,
       profile.timeZone,
       profile.whitelistSeedVersion,
+      runBoundedSync,
       tasks,
       user,
       writeFirestoreDoc,
@@ -3777,6 +3878,12 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     isScanningBankAlerts,
     classroomCourses,
     classroomAnnouncements,
+    mailDocs,
+    classroomPostDocs,
+    syncStateDoc,
+    fullSyncRunning,
+    runBoundedSync,
+    refreshBoundedSyncData,
     pendingShortcutExtracts,
     studyBlocks,
     focusSessions,
