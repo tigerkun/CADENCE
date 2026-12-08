@@ -144,6 +144,28 @@ export function buildGmailMessageUrl(messageId: string, authUserEmail?: string |
   return clean ? `https://mail.google.com/mail/u/0/#all/${clean}` : 'https://mail.google.com/mail/u/0/#inbox';
 }
 
+/** Decode RFC 2047 encoded-words (=?charset?B/Q?...?=) found in display names. */
+function decodeRfc2047Words(input: string): string {
+  if (!input || !input.includes('=?')) return input;
+  return input.replace(/=\?([^?\s]+)\?([bBqQ])\?([^?]*)\?=/g, (_m, charset, enc, text) => {
+    try {
+      const cs = String(charset || 'utf-8');
+      if (String(enc).toUpperCase() === 'B') {
+        const bin = atob(text);
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        return new TextDecoder(cs).decode(bytes);
+      }
+      const q = String(text)
+        .replace(/_/g, ' ')
+        .replace(/=([0-9A-Fa-f]{2})/g, (_s, h) => String.fromCharCode(parseInt(h, 16)));
+      const bytes = Uint8Array.from(q, (c) => c.charCodeAt(0));
+      return new TextDecoder(cs).decode(bytes);
+    } catch {
+      return text;
+    }
+  });
+}
+
 export function parseEmailHeaderAddress(rawFrom: string): {
   displayName: string;
   email: string;
@@ -151,24 +173,37 @@ export function parseEmailHeaderAddress(rawFrom: string): {
 } {
   const raw = String(rawFrom || '')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    // Strip RFC 5322 comments: "Prof (Computer Science) <p@x>" → "Prof  <p@x>"
+    .replace(/\([^)]*\)/g, ' ')
     .slice(0, 320);
-  const angleMatch = raw.match(/^(.*?)<\s*([^<>\s]+@[^<>\s]+)\s*>/);
   let displayName = '';
   let email = '';
 
+  const angleMatch = raw.match(/^(.*?)<\s*([^<>\s]+@[^<>\s]+)\s*>/);
   if (angleMatch) {
-    displayName = sanitizePlainText(angleMatch[1], 140).replace(/^["'\s]+|["'\s]+$/g, '').trim();
-    email = sanitizePlainText(angleMatch[2], 180).trim().toLowerCase();
+    displayName = angleMatch[1];
+    email = angleMatch[2];
   } else {
     const cleaned = sanitizePlainText(raw, 240);
     const bareMatch = cleaned.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
     if (bareMatch) {
-      email = bareMatch[1].toLowerCase();
-      displayName = cleaned.replace(bareMatch[0], '').replace(/^["'\s]+|["'\s]+$/g, '').trim();
+      email = bareMatch[1];
+      // Everything before the FIRST address is the display name; trailing
+      // addresses in multi-mailbox headers are dropped.
+      displayName = cleaned.slice(0, bareMatch.index ?? 0);
     } else {
       displayName = cleaned;
     }
   }
+
+  displayName = decodeRfc2047Words(
+    sanitizePlainText(displayName, 140)
+      .replace(/^["'\s]+|["'\s]+$/g, '')
+      // Drop trailing separators left by multi-address headers: 'A, B <b@x>'
+      .replace(/[,;]\s*$/, '')
+      .trim()
+  );
+  email = sanitizePlainText(email, 180).trim().toLowerCase();
 
   const domain = email.includes('@') ? email.split('@')[1].toLowerCase() : '';
   return { displayName, email, domain };
