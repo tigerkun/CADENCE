@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Globe, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Globe, RefreshCw, ShieldCheck, XCircle, Zap } from 'lucide-react';
 import type { DeploymentCheckResponse } from '../lib/deploymentCheck';
 import { loadFirebaseRuntime } from '../services/firebaseLoader';
+import { getFirebaseIdToken } from '../services/firebase';
 
 const ENV_ROWS: Array<{
   key: keyof DeploymentCheckResponse['env'];
@@ -40,6 +41,37 @@ export const DeploymentCheckCard: React.FC = () => {
   const [clientFirestoreAvailable, setClientFirestoreAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [testAiBusy, setTestAiBusy] = useState(false);
+  const [testAiResults, setTestAiResults] = useState<
+    Array<{ role: string; model: string | null; ok: boolean; reason: string | null }> | null
+  >(null);
+  const [testAiError, setTestAiError] = useState<string | null>(null);
+
+  const runTestAi = useCallback(async () => {
+    setTestAiBusy(true);
+    setTestAiError(null);
+    setTestAiResults(null);
+    try {
+      const token = await getFirebaseIdToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/ai/test-models', { method: 'POST', headers });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        results?: Array<{ role: string; model: string | null; ok: boolean; reason: string | null }>;
+      };
+      if (!res.ok) {
+        setTestAiError(json.error || `Test AI returned HTTP ${res.status}`);
+        return;
+      }
+      setTestAiResults(json.results ?? []);
+    } catch (err) {
+      setTestAiError(err instanceof Error ? err.message : 'Test AI request failed.');
+    } finally {
+      setTestAiBusy(false);
+    }
+  }, []);
 
   const origin =
     typeof window !== 'undefined' && window.location?.origin
@@ -242,6 +274,82 @@ export const DeploymentCheckCard: React.FC = () => {
               );
             })}
           </div>
+
+          {/* Gemini model chains + Test AI probe */}
+          {data.models && (
+            <div
+              data-testid="deployment-model-chains"
+              className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  Gemini model chains
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void runTestAi()}
+                  disabled={testAiBusy}
+                  data-testid="deployment-test-ai-btn"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#2563EB] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  <Zap className={`w-3.5 h-3.5 ${testAiBusy ? 'animate-pulse' : ''}`} />
+                  <span>{testAiBusy ? 'Testing…' : 'Test AI'}</span>
+                </button>
+              </div>
+              <div className="space-y-1 text-[11px]">
+                {(['text', 'vision', 'transcribe'] as const).map((role) => (
+                  <div key={role} className="flex items-start justify-between gap-2">
+                    <span className="text-[#6B7280] dark:text-[#94A3B8] w-20 shrink-0">{role}</span>
+                    <span className="font-mono text-[#111827] dark:text-[#F1F5F9] break-all text-right">
+                      {(data.models[role] ?? []).join(' → ')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                Test AI makes one tiny call per role and counts as 1 daily AI call (max once per 15s).
+              </p>
+              {testAiError && (
+                <div className="rounded-lg bg-[#FEE2E2] dark:bg-[#450A0A] border border-[#B91C1C]/30 p-2.5 text-[#B91C1C] dark:text-[#F87171]">
+                  {testAiError}
+                </div>
+              )}
+              {testAiResults && (
+                <div
+                  data-testid="deployment-test-ai-results"
+                  className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-lg border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden"
+                >
+                  {testAiResults.map((r) => (
+                    <div key={r.role} className="px-2.5 py-2 flex items-start justify-between gap-2 bg-white dark:bg-[#161922]">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] capitalize">
+                          {r.role}
+                          {r.model && (
+                            <span className="font-mono font-normal text-[#6B7280] dark:text-[#94A3B8]">
+                              {' '}· {r.model}
+                            </span>
+                          )}
+                        </div>
+                        {!r.ok && r.reason && (
+                          <div className="text-[#B91C1C] dark:text-[#F87171] break-words">{r.reason}</div>
+                        )}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold shrink-0 ${
+                          r.ok
+                            ? 'text-[#15803D] dark:text-[#34D399]'
+                            : 'text-[#B91C1C] dark:text-[#F87171]'
+                        }`}
+                      >
+                        {r.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                        <span>{r.ok ? 'OK' : 'Failed'}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* S7-lite: Background Alerts Health Section */}
           {data.backgroundAlerts && (
