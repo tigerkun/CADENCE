@@ -1,0 +1,301 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { runFullSync, type FullSyncStore } from '../../services/fullSync';
+import type { MailMessageDoc, SyncCursor, SyncStateDoc } from '../../types/cadence';
+
+// ---------- mocked fetch ----------
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+interface MockGmail {
+  profileHistoryId?: string;
+  listPages?: Array<{ ids: string[]; nextPageToken?: string }>;
+  historyPages?: Array<
+    | { added: string[]; deleted?: string[]; historyId?: string; nextPageToken?: string }
+    | { status: number }
+  >;
+  meta?: Record<string, { from: string; subject: string; extraHeaders?: Record<string, string> }>;
+}
+
+function makeMeta(id: string, m: { from: string; subject: string; extraHeaders?: Record<string, string> }) {
+  const headers = [
+    { name: 'From', value: m.from },
+    { name: 'Subject', value: m.subject },
+    ...Object.entries(m.extraHeaders ?? {}).map(([name, value]) => ({ name, value })),
+  ];
+  return {
+    id,
+    threadId: `t_${id}`,
+    labelIds: ['INBOX'],
+    snippet: `snippet ${id}`,
+    internalDate: String(Date.parse('2026-01-15T10:00:00Z')),
+    payload: { headers },
+  };
+}
+
+function mockFetch(gmail: MockGmail, classroom?: { courseId?: string; announcements?: unknown[]; courseWork?: unknown[] }): typeof fetch {
+  let listCall = 0;
+  let historyCall = 0;
+  return (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/profile')) {
+      return jsonResponse({ historyId: gmail.profileHistoryId ?? 'h100', emailAddress: 'me@vitbhopal.ac.in' });
+    }
+    if (url.includes('/history')) {
+      const page = gmail.historyPages?.[historyCall];
+      historyCall += 1;
+      if (!page) return jsonResponse({ history: [], historyId: gmail.profileHistoryId ?? 'h100' });
+      if ('status' in page) return jsonResponse({ error: { message: 'Requested entity was not found.' } }, page.status);
+      return jsonResponse({
+        history: [
+          {
+            id: 'h1',
+            messagesAdded: page.added.map((id) => ({ message: { id, threadId: `t_${id}` } })),
+            messagesDeleted: (page.deleted ?? []).map((id) => ({ message: { id, threadId: `t_${id}` } })),
+          },
+        ],
+        historyId: page.historyId ?? gmail.profileHistoryId ?? 'h100',
+        nextPageToken: page.nextPageToken,
+      });
+    }
+    if (/\/messages\/[^/?]+\?/.test(url)) {
+      const id = decodeURIComponent(url.split('/messages/')[1].split('?')[0]);
+      const m = gmail.meta?.[id];
+      if (!m) return jsonResponse({ error: { message: 'not found' } }, 404);
+      return jsonResponse(makeMeta(id, m));
+    }
+    if (url.includes('/messages?')) {
+      const page = gmail.listPages?.[listCall] ?? { ids: [], nextPageToken: undefined };
+      listCall += 1;
+      return jsonResponse({
+        messages: page.ids.map((id) => ({ id })),
+        nextPageToken: page.nextPageToken,
+        resultSizeEstimate: page.ids.length,
+      });
+    }
+    // Classroom
+    if (url.includes('/announcements')) {
+      return jsonResponse({ announcements: classroom?.announcements ?? [] });
+    }
+    if (url.includes('/courseWork/-/studentSubmissions')) {
+      return jsonResponse({ studentSubmissions: [] });
+    }
+    if (url.includes('/courseWork')) {
+      return jsonResponse({ courseWork: classroom?.courseWork ?? [] });
+    }
+    if (url.includes('/courses?')) {
+      return jsonResponse({
+        courses: [
+          { id: classroom?.courseId ?? 'c1', name: 'CS101', courseState: 'ACTIVE', updateTime: '2026-01-01T00:00:00Z' },
+        ],
+      });
+    }
+    return jsonResponse({ error: { message: `unmocked ${url}` } }, 500);
+  }) as typeof fetch;
+}
+
+// ---------- in-memory store ----------
+
+function makeStore(initial?: Partial<SyncStateDoc>) {
+  const state: { cursors: Record<string, SyncCursor> } = { cursors: initial?.cursors ?? {} };
+  const mail = new Map<string, MailMessageDoc>();
+  const posts = new Map<string, unknown>();
+  const removed: string[] = [];
+  const store: FullSyncStore = {
+    readState: async () => ({
+      ownerId: 'u1',
+      cursors: state.cursors,
+      updatedAtUtc: '2026-01-01T00:00:00Z',
+      schemaVersion: 1,
+    }),
+    writeState: async (_uid, cursors) => {
+      state.cursors = cursors;
+    },
+    writeMail: async (_uid, docs) => {
+      for (const d of docs) mail.set(d.id, d);
+      return docs.length;
+    },
+    writePosts: async (_uid, docs) => {
+      for (const d of docs) posts.set(d.id, d);
+      return docs.length;
+    },
+    markMailRemoved: async (_uid, ids) => {
+      for (const id of ids) {
+        removed.push(id);
+        const doc = mail.get(id);
+        if (doc) mail.set(id, { ...doc, removedAtUtc: '2026-02-01T00:00:00Z' });
+      }
+    },
+    getMail: async (_uid, id) => mail.get(id) ?? null,
+  };
+  return { store, state, mail, posts, removed };
+}
+
+const OWNER = 'u1';
+const WHITELIST = ['@vitbhopal.ac.in', 'classroom.google.com'];
+const baseParams = {
+  accessToken: 'tok',
+  ownerId: OWNER,
+  whitelist: WHITELIST,
+  nowMs: Date.parse('2026-02-01T12:00:00Z'),
+};
+
+describe('runFullSync — gmail backfill', () => {
+  it('fresh run lists, fetches metadata, writes whitelisted docs, completes cursor', async () => {
+    const { store, state, mail } = makeStore();
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h100',
+        listPages: [{ ids: ['m1', 'm2'] }],
+        meta: {
+          m1: { from: 'Prof Rao <rao@vitbhopal.ac.in>', subject: 'Assignment 3 due' },
+          m2: { from: 'Exam Cell <exam@vitbhopal.ac.in>', subject: 'Mid-sem schedule' },
+        },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(mail.size, 2);
+    assert.equal(mail.get('m1')?.whitelisted, true);
+    assert.equal(mail.get('m1')?.senderCategory, 'Professor');
+    assert.equal(res.gmail?.mode, 'backfill');
+    const cur = state.cursors['gmail'];
+    assert.equal(cur?.backfillComplete, true);
+    assert.equal(cur?.historyId, 'h100');
+    assert.equal(cur?.failCount, 0);
+  });
+
+  it('marks bulk/newsletter senders as skipped with reason', async () => {
+    const { store, mail } = makeStore();
+    await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h1',
+        listPages: [{ ids: ['n1'] }],
+        meta: {
+          n1: {
+            from: 'News <newsletter@example.com>',
+            subject: 'Weekly digest',
+            extraHeaders: { 'List-Unsubscribe': '<mailto:u@example.com>' },
+          },
+        },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    const doc = mail.get('n1');
+    assert.equal(doc?.whitelisted, false);
+    assert.ok(doc?.bulkSkippedReason);
+  });
+
+  it('respects soft cap: capped run persists pageToken, next run resumes', async () => {
+    const { store, state, mail } = makeStore();
+    const ids = Array.from({ length: 6 }, (_, i) => `m${i}`);
+    const meta: MockGmail['meta'] = {};
+    for (const id of ids) meta![id] = { from: 'Prof <p@vitbhopal.ac.in>', subject: 'HW' };
+    const gmail: MockGmail = {
+      profileHistoryId: 'h9',
+      listPages: [{ ids: ids.slice(0, 4), nextPageToken: 'p2' }, { ids: ids.slice(4) }],
+      meta,
+    };
+    const fetchFn = mockFetch(gmail);
+    const r1 = await runFullSync({ ...baseParams, fetchFn, store, maxDocsPerRun: 3, classroom: { enabled: false } });
+    assert.equal(r1.gmail?.capped, true);
+    assert.equal(state.cursors['gmail']?.pageToken, 'p2');
+    assert.equal(state.cursors['gmail']?.backfillComplete, false);
+
+    const r2 = await runFullSync({ ...baseParams, fetchFn, store, maxDocsPerRun: 3, classroom: { enabled: false } });
+    assert.equal(r2.gmail?.mode, 'backfill');
+    assert.equal(state.cursors['gmail']?.backfillComplete, true);
+    assert.equal(mail.size, 6);
+  });
+});
+
+describe('runFullSync — gmail incremental', () => {
+  function seededStore() {
+    const { store, state, mail, removed } = makeStore();
+    state.cursors['gmail'] = {
+      historyId: 'h50',
+      backfillComplete: true,
+      failCount: 0,
+      lastSyncCompletedAtUtc: '2026-01-31T00:00:00Z',
+    };
+    mail.set('old1', {
+      ownerId: OWNER, id: 'old1', from: 'a@vitbhopal.ac.in', subject: 's', snippet: '',
+      receivedAtUtc: '2026-01-01T00:00:00Z', labelIds: [], whitelisted: true,
+      senderCategory: 'College', firstSeenAtUtc: '2026-01-01T00:00:00Z',
+      updatedAtUtc: '2026-01-01T00:00:00Z', schemaVersion: 1,
+    });
+    return { store, state, mail, removed };
+  }
+
+  it('history.list adds new mail and marks deletions removed', async () => {
+    const { store, state, mail, removed } = seededStore();
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h60',
+        historyPages: [{ added: ['n1'], deleted: ['old1'], historyId: 'h60' }],
+        meta: { n1: { from: 'Prof <p@vitbhopal.ac.in>', subject: 'New HW' } },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.gmail?.mode, 'incremental');
+    assert.equal(mail.has('n1'), true);
+    assert.deepEqual(removed, ['old1']);
+    assert.equal(mail.get('old1')?.removedAtUtc !== undefined, true);
+    assert.equal(state.cursors['gmail']?.historyId, 'h60');
+  });
+
+  it('expired historyId (404) falls back to backfill', async () => {
+    const { store, state } = seededStore();
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h200',
+        historyPages: [{ status: 404 }],
+        listPages: [{ ids: ['b1'] }],
+        meta: { b1: { from: 'a@vitbhopal.ac.in', subject: 'Backfill' } },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.gmail?.mode, 'backfill');
+    assert.equal(state.cursors['gmail']?.historyId, 'h200');
+    assert.equal(state.cursors['gmail']?.backfillComplete, true);
+  });
+});
+
+describe('runFullSync — classroom', () => {
+  it('writes posts and stores per-course watermark; second run filters by watermark', async () => {
+    const { store, state, posts } = makeStore();
+    const classroom = {
+      announcements: [
+        { id: 'a1', text: 'Class cancelled Friday', creationTime: '2026-01-20T00:00:00Z', updateTime: '2026-01-20T00:00:00Z' },
+      ],
+      courseWork: [
+        { id: 'w1', title: 'Lab 4', updateTime: '2026-01-21T00:00:00Z', dueDate: { year: 2026, month: 2, day: 1 } },
+      ],
+    };
+    const fetchFn = mockFetch({ profileHistoryId: 'h1', listPages: [{ ids: [] }] }, classroom);
+    const r1 = await runFullSync({ ...baseParams, fetchFn, store, gmail: { enabled: false } });
+    assert.equal(r1.classroom?.coursesSynced, 1);
+    assert.equal(posts.size, 2);
+    const wm = state.cursors['classroom']?.watermarks?.['c1'];
+    assert.ok(wm);
+
+    // Second run: same items are now <= watermark → filtered out.
+    const r2 = await runFullSync({ ...baseParams, fetchFn, store, gmail: { enabled: false } });
+    assert.equal(r2.classroom?.fetched, 0);
+    assert.equal(posts.size, 2);
+  });
+});

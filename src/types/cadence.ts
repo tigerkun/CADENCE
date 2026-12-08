@@ -990,10 +990,14 @@ export interface SyncCursor {
   historyId?: string;
   watermarkIso?: string;
   pageToken?: string | null;
+  /** Which sub-step a persisted pageToken belongs to ('list' | 'history' | 'posts'). */
+  phase?: string;
   /** True once a full (non-incremental) pass has completed for this source. */
   backfillComplete?: boolean;
   lastSyncStartedAtUtc?: string;
   lastSyncCompletedAtUtc?: string;
+  /** Per-sub-source watermarks, e.g. `classroom` cursor → { courseId: updateTime }. */
+  watermarks?: Record<string, string>;
   /** Consecutive failure count; drives exponential backoff. */
   failCount: number;
   backoffUntilUtc?: string;
