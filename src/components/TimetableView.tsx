@@ -29,6 +29,15 @@ import {
 import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
 import { formatTimeWithPref } from '../lib/uiPrefs';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
+import {
+  parseVtopPastedText,
+  postProcessVtopTimetable,
+  type VtopClassBlock,
+  type VtopCourseInfo,
+  type VtopTimetableDraft,
+  type VtopTimetableRaw,
+} from '../lib/vtopTimetable';
+import { TimetableImportReviewSheet } from './TimetableImportReviewSheet';
 import { useCadence } from '../services/store';
 import {
   SCHEMA_VERSION,
@@ -115,6 +124,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     deleteDayOrderOverride,
     scheduleCadenceAlert,
     getServerAuthHeaders,
+    saveClassroomSelection,
     showToast,
   } = useCadence();
 
@@ -182,9 +192,12 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     { blockId: `blk_${Date.now()}`, dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00' },
   ]);
 
-  // OCR / ICS importer state
+  // OCR / ICS / VTOP importer state — everything funnels into one review sheet.
   const [importing, setImporting] = useState(false);
-  const [ocrDraftRows, setOcrDraftRows] = useState<OcrRowDraft[] | null>(null);
+  const [importDraft, setImportDraft] = useState<VtopTimetableDraft | null>(null);
+  const [importMode, setImportMode] = useState<'vtop' | 'generic'>('vtop');
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   // Exam form
   const [examLabel, setExamLabel] = useState('');
@@ -304,6 +317,33 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     showToast(`Added ${clean} to Gmail whitelist.`);
   };
 
+  /** Legacy flat rows (generic OCR / ICS) → unified VTOP-shaped draft. */
+  const rowsToDraft = (rows: OcrRowDraft[]): VtopTimetableDraft => {
+    const courseMap = new Map<string, VtopCourseInfo>();
+    const blocks: VtopClassBlock[] = [];
+    for (const r of rows) {
+      const code = r.code.trim().toUpperCase();
+      if (!code) continue;
+      if (!courseMap.has(code)) {
+        courseMap.set(code, { code, title: r.name.trim() || code, slots: [] });
+      } else if (!courseMap.get(code)!.title && r.name.trim()) {
+        courseMap.get(code)!.title = r.name.trim();
+      }
+      if (r.professor.trim()) courseMap.get(code)!.faculty = r.professor.trim();
+      blocks.push({
+        courseCode: code,
+        blockType: 'theory',
+        venue: r.location.trim() || undefined,
+        dayOfWeek: r.dayOfWeek,
+        startLocal: r.startLocal,
+        endLocal: r.endLocal,
+        confidence: r.confidence,
+        lowConfidenceFields: r.lowConfidenceFields,
+      });
+    }
+    return { courses: Array.from(courseMap.values()), blocks, warnings: [] };
+  };
+
   const handleIcsUpload = async (file: File) => {
     setImporting(true);
     try {
@@ -313,18 +353,20 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         showToast('No weekly classes found in .ics file.');
         return;
       }
-      setOcrDraftRows(
-        parsed.map((ev, i) => ({
-          code: ev.summary.split(/[\s:-]+/)[0]?.slice(0, 8).toUpperCase() || `CLS${i + 1}`,
-          name: ev.summary,
-          professor: '',
-          location: ev.location ?? '',
-          dayOfWeek: ev.dayOfWeek,
-          startLocal: ev.startLocal,
-          endLocal: ev.endLocal,
-          confidence: 'high',
-          lowConfidenceFields: [],
-        }))
+      setImportDraft(
+        rowsToDraft(
+          parsed.map((ev, i) => ({
+            code: ev.summary.split(/[\s:-]+/)[0]?.slice(0, 8).toUpperCase() || `CLS${i + 1}`,
+            name: ev.summary,
+            professor: '',
+            location: ev.location ?? '',
+            dayOfWeek: ev.dayOfWeek,
+            startLocal: ev.startLocal,
+            endLocal: ev.endLocal,
+            confidence: 'high' as const,
+            lowConfidenceFields: [],
+          }))
+        )
       );
     } catch {
       showToast('Failed to parse .ics file.');
@@ -342,17 +384,27 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         method: 'POST',
         headers,
         body: JSON.stringify({
-          kind: 'timetable',
+          kind: importMode === 'vtop' ? 'vtop_timetable' : 'timetable',
           fileBase64: prepared.base64,
           mimeType: prepared.mimeType,
         }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(err.error || 'Timetable OCR failed.');
+        throw new Error(err.error || 'Timetable import failed.');
       }
-      const data = (await res.json()) as { rows: OcrRowDraft[] };
-      setOcrDraftRows(data.rows ?? []);
+      if (importMode === 'vtop') {
+        const raw = (await res.json()) as VtopTimetableRaw;
+        const draft = postProcessVtopTimetable(raw);
+        if (draft.courses.length === 0 && draft.blocks.length === 0) {
+          showToast('No courses or class blocks found in that file.');
+          return;
+        }
+        setImportDraft(draft);
+      } else {
+        const data = (await res.json()) as { rows: OcrRowDraft[] };
+        setImportDraft(rowsToDraft(data.rows ?? []));
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Timetable import failed.');
     } finally {
@@ -360,41 +412,41 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     }
   };
 
-  const handleConfirmOcrDraft = async () => {
-    if (!ocrDraftRows || ocrDraftRows.length === 0) return;
-    const byCode = new Map<string, Course>();
-    ocrDraftRows.forEach((r, idx) => {
-      const key = r.code.trim().toUpperCase();
-      if (!key) return;
-      const cur =
-        byCode.get(key) ??
-        ({
-          ownerId: profile.ownerId,
-          id: `crs_imp_${Date.now()}_${byCode.size}`,
-          code: key,
-          name: r.name.trim() || key,
-          professor: r.professor.trim() || undefined,
-          location: r.location.trim() || undefined,
-          mapsQuery: r.location.trim() || undefined,
-          color: COURSE_COLORS[(courses.length + byCode.size) % COURSE_COLORS.length],
-          scheduleBlocksById: {},
-          isSample: false,
-          schemaVersion: SCHEMA_VERSION,
-        } as Course);
-      const blkId = `blk_${Date.now()}_${idx}`;
-      cur.scheduleBlocksById[blkId] = {
-        blockId: blkId,
-        dayOfWeek: r.dayOfWeek,
-        startLocal: r.startLocal,
-        endLocal: r.endLocal,
-      };
-      byCode.set(key, cur);
-    });
-    for (const c of byCode.values()) {
+  const handlePasteImport = () => {
+    const text = pasteText.trim();
+    if (text.length < 20) {
+      showToast('Paste the VTOP course list and/or slot grid text first.');
+      return;
+    }
+    const { draft, parseNotes } = parseVtopPastedText(text);
+    if (draft.courses.length === 0 && draft.blocks.length === 0) {
+      showToast('Could not find course codes or class cells in the pasted text.');
+      return;
+    }
+    setImportDraft({ ...draft, warnings: [...draft.warnings, ...parseNotes] });
+    setShowPasteBox(false);
+    setPasteText('');
+  };
+
+  const handleConfirmImport = async (args: {
+    courses: Course[];
+    newCourseCount: number;
+    blocksAdded: number;
+    preselectedClassroomIds: string[];
+  }) => {
+    for (const c of args.courses) {
       await saveCourse(c);
     }
-    setOcrDraftRows(null);
-    showToast(`Imported ${byCode.size} courses into Timetable.`);
+    // Classroom "My current classes" preselection — additive only, confirmed here.
+    if (args.preselectedClassroomIds.length > 0) {
+      const existing = new Set(profile.selectedClassroomCourseIds ?? []);
+      const merged = Array.from(new Set([...Array.from(existing), ...args.preselectedClassroomIds]));
+      await saveClassroomSelection(merged, profile.excludedClassroomCourseIds ?? [], true);
+    }
+    setImportDraft(null);
+    showToast(
+      `Imported ${args.newCourseCount} new course${args.newCourseCount === 1 ? '' : 's'} (${args.blocksAdded} class blocks).`
+    );
   };
 
   const handleAddExam = async (e: React.FormEvent) => {
@@ -537,6 +589,16 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={importMode}
+            onChange={(e) => setImportMode(e.target.value as 'vtop' | 'generic')}
+            className="min-h-[44px] rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] px-2 text-xs text-[#111827] dark:text-[#F1F5F9]"
+            aria-label="Timetable import type"
+            data-testid="timetable-import-mode"
+          >
+            <option value="vtop">VTOP timetable</option>
+            <option value="generic">Generic photo / PDF</option>
+          </select>
           <label className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 cursor-pointer">
             <FileUp className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
             <span>Photo / PDF</span>
@@ -565,6 +627,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           </label>
           <button
             type="button"
+            onClick={() => setShowPasteBox((v) => !v)}
+            className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+          >
+            Paste text
+          </button>
+          <button
+            type="button"
             onClick={openNewCourseForm}
             className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
           >
@@ -573,6 +642,38 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           </button>
         </div>
       </div>
+
+      {showPasteBox && (
+        <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-2">
+          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            Paste VTOP course-list and/or slot-grid text (code, title, L-T-P-J-C, faculty, day rows with SLOT-TYPE-VENUE cells). Parsed locally — no AI call.
+          </p>
+          <textarea
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            rows={8}
+            className="w-full rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2 text-xs font-mono"
+            placeholder={'CS1001  Database Systems  3-1-0-0-4  Dr. Sharma\nMon: 09:00-10:00 A1-CS1001-THEORY-LH-201 ...'}
+            data-testid="timetable-paste-text"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => { setShowPasteBox(false); setPasteText(''); }}
+              className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handlePasteImport}
+              className="min-h-[40px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium"
+            >
+              Parse pasted text
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Subtab Bar */}
       <div className="no-print inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
@@ -671,146 +772,17 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         </div>
       )}
 
-      {/* OCR / ICS Import Review Table (M1b: highlights low-confidence cells in amber) */}
-      {ocrDraftRows && (
-        <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                Review Imported Timetable ({ocrDraftRows.length} rows)
-              </h2>
-              <p className="text-xs text-[#B45309] dark:text-[#FBBF24]">
-                Rows highlighted in amber had low OCR confidence — verify times &amp; rooms before saving.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOcrDraftRows(null)}
-              className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280] hover:text-[#111827]"
-            >
-              Cancel
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-[#E4E7EF] dark:border-[#262B38] text-[#6B7280] dark:text-[#94A3B8]">
-                  <th className="py-2 pr-2">Code</th>
-                  <th className="py-2 pr-2">Name</th>
-                  <th className="py-2 pr-2">Day</th>
-                  <th className="py-2 pr-2">Start</th>
-                  <th className="py-2 pr-2">End</th>
-                  <th className="py-2 pr-2">Room</th>
-                  <th className="py-2"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
-                {ocrDraftRows.map((row, i) => (
-                  <tr
-                    key={i}
-                    className={row.confidence === 'low' ? 'bg-[#FEF3C7]/60 dark:bg-[#451A03]/40' : ''}
-                  >
-                    <td className="py-2 pr-2">
-                      <input
-                        value={row.code}
-                        onChange={(e) =>
-                          setOcrDraftRows((prev) =>
-                            prev ? prev.map((r, idx) => (idx === i ? { ...r, code: e.target.value } : r)) : null
-                          )
-                        }
-                        className="w-20 rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
-                      />
-                    </td>
-                    <td className="py-2 pr-2">
-                      <input
-                        value={row.name}
-                        onChange={(e) =>
-                          setOcrDraftRows((prev) =>
-                            prev ? prev.map((r, idx) => (idx === i ? { ...r, name: e.target.value } : r)) : null
-                          )
-                        }
-                        className="w-40 rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
-                      />
-                    </td>
-                    <td className="py-2 pr-2">
-                      <select
-                        value={row.dayOfWeek}
-                        onChange={(e) =>
-                          setOcrDraftRows((prev) =>
-                            prev ? prev.map((r, idx) => (idx === i ? { ...r, dayOfWeek: Number(e.target.value) } : r)) : null
-                          )
-                        }
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
-                      >
-                        {DAY_LABELS.map((dl, dIdx) => (
-                          <option key={dl} value={dIdx}>
-                            {dl}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-2 pr-2">
-                      <input
-                        type="time"
-                        value={row.startLocal}
-                        onChange={(e) =>
-                          setOcrDraftRows((prev) =>
-                            prev ? prev.map((r, idx) => (idx === i ? { ...r, startLocal: e.target.value } : r)) : null
-                          )
-                        }
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
-                      />
-                    </td>
-                    <td className="py-2 pr-2">
-                      <input
-                        type="time"
-                        value={row.endLocal}
-                        onChange={(e) =>
-                          setOcrDraftRows((prev) =>
-                            prev ? prev.map((r, idx) => (idx === i ? { ...r, endLocal: e.target.value } : r)) : null
-                          )
-                        }
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
-                      />
-                    </td>
-                    <td className="py-2 pr-2">
-                      <input
-                        value={row.location}
-                        onChange={(e) =>
-                          setOcrDraftRows((prev) =>
-                            prev ? prev.map((r, idx) => (idx === i ? { ...r, location: e.target.value } : r)) : null
-                          )
-                        }
-                        className="w-28 rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
-                      />
-                    </td>
-                    <td className="py-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setOcrDraftRows((prev) => (prev ? prev.filter((_, idx) => idx !== i) : null))
-                        }
-                        className="text-[#B91C1C] p-1"
-                        aria-label="Remove row"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => void handleConfirmOcrDraft()}
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8]"
-            >
-              Confirm &amp; Import Courses
-            </button>
-          </div>
-        </section>
+      {/* Unified import review sheet (VTOP vision / pasted text / OCR / ICS) */}
+      {importDraft && (
+        <TimetableImportReviewSheet
+          draft={importDraft}
+          existingCourses={courses}
+          classroomCourses={classroomCourses}
+          ownerId={profile.ownerId}
+          schemaVersion={SCHEMA_VERSION}
+          onConfirm={handleConfirmImport}
+          onCancel={() => setImportDraft(null)}
+        />
       )}
 
       {/* SUBTAB 1: COURSICLE WEEKLY GRID (Desktop) + DAY AGENDA (Mobile) */}

@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Check, ChevronRight, FileUp, Loader2, Sparkles, Utensils, X } from 'lucide-react';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
+import {
+  postProcessVtopTimetable,
+  type VtopClassBlock,
+  type VtopCourseInfo,
+  type VtopTimetableDraft,
+  type VtopTimetableRaw,
+} from '../lib/vtopTimetable';
+import { TimetableImportReviewSheet } from './TimetableImportReviewSheet';
 import { useCadence } from '../services/store';
-import { SCHEMA_VERSION, type Course, type MealType, type ScheduleBlock } from '../types/cadence';
+import { SCHEMA_VERSION, type Course, type MealType } from '../types/cadence';
 import { AcademicCalendarImportModal } from './AcademicCalendarImportModal';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
@@ -11,13 +19,13 @@ interface SetupWizardModalProps {
   onClose: () => void;
 }
 
-const COURSE_COLORS = ['#2563EB', '#059669', '#D97706', '#7C3AED', '#DC2626', '#0891B2'];
-
 export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClose }) => {
   const {
     profile,
     academicTerm,
     messSchedule,
+    courses,
+    classroomCourses,
     user,
     isSigningIn,
     signInWithGoogle,
@@ -25,6 +33,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
     updateAcademicTerm,
     saveCourse,
     saveMessSchedule,
+    saveClassroomSelection,
     loadSampleWeek,
     clearSampleData,
     getServerAuthHeaders,
@@ -37,6 +46,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
   const [walkMins, setWalkMins] = useState(profile.walkTimeMinutes);
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [importDraft, setImportDraft] = useState<VtopTimetableDraft | null>(null);
   const [showAcademicCalendarImport, setShowAcademicCalendarImport] = useState(false);
 
   useEffect(() => {
@@ -52,6 +62,31 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
     onClose();
   };
 
+  /** ICS events → unified draft (review sheet decides what gets saved). */
+  const icsToDraft = (
+    parsed: Array<{ summary: string; location?: string; dayOfWeek: number; startLocal: string; endLocal: string }>
+  ): VtopTimetableDraft => {
+    const courseMap = new Map<string, VtopCourseInfo>();
+    const blocks: VtopClassBlock[] = [];
+    parsed.forEach((ev, idx) => {
+      const code = ev.summary.split(/[\s:-]+/)[0]?.slice(0, 8).toUpperCase() || `CLS${idx + 1}`;
+      if (!courseMap.has(code)) {
+        courseMap.set(code, { code, title: ev.summary.trim(), slots: [] });
+      }
+      blocks.push({
+        courseCode: code,
+        blockType: 'theory',
+        venue: ev.location?.trim() || undefined,
+        dayOfWeek: ev.dayOfWeek,
+        startLocal: ev.startLocal,
+        endLocal: ev.endLocal,
+        confidence: 'high',
+        lowConfidenceFields: [],
+      });
+    });
+    return { courses: Array.from(courseMap.values()), blocks, warnings: [] };
+  };
+
   const handleIcsUpload = async (file: File) => {
     setImporting(true);
     setImportStatus(null);
@@ -63,51 +98,31 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
         setImportStatus('No weekly class events found in that .ics file.');
         return;
       }
-      const grouped = new Map<string, { code: string; name: string; location?: string; blocks: ScheduleBlock[] }>();
-      parsed.forEach((ev, idx) => {
-        const key = ev.summary.trim().toLowerCase();
-        const existing = grouped.get(key) ?? {
-          code: ev.summary.split(/[\s:-]+/)[0]?.slice(0, 8).toUpperCase() || `CLS${idx + 1}`,
-          name: ev.summary.trim(),
-          location: ev.location,
-          blocks: [],
-        };
-        existing.blocks.push({
-          blockId: `blk_${Date.now()}_${idx}`,
-          dayOfWeek: ev.dayOfWeek,
-          startLocal: ev.startLocal,
-          endLocal: ev.endLocal,
-        });
-        grouped.set(key, existing);
-      });
-
-      let colorIdx = 0;
-      for (const [, g] of grouped) {
-        const blocksById: Record<string, ScheduleBlock> = {};
-        g.blocks.forEach((b) => {
-          blocksById[b.blockId] = b;
-        });
-        const course: Course = {
-          ownerId: profile.ownerId,
-          id: `crs_ics_${Date.now()}_${colorIdx}`,
-          code: g.code,
-          name: g.name,
-          location: g.location,
-          mapsQuery: g.location,
-          color: COURSE_COLORS[colorIdx % COURSE_COLORS.length],
-          scheduleBlocksById: blocksById,
-          schemaVersion: SCHEMA_VERSION,
-        };
-        colorIdx += 1;
-        await saveCourse(course);
-      }
-      setImportStatus(`Imported ${grouped.size} courses from .ics file.`);
-      showToast(`Imported ${grouped.size} courses.`);
+      setImportDraft(icsToDraft(parsed));
     } catch {
       setImportStatus('Could not parse that .ics file.');
     } finally {
       setImporting(false);
     }
+  };
+
+  const handleConfirmImportDraft = async (args: {
+    courses: Course[];
+    newCourseCount: number;
+    blocksAdded: number;
+    preselectedClassroomIds: string[];
+  }) => {
+    for (const c of args.courses) {
+      await saveCourse(c);
+    }
+    if (args.preselectedClassroomIds.length > 0) {
+      const existing = new Set(profile.selectedClassroomCourseIds ?? []);
+      const merged = Array.from(new Set([...Array.from(existing), ...args.preselectedClassroomIds]));
+      await saveClassroomSelection(merged, profile.excludedClassroomCourseIds ?? [], true);
+    }
+    setImportDraft(null);
+    setImportStatus(`Imported ${args.newCourseCount} courses (${args.blocksAdded} class blocks).`);
+    showToast(`Imported ${args.newCourseCount} courses.`);
   };
 
   const handlePhotoImport = async (kind: 'timetable' | 'mess', file: File) => {
@@ -119,7 +134,11 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
       const res = await fetch('/api/ai/import-schedule', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ kind, fileBase64: prepared.base64, mimeType: prepared.mimeType }),
+        body: JSON.stringify({
+          kind: kind === 'timetable' ? 'vtop_timetable' : 'mess',
+          fileBase64: prepared.base64,
+          mimeType: prepared.mimeType,
+        }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
@@ -127,51 +146,13 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
       }
 
       if (kind === 'timetable') {
-        const data = (await res.json()) as {
-          rows: Array<{
-            code: string;
-            name: string;
-            professor?: string;
-            location?: string;
-            dayOfWeek: number;
-            startLocal: string;
-            endLocal: string;
-            confidence: 'high' | 'low';
-          }>;
-        };
-        const byCode = new Map<string, Course>();
-        data.rows.forEach((r, idx) => {
-          const key = r.code.trim().toUpperCase();
-          const cur =
-            byCode.get(key) ??
-            ({
-              ownerId: profile.ownerId,
-              id: `crs_ocr_${Date.now()}_${byCode.size}`,
-              code: key,
-              name: r.name,
-              professor: r.professor,
-              location: r.location,
-              mapsQuery: r.location,
-              color: COURSE_COLORS[byCode.size % COURSE_COLORS.length],
-              scheduleBlocksById: {},
-              schemaVersion: SCHEMA_VERSION,
-            } as Course);
-          const blkId = `blk_${idx}_${r.dayOfWeek}`;
-          cur.scheduleBlocksById[blkId] = {
-            blockId: blkId,
-            dayOfWeek: r.dayOfWeek,
-            startLocal: r.startLocal,
-            endLocal: r.endLocal,
-          };
-          byCode.set(key, cur);
-        });
-        for (const c of byCode.values()) {
-          await saveCourse(c);
+        const raw = (await res.json()) as VtopTimetableRaw;
+        const draft = postProcessVtopTimetable(raw);
+        if (draft.courses.length === 0 && draft.blocks.length === 0) {
+          setImportStatus('No courses or class blocks found in that file.');
+          return;
         }
-        const lowCount = data.rows.filter((r) => r.confidence === 'low').length;
-        setImportStatus(
-          `Imported ${byCode.size} courses from photo.${lowCount > 0 ? ` ${lowCount} blurry cell(s) — verify in Timetable.` : ''}`
-        );
+        setImportDraft(draft);
       } else {
         const data = (await res.json()) as {
           rows: Array<{
@@ -361,6 +342,17 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
                 </div>
               )}
               {importStatus && <p className="text-xs text-[#15803D] dark:text-[#34D399]">{importStatus}</p>}
+              {importDraft && (
+                <TimetableImportReviewSheet
+                  draft={importDraft}
+                  existingCourses={courses}
+                  classroomCourses={classroomCourses}
+                  ownerId={profile.ownerId}
+                  schemaVersion={SCHEMA_VERSION}
+                  onConfirm={handleConfirmImportDraft}
+                  onCancel={() => setImportDraft(null)}
+                />
+              )}
             </div>
           )}
 

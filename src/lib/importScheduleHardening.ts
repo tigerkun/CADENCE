@@ -27,7 +27,7 @@ export const ALLOWED_IMPORT_MIMES = new Set([
   'application/pdf',
 ]);
 
-export type ImportKind = 'timetable' | 'mess' | 'academic_calendar';
+export type ImportKind = 'timetable' | 'mess' | 'academic_calendar' | 'vtop_timetable';
 
 // ---------------- 1. Firebase ID Token Verification ----------------
 
@@ -202,6 +202,8 @@ export interface ValidatedUpload {
   cleanBase64: string;
   byteLength: number;
   pdfPages?: number;
+  /** Pasted-text payload (vtop_timetable only) — no file bytes. */
+  pastedText?: string;
 }
 
 export interface RejectedUpload {
@@ -214,12 +216,30 @@ export function validateImportUpload(body: unknown): ValidatedUpload | RejectedU
   if (!body || typeof body !== 'object') {
     return { ok: false, status: 400, error: 'Invalid request body.' };
   }
-  const { kind, fileBase64, mimeType } = body as Record<string, unknown>;
-  if (kind !== 'timetable' && kind !== 'mess' && kind !== 'academic_calendar') {
+  const { kind, fileBase64, mimeType, text } = body as Record<string, unknown>;
+  if (kind !== 'timetable' && kind !== 'mess' && kind !== 'academic_calendar' && kind !== 'vtop_timetable') {
     return {
       ok: false,
       status: 400,
-      error: 'Provide kind ("timetable" | "mess" | "academic_calendar").',
+      error: 'Provide kind ("timetable" | "mess" | "academic_calendar" | "vtop_timetable").',
+    };
+  }
+  // Pasted-text path (VTOP timetable): plain text, no file required.
+  if (typeof text === 'string' && text.trim().length > 0) {
+    if (kind !== 'vtop_timetable') {
+      return { ok: false, status: 400, error: 'Text paste is only supported for vtop_timetable.' };
+    }
+    const clean = sanitizePlainText(text, 20000);
+    if (clean.length < 20) {
+      return { ok: false, status: 400, error: 'Pasted timetable text is too short.' };
+    }
+    return {
+      ok: true,
+      kind,
+      mimeType: 'text/plain',
+      cleanBase64: '',
+      byteLength: clean.length,
+      pastedText: clean,
     };
   }
   if (typeof fileBase64 !== 'string' || fileBase64.trim().length === 0) {

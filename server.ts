@@ -330,6 +330,39 @@ const TimetableImportSchema = z.object({
     .max(80),
 });
 
+const VtopTimetableImportSchema = z.object({
+  courses: z
+    .array(
+      z.object({
+        code: z.string().min(1).max(32),
+        title: z.string().min(1).max(200),
+        lectures: z.number().int().min(0).max(20).nullable().optional(),
+        tutorials: z.number().int().min(0).max(20).nullable().optional(),
+        practices: z.number().int().min(0).max(20).nullable().optional(),
+        jams: z.number().int().min(0).max(20).nullable().optional(),
+        credits: z.number().min(0).max(20).nullable().optional(),
+        faculty: z.string().max(160).nullable().optional(),
+        slots: z.array(z.string().max(20)).max(12).optional().default([]),
+      })
+    )
+    .max(60),
+  blocks: z
+    .array(
+      z.object({
+        courseCode: z.string().min(1).max(32),
+        blockType: z.string().max(20).nullable().optional(),
+        slot: z.string().max(20).nullable().optional(),
+        venue: z.string().max(160).nullable().optional(),
+        dayOfWeek: z.number().int().min(0).max(6).nullable().optional(),
+        startLocal: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+        endLocal: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+        confidence: z.enum(['high', 'low']),
+        lowConfidenceFields: z.array(z.string().max(40)).max(8).nullable().optional(),
+      })
+    )
+    .max(200),
+});
+
 const MessImportSchema = z.object({
   rows: z
     .array(
@@ -1145,9 +1178,9 @@ async function startServer() {
         return;
       }
 
-      const { kind, mimeType: safeMime, cleanBase64: fileBase64 } = upload;
+      const { kind, mimeType: safeMime, cleanBase64: fileBase64, pastedText } = upload;
 
-      const cacheKey = aiResultCache.hashKey(`import:${kind}`, fileBase64);
+      const cacheKey = aiResultCache.hashKey(`import:${kind}`, pastedText ?? fileBase64);
       const cached = aiResultCache.get(cacheKey);
       if (cached) {
         res.json(cached);
@@ -1240,6 +1273,91 @@ async function startServer() {
         }
         aiResultCache.set(cacheKey, sanitized.data);
         res.json(sanitized.data);
+        return;
+      }
+
+      if (kind === 'vtop_timetable') {
+        // VTOP: course list + slot grid → structured courses & weekly blocks.
+        // Input is either an uploaded image/PDF or pasted grid text.
+        const inputParts: Array<Record<string, unknown>> = pastedText
+          ? [{ text: `Pasted VTOP timetable text:\n\`\`\`\n${pastedText}\n\`\`\`` }]
+          : [{ inlineData: { mimeType: safeMime, data: fileBase64 } }];
+        const response = await generateWithFallback({
+          contents: {
+            parts: [
+              ...inputParts,
+              {
+                text: [
+                  'This is a VTOP (Virtual Teaching Learning Platform) semester timetable.',
+                  'It has TWO sections: (1) a course list with columns like code, title, L-T-P-J-C, faculty, slot, venue;',
+                  '(2) a weekly slot grid: rows are days, column headers are time slots, and each cell looks like SLOT-COURSECODE-TYPE-VENUE.',
+                  'CRITICAL: read the grid\'s own header rows for actual start/end times — do NOT assume slot times.',
+                  'Cross-check grid cells against the course list; prefer the course list title/faculty when they conflict.',
+                  'Support theory slots (A1, B1, TA1...), lab slots (L1-L60 style — adjacent lab periods of the same course on the same day and venue are SEPARATE blocks; the client merges them),',
+                  'courses occupying several slots, and morning/afternoon variants.',
+                  'dayOfWeek: 0=Sun..6=Sat. Times are 24h HH:mm.',
+                  'blockType: theory | lab | embedded | project | tutorial | other.',
+                  'For EVERY block set confidence="low" and list lowConfidenceFields (e.g. ["venue","slot","startLocal"]) when the cell is blurry, merged, ambiguous, or inferred.',
+                  'Never invent courses or times that are not visible in the image/text.',
+                ].join('\n'),
+              },
+            ],
+          },
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                courses: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      code: { type: Type.STRING },
+                      title: { type: Type.STRING },
+                      lectures: { type: Type.INTEGER, nullable: true },
+                      tutorials: { type: Type.INTEGER, nullable: true },
+                      practices: { type: Type.INTEGER, nullable: true },
+                      jams: { type: Type.INTEGER, nullable: true },
+                      credits: { type: Type.NUMBER, nullable: true },
+                      faculty: { type: Type.STRING, nullable: true },
+                      slots: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['code', 'title'],
+                  },
+                },
+                blocks: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      courseCode: { type: Type.STRING },
+                      blockType: { type: Type.STRING, nullable: true },
+                      slot: { type: Type.STRING, nullable: true },
+                      venue: { type: Type.STRING, nullable: true },
+                      dayOfWeek: { type: Type.INTEGER, nullable: true },
+                      startLocal: { type: Type.STRING, nullable: true },
+                      endLocal: { type: Type.STRING, nullable: true },
+                      confidence: { type: Type.STRING, enum: ['high', 'low'] },
+                      lowConfidenceFields: { type: Type.ARRAY, items: { type: Type.STRING }, nullable: true },
+                    },
+                    required: ['courseCode', 'confidence'],
+                  },
+                },
+              },
+              required: ['courses', 'blocks'],
+            },
+          },
+        });
+
+        const raw = JSON.parse((response.text ?? '{}').trim());
+        const validated = VtopTimetableImportSchema.safeParse(raw);
+        if (!validated.success) {
+          res.status(422).json({ error: 'VTOP timetable response failed schema validation.' });
+          return;
+        }
+        aiResultCache.set(cacheKey, validated.data);
+        res.json(validated.data);
         return;
       }
 
