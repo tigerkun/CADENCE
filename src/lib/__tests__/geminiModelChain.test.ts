@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildModelChains,
+  extractHttpStatus,
   isPermanentModelError,
+  listAvailableModels,
   requestHasInlineMedia,
   runModelChain,
   summarizeModelError,
   tinySilentWavBase64,
+  type DeadModelRecord,
+  type ModelChainAttempt,
 } from '../geminiModelChain';
 
 const okResponse = { text: 'OK' };
@@ -160,6 +164,62 @@ describe('runModelChain', () => {
     assert.ok(dead.has('also-gone'));
   });
 
+  it('records why and when a model was marked dead via deadModelDetails', async () => {
+    const dead = new Set<string>();
+    const details = new Map<string, DeadModelRecord>();
+    const generate = async () => {
+      throw new Error('{"error":{"code":404,"status":"NOT_FOUND","message":"model is not found"}}');
+    };
+    await assert.rejects(() =>
+      runModelChain({
+        models: ['gone-a', 'gone-b'],
+        deadModels: dead,
+        deadModelDetails: details,
+        generate,
+        params: {},
+        timeoutMs: 5000,
+        label: 'test',
+        retryDelayMs: 0,
+      })
+    );
+    for (const m of ['gone-a', 'gone-b']) {
+      const rec = details.get(m);
+      assert.ok(rec, `${m} must have a dead-model record`);
+      assert.ok(rec.reason.includes('not found'), `reason should carry Google message: ${rec.reason}`);
+      assert.ok(!Number.isNaN(Date.parse(rec.markedAtUtc)), 'markedAtUtc must be a timestamp');
+    }
+  });
+
+  it('reports per-attempt httpStatus and error via onAttempt, and never says "unknown error" for permanent failures', async () => {
+    const attempts: ModelChainAttempt[] = [];
+    const generate = async () => {
+      throw new Error('{"error":{"code":404,"status":"NOT_FOUND","message":"models/x is no longer available"}}');
+    };
+    await assert.rejects(
+      () =>
+        runModelChain({
+          models: ['dead-1', 'dead-2'],
+          deadModels: new Set<string>(),
+          onAttempt: (a) => attempts.push(a),
+          generate,
+          params: {},
+          timeoutMs: 5000,
+          label: 'test',
+          retryDelayMs: 0,
+        }),
+      (err: Error) => {
+        assert.ok(!err.message.includes('unknown error'), `leftover default leaked: ${err.message}`);
+        assert.ok(err.message.includes('no longer available'));
+        return true;
+      }
+    );
+    assert.equal(attempts.length, 2);
+    assert.equal(attempts[0].model, 'dead-1');
+    assert.equal(attempts[0].ok, false);
+    assert.equal(attempts[0].httpStatus, 404);
+    assert.ok(attempts[0].error?.includes('no longer available'));
+  });
+
   it('throws a plain-language error when every model fails', async () => {
     const generate = async () => {
       throw new Error('{"error":{"code":503,"message":"high demand"}}');
@@ -214,6 +274,67 @@ describe('tinySilentWavBase64', () => {
     assert.equal(dv.getUint16(34, true), 16, 'bits per sample');
     const dataSize = dv.getUint32(40, true);
     assert.equal(bytes.length, 44 + dataSize);
+  });
+});
+
+describe('extractHttpStatus', () => {
+  it('pulls status from SDK fields, JSON bodies and HTTP text', () => {
+    assert.equal(extractHttpStatus({ status: 429 }), 429);
+    assert.equal(extractHttpStatus({ code: '503' }), 503);
+    assert.equal(
+      extractHttpStatus({ error: { code: 404, message: 'not found' } }),
+      404
+    );
+    assert.equal(
+      extractHttpStatus(new Error('{"error":{"code":400,"message":"bad request"}}')),
+      400
+    );
+    assert.equal(extractHttpStatus(new Error('Request failed with HTTP 500')), 500);
+    assert.equal(extractHttpStatus(new Error('timed out after 20s')), null);
+    assert.equal(extractHttpStatus(null), null);
+  });
+});
+
+describe('listAvailableModels', () => {
+  it('fetches model pages with the key in a header (never the URL) and strips models/ prefix', async () => {
+    const seen: Array<{ url: string; auth: string | null }> = [];
+    const fetchImpl = (async (input: unknown, init?: { headers?: Record<string, string> }) => {
+      const url = String(input);
+      seen.push({ url, auth: init?.headers?.['x-goog-api-key'] ?? null });
+      if (seen.length === 1) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-3.5-flash-lite', displayName: 'Gemini 3.5 Flash Lite', supportedGenerationMethods: ['generateContent', 'countTokens'] },
+              { name: 'models/gemini-3.5-transcribe', supportedGenerationMethods: ['generateContent'] },
+            ],
+            nextPageToken: 'p2',
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          models: [{ name: 'models/gemini-4-hydrogen', supportedGenerationMethods: ['generateContent'] }],
+        }),
+        { status: 200 }
+      );
+    }) as unknown as typeof fetch;
+
+    const models = await listAvailableModels('SECRET_KEY_XYZ', fetchImpl);
+    assert.equal(models.length, 3);
+    assert.equal(models[0].name, 'gemini-3.5-flash-lite');
+    assert.deepEqual(models[0].methods, ['generateContent', 'countTokens']);
+    assert.equal(models[2].name, 'gemini-4-hydrogen');
+    assert.equal(seen.length, 2);
+    assert.ok(seen.every((s) => !s.url.includes('SECRET_KEY_XYZ')), 'key must never appear in URL');
+    assert.ok(seen.every((s) => s.auth === 'SECRET_KEY_XYZ'), 'key must travel in x-goog-api-key header');
+    assert.ok(seen[1].url.includes('pageToken=p2'), 'second page must carry pageToken');
+  });
+
+  it('throws a plain error on non-OK ListModels response', async () => {
+    const fetchImpl = (async () => new Response('nope', { status: 403 })) as unknown as typeof fetch;
+    await assert.rejects(() => listAvailableModels('k', fetchImpl), /HTTP 403/);
   });
 });
 

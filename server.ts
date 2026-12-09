@@ -45,10 +45,13 @@ import { SyllabusTopicsResponseSchema } from './src/lib/examPrep';
 import { buildDeploymentCheckPayload } from './src/lib/deploymentCheck';
 import {
   buildModelChains,
+  listAvailableModels,
   requestHasInlineMedia,
   runModelChain,
   summarizeModelError,
   tinySilentWavBase64,
+  type DeadModelRecord,
+  type ModelChainAttempt,
 } from './src/lib/geminiModelChain';
 import { WhiteboardExtractResponseSchema } from './src/lib/whiteboardNotes';
 import crypto from 'node:crypto';
@@ -145,6 +148,8 @@ const AI_REQUEST_TIMEOUT_MS = 20_000;
 const MODEL_CHAINS = buildModelChains(process.env);
 // Process-lifetime memory of models that reported permanent failure (retired/404).
 const deadGeminiModels = new Set<string>();
+// Why/when each model entered the dead set (diagnostics only).
+const deadGeminiModelDetails = new Map<string, DeadModelRecord>();
 
 // N2: GEMINI_API_KEY lives strictly in server environment variables; never exposed to client
 const ai = new GoogleGenAI({
@@ -166,6 +171,7 @@ async function callModelWithFallback(
   const { response } = await runModelChain({
     models,
     deadModels: deadGeminiModels,
+    deadModelDetails: deadGeminiModelDetails,
     generate: (model, p) => ai.models.generateContent({ model, ...p }),
     params,
     timeoutMs: AI_REQUEST_TIMEOUT_MS,
@@ -525,20 +531,40 @@ async function startServer() {
       { role: 'vision', chain: MODEL_CHAINS.vision },
       { role: 'transcribe', chain: MODEL_CHAINS.transcribe },
     ];
+    interface SkippedDeadModel {
+      model: string;
+      markedAtUtc: string | null;
+      reason: string;
+    }
     const results: Array<{
       role: string;
       model: string | null;
       ok: boolean;
       reason: string | null;
+      attempts: ModelChainAttempt[];
+      skippedDead: SkippedDeadModel[];
     }> = [];
     for (const { role, chain } of roles) {
-      const model = chain.find((m) => !deadGeminiModels.has(m));
-      if (!model) {
+      const skippedDead: SkippedDeadModel[] = chain
+        .filter((m) => deadGeminiModels.has(m))
+        .map((m) => {
+          const d = deadGeminiModelDetails.get(m);
+          return {
+            model: m,
+            markedAtUtc: d?.markedAtUtc ?? null,
+            reason: d?.reason ?? 'marked dead earlier in this process',
+          };
+        });
+      const candidates = chain.filter((m) => !deadGeminiModels.has(m));
+      const attempts: ModelChainAttempt[] = [];
+      if (candidates.length === 0) {
         results.push({
           role,
           model: null,
           ok: false,
           reason: 'Every model in this chain is marked permanently unavailable.',
+          attempts,
+          skippedDead,
         });
         continue;
       }
@@ -557,24 +583,59 @@ async function startServer() {
                 },
               }
             : { contents: 'Reply with exactly: OK' };
-        await runModelChain({
-          models: [model],
-          // Probe uses a throwaway dead-set: a probe verdict must never mark a
+        const { model } = await runModelChain({
+          models: candidates,
+          // Probe uses throwaway dead-sets: a probe verdict must never mark a
           // model dead for real traffic (only real calls populate
-          // deadGeminiModels via callModelWithFallback).
+          // deadGeminiModels via callModelWithFallback). Candidates were already
+          // filtered against the real dead set above.
           deadModels: new Set<string>(),
+          deadModelDetails: new Map<string, DeadModelRecord>(),
+          onAttempt: (a) => attempts.push(a),
           generate: (m, p: GenerateParams) => ai.models.generateContent({ model: m, ...p }),
           params: probeParams,
           timeoutMs: AI_REQUEST_TIMEOUT_MS,
           label: `${role} probe`,
           retryDelayMs: 0,
         });
-        results.push({ role, model, ok: true, reason: null });
+        results.push({ role, model, ok: true, reason: null, attempts, skippedDead });
       } catch (err) {
-        results.push({ role, model, ok: false, reason: summarizeModelError(err) });
+        results.push({
+          role,
+          model: null,
+          ok: false,
+          reason: summarizeModelError(err),
+          attempts,
+          skippedDead,
+        });
       }
     }
     res.json({ ok: results.every((r) => r.ok), results, capCallsConsumed: 1 });
+  });
+
+  // Owner-only ListModels metadata: which models this API key can see, with
+  // supported generation methods. Not a generation call — does not consume
+  // AI_DAILY_CALL_CAP.
+  app.get('/api/ai/models', requirePersonalAuth, async (req, res) => {
+    if (!ensureGeminiKey(res)) return;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      res.status(503).json({ error: 'GEMINI_API_KEY is not configured.' });
+      return;
+    }
+    try {
+      const models = await listAvailableModels(apiKey);
+      const rolesFor = (name: string): string[] =>
+        (['text', 'vision', 'transcribe'] as const).filter((r) =>
+          MODEL_CHAINS[r].includes(name)
+        );
+      res.json({
+        ok: true,
+        models: models.map((m) => ({ ...m, chainRoles: rolesFor(m.name) })),
+      });
+    } catch (err) {
+      res.status(502).json({ error: summarizeModelError(err) });
+    }
   });
 
   // Clear server inbox + /serverOnly/{uid}/docs/* (push subscriptions, alertState, reminderPlan) during "Delete All My Data"
