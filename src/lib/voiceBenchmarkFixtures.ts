@@ -22,7 +22,7 @@ export const BENCHMARK_COURSES: Course[] = [
     code: 'CS301',
     name: 'Design and Analysis of Algorithms',
     professor: 'Prof. Arvind Nair',
-    color: '#2563EB',
+    color: '#0F766E',
     scheduleBlocksById: {
       b1: { blockId: 'b1', dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00' },
       b2: { blockId: 'b2', dayOfWeek: 3, startLocal: '09:00', endLocal: '10:00' },

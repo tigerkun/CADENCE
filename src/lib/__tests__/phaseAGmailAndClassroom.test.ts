@@ -30,7 +30,7 @@ const TIMETABLE_COURSES: Course[] = [
     code: 'CSE2001',
     name: 'Computer Architecture and Organization',
     professorEmail: 'prof.cao@vitbhopal.ac.in',
-    color: '#2563EB',
+    color: '#0F766E',
     scheduleBlocksById: {},
     schemaVersion: SCHEMA_VERSION,
   },

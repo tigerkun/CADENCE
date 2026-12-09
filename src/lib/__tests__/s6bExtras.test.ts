@@ -282,7 +282,7 @@ describe('Customization Pack — Validated UI Prefs, WCAG AA, Priority Presets, 
       const lightBtnRatio = contrastRatio(spec.lightBg, spec.lightOnAccent);
       const lightTextRatio = contrastRatio(spec.lightTextOnWhite, '#FFFFFF');
       const darkBtnRatio = contrastRatio(spec.darkBg, spec.darkOnAccent);
-      const darkTextRatio = contrastRatio(spec.darkTextOnDark, '#0F172A');
+      const darkTextRatio = contrastRatio(spec.darkTextOnDark, '#1C1917');
 
       assert.ok(lightBtnRatio >= 4.5, `${id} light button contrast ${lightBtnRatio.toFixed(2)} < 4.5`);
       assert.ok(lightTextRatio >= 4.5, `${id} light text contrast ${lightTextRatio.toFixed(2)} < 4.5`);

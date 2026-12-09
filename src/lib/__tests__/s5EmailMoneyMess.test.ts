@@ -57,7 +57,7 @@ describe('S5a — Read-Only Gmail Digest, Newsletter Skip, Batching & Review Que
       code: 'CS304',
       name: 'Operating Systems',
       professorEmail: 'sharma@campus.edu',
-      color: '#2563EB',
+      color: '#0F766E',
       scheduleBlocksById: {},
       schemaVersion: SCHEMA_VERSION,
     },

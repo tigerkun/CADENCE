@@ -91,7 +91,7 @@ export const PersonalRemindersPanel: React.FC = () => {
         data-testid="reminders-inapp-note"
         className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 p-3 text-xs text-zinc-700 dark:text-zinc-300 flex items-start gap-2"
       >
-        <Bell className="w-4 h-4 shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+        <Bell className="w-4 h-4 shrink-0 mt-0.5 text-teal-600 dark:text-teal-400" />
         <span>
           Reminders show as <strong>in-app banners only</strong> (no closed-app push alerts on iOS). Export an <code>.ics</code> file below to get native Apple Calendar notifications while Calendar writes are OFF.
         </span>
@@ -158,7 +158,7 @@ export const PersonalRemindersPanel: React.FC = () => {
                   }
                   className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border ${
                     active
-                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      ? 'bg-teal-600 text-white border-teal-600'
                       : 'border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
                   }`}
                 >
@@ -201,7 +201,7 @@ export const PersonalRemindersPanel: React.FC = () => {
         <button
           type="submit"
           data-testid="reminder-add-btn"
-          className="w-full min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+          className="w-full min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5"
         >
           <Plus className="w-4 h-4" />
           Add Personal Reminder
@@ -273,7 +273,7 @@ export const PersonalRemindersPanel: React.FC = () => {
                           popupMinutesBefore: 10,
                         })
                       }
-                      className="min-h-[44px] px-3 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-semibold inline-flex items-center gap-1"
+                      className="min-h-[44px] px-3 rounded-xl border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <CalendarPlus className="w-4 h-4" />
                       Add to Calendar

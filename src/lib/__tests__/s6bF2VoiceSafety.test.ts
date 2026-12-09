@@ -31,7 +31,7 @@ function makeF2Harness() {
         professorEmail: 'nair@college.edu',
         professorPhone: '',
         location: 'LH-101',
-        color: '#2563EB',
+        color: '#0F766E',
         targetAttendancePct: 75,
         scheduleBlocksById: {},
         schemaVersion: SCHEMA_VERSION,

@@ -75,8 +75,8 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         }}
         className={
           compact
-            ? 'min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 transition-colors'
-            : 'min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-2 transition-colors'
+            ? 'min-h-[44px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1.5 transition-colors'
+            : 'min-h-[44px] px-4 rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] inline-flex items-center gap-2 transition-colors'
         }
       >
         {isIos && !canPrompt ? <Share className="w-4 h-4" /> : <Download className="w-4 h-4" />}
@@ -90,38 +90,38 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
           aria-modal="true"
           aria-labelledby="pwa-install-title"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 id="pwa-install-title" className="text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <h2 id="pwa-install-title" className="text-lg font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                 Add Cadence to iPhone Home Screen
               </h2>
               <button
                 type="button"
                 onClick={() => setShowIosGuide(false)}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
                 aria-label="Close install instructions"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <ol className="space-y-2.5 text-sm text-[#4B5563] dark:text-[#94A3B8] list-decimal list-inside">
+            <ol className="space-y-2.5 text-sm text-[#57534E] dark:text-[#A8A29E] list-decimal list-inside">
               <li>
-                Open Cadence from your <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">stable HTTPS production URL</span> in Safari (avoid installing temporary preview URLs).
+                Open Cadence from your <span className="font-medium text-[#1C1917] dark:text-[#FAFAF9]">stable HTTPS production URL</span> in Safari (avoid installing temporary preview URLs).
               </li>
               <li>
-                Tap the Safari <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">Share</span> button in the bottom bar.
+                Tap the Safari <span className="font-medium text-[#1C1917] dark:text-[#FAFAF9]">Share</span> button in the bottom bar.
               </li>
               <li>
-                Scroll down and tap <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">Add to Home Screen</span>, then tap <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">Add</span>.
+                Scroll down and tap <span className="font-medium text-[#1C1917] dark:text-[#FAFAF9]">Add to Home Screen</span>, then tap <span className="font-medium text-[#1C1917] dark:text-[#FAFAF9]">Add</span>.
               </li>
             </ol>
-            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
               Tip: On iPhone, also open Google Calendar and Google Classroom apps for reliable background lock-screen reminders.
             </p>
             <button
               type="button"
               onClick={() => setShowIosGuide(false)}
-              className="w-full min-h-[44px] rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8]"
+              className="w-full min-h-[44px] rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59]"
             >
               Got it
             </button>
@@ -167,7 +167,7 @@ export const SWUpdateToast: React.FC = () => {
   if (!needRefresh) return null;
 
   return (
-    <div className="fixed bottom-24 md:bottom-6 right-4 z-50 max-w-sm rounded-xl bg-[#111827] dark:bg-[#F1F5F9] text-white dark:text-[#111827] px-4 py-3 shadow-lg flex items-center gap-3">
+    <div className="fixed bottom-24 md:bottom-6 right-4 z-50 max-w-sm rounded-xl bg-[#1C1917] dark:bg-[#FAFAF9] text-white dark:text-[#1C1917] px-4 py-3 shadow-lg flex items-center gap-3">
       <RefreshCw className="w-4 h-4 shrink-0" />
       <span className="text-sm font-medium">Update available</span>
       <button
@@ -176,7 +176,7 @@ export const SWUpdateToast: React.FC = () => {
           if (updateFn) void updateFn();
           else window.location.reload();
         }}
-        className="min-h-[44px] px-3 rounded-lg bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8]"
+        className="min-h-[44px] px-3 rounded-lg bg-[#0F766E] text-white text-xs font-semibold hover:bg-[#115E59]"
       >
         Reload
       </button>

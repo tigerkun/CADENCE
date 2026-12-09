@@ -165,7 +165,7 @@ export const GradesTrackerPanel: React.FC = () => {
         </div>
         <div
           data-testid="cgpa-estimate-value"
-          className="text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400"
+          className="text-2xl font-bold tabular-nums text-teal-600 dark:text-teal-400"
         >
           {cgpa.cgpa !== null ? `${cgpa.cgpa} / ${cgpa.maxScalePoints}` : '—'}
         </div>
@@ -186,7 +186,7 @@ export const GradesTrackerPanel: React.FC = () => {
               }}
               className={`min-h-[44px] px-3 rounded-xl text-sm font-medium border ${
                 isActive
-                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  ? 'bg-teal-600 text-white border-teal-600'
                   : 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800'
               }`}
             >
@@ -284,7 +284,7 @@ export const GradesTrackerPanel: React.FC = () => {
                 type="submit"
                 data-testid="grade-comp-add-btn"
                 aria-label="Add grade component"
-                className="min-h-[44px] px-3 rounded-xl bg-indigo-600 text-white font-semibold inline-flex items-center justify-center shrink-0"
+                className="min-h-[44px] px-3 rounded-xl bg-teal-600 text-white font-semibold inline-flex items-center justify-center shrink-0"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -338,7 +338,7 @@ export const GradesTrackerPanel: React.FC = () => {
             <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                  <Calculator className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <Calculator className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                   What do I need on the final?
                 </div>
                 <label className="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">

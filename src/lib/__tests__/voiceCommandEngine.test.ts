@@ -45,7 +45,7 @@ function createFixtureHarness() {
       professor: 'Dr. Nair',
       location: 'LH-102',
       targetAttendancePct: 75,
-      color: '#2563EB',
+      color: '#0F766E',
       scheduleBlocksById: {
         blk_1: { blockId: 'blk_1', dayOfWeek: 1, startLocal: '10:00', endLocal: '11:00' },
       },

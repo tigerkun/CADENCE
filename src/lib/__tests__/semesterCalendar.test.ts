@@ -65,7 +65,7 @@ function makeCourse(overrides: Partial<Course> = {}): Course {
     code: 'CS301',
     name: 'Algorithms',
     location: 'LH-204',
-    color: '#2563EB',
+    color: '#0F766E',
     scheduleBlocksById: {
       blk_mon: { blockId: 'blk_mon', dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00' }, // Mon
       blk_wed: { blockId: 'blk_wed', dayOfWeek: 3, startLocal: '09:00', endLocal: '10:00' }, // Wed

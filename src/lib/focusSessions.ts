@@ -157,7 +157,7 @@ export function computeWeeklyStudyByCourse(
   const byCourse: CourseWeeklyStudyRow[] = Array.from(map.entries())
     .map(([courseId, stats]) => {
       const course = courses.find((c) => c.id === courseId);
-      const color = course?.color || '#2563EB';
+      const color = course?.color || '#0F766E';
       return {
         courseId,
         code: course ? course.code : 'GEN',

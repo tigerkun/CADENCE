@@ -116,7 +116,7 @@ const COURSES: Course[] = [
     id: 'c_cs301',
     code: 'CS301',
     name: 'Algorithms',
-    color: '#2563EB',
+    color: '#0F766E',
     location: 'LH-201',
     scheduleBlocksById: {
       b1: { blockId: 'b1', dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00' },

@@ -364,15 +364,15 @@ export default function NotificationsSettingsPanel() {
   return (
     <section
       data-testid="notifications-settings-panel"
-      className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4"
+      className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#2563EB] dark:text-[#3B82F6]" />
+          <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
+            <Bell className="w-4 h-4 text-[#0F766E] dark:text-[#14B8A6]" />
             <span>Background Alerts &amp; Web Push (S7-lite)</span>
           </h2>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-1">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-1">
             Opt-in Web Push alerts for Cadence reminders while the app is closed. Defaults OFF
             until you enable this switch and configure a free cron trigger (no Google Cloud Console
             required).
@@ -383,7 +383,7 @@ export default function NotificationsSettingsPanel() {
           onClick={() => void refreshState()}
           disabled={loading}
           aria-label="Refresh alert status"
-          className="min-h-[40px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#374151] dark:text-[#CBD5E1] inline-flex items-center gap-1.5"
+          className="min-h-[40px] px-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#44403C] dark:text-[#D6D3D1] inline-flex items-center gap-1.5"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
@@ -393,9 +393,9 @@ export default function NotificationsSettingsPanel() {
       {/* Clear scope explainer: what background alerts cover vs do NOT cover */}
       <div
         data-testid="bg-alerts-scope-explainer"
-        className="rounded-xl bg-[#F4F6F9] dark:bg-[#10131C] border border-[#E4E7EF] dark:border-[#262B38] p-3 text-xs text-[#374151] dark:text-[#CBD5E1] space-y-1.5"
+        className="rounded-xl bg-[#F7F5F1] dark:bg-[#10131C] border border-[#E5E1D8] dark:border-[#2E2A25] p-3 text-xs text-[#44403C] dark:text-[#D6D3D1] space-y-1.5"
       >
-        <p className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+        <p className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
           What background alerts cover (and what they do not)
         </p>
         <ul className="list-disc pl-4 space-y-1">
@@ -463,12 +463,12 @@ export default function NotificationsSettingsPanel() {
       )}
 
       {/* Global Kill Switch (Default OFF) */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3.5">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5">
         <div>
-          <p className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+          <p className="text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
             Background alerts master switch
           </p>
-          <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
             {prefs.enabled
               ? serverState.envBackgroundAlertsOn
                 ? 'Active — cron ticks can deliver due Cadence reminders.'
@@ -485,8 +485,8 @@ export default function NotificationsSettingsPanel() {
           onClick={() => void updatePrefs({ enabled: !prefs.enabled })}
           className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold transition-colors ${
             prefs.enabled
-              ? 'bg-[#2563EB] text-white'
-              : 'bg-[#F4F6F9] dark:bg-[#1E2330] text-[#374151] dark:text-[#CBD5E1] border border-[#E4E7EF] dark:border-[#262B38]'
+              ? 'bg-[#0F766E] text-white'
+              : 'bg-[#F7F5F1] dark:bg-[#1E2330] text-[#44403C] dark:text-[#D6D3D1] border border-[#E5E1D8] dark:border-[#2E2A25]'
           }`}
         >
           {prefs.enabled ? 'Enabled' : 'Off'}
@@ -495,20 +495,20 @@ export default function NotificationsSettingsPanel() {
 
       {/* Device Web Push Controls */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#78716C] dark:text-[#A8A29E]">
           <span>
             Browser permission:{' '}
-            <strong className="text-[#111827] dark:text-[#F1F5F9]">{support.permission}</strong>
+            <strong className="text-[#1C1917] dark:text-[#FAFAF9]">{support.permission}</strong>
           </span>
           <span>
             This device:{' '}
-            <strong className="text-[#111827] dark:text-[#F1F5F9]">
+            <strong className="text-[#1C1917] dark:text-[#FAFAF9]">
               {hasDeviceSub ? 'Subscribed' : 'Not subscribed'}
             </strong>
           </span>
           <span>
             Today&apos;s pushes:{' '}
-            <strong className="text-[#111827] dark:text-[#F1F5F9]">
+            <strong className="text-[#1C1917] dark:text-[#FAFAF9]">
               {serverState.pushesSentToday} / {prefs.dailyPushCap}
             </strong>
           </span>
@@ -520,7 +520,7 @@ export default function NotificationsSettingsPanel() {
             data-testid="enable-notifications-btn"
             disabled={subscribing || support.needsHomeScreenInstall || !support.supported}
             onClick={() => void handleEnableNotifications()}
-            className="min-h-[44px] px-3.5 rounded-xl bg-[#2563EB] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="min-h-[44px] px-3.5 rounded-xl bg-[#0F766E] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <Bell className="w-3.5 h-3.5" />
             <span>{subscribing ? 'Working…' : 'Enable notifications'}</span>
@@ -531,7 +531,7 @@ export default function NotificationsSettingsPanel() {
             data-testid="send-test-push-btn"
             disabled={sendingTest || !vapidConfigured}
             onClick={() => void handleSendTestPush()}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{sendingTest ? 'Sending…' : 'Send test push'}</span>
@@ -542,7 +542,7 @@ export default function NotificationsSettingsPanel() {
             data-testid="unsubscribe-device-btn"
             disabled={subscribing}
             onClick={() => void handleUnsubscribeDevice()}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#6B7280] dark:text-[#94A3B8] inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#78716C] dark:text-[#A8A29E] inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <BellOff className="w-3.5 h-3.5" />
             <span>Unsubscribe this device</span>
@@ -550,7 +550,7 @@ export default function NotificationsSettingsPanel() {
         </div>
 
         {!vapidConfigured && (
-          <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
             Web Push VAPID keys are not configured on the server yet — follow{' '}
             <code>docs/BACKGROUND_ALERTS_SETUP.md</code> to generate keys and enable push delivery.
           </p>
@@ -560,27 +560,27 @@ export default function NotificationsSettingsPanel() {
       {/* Quiet Hours, Daily Cap & Lead Times */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
         <label className="block text-xs space-y-1">
-          <span className="text-[#6B7280] dark:text-[#94A3B8]">Quiet hours start</span>
+          <span className="text-[#78716C] dark:text-[#A8A29E]">Quiet hours start</span>
           <input
             type="time"
             data-testid="quiet-hours-start"
             value={prefs.quietHoursStart}
             onChange={(e) => void updatePrefs({ quietHoursStart: e.target.value })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#10131C] text-xs text-[#1C1917] dark:text-[#FAFAF9]"
           />
         </label>
         <label className="block text-xs space-y-1">
-          <span className="text-[#6B7280] dark:text-[#94A3B8]">Quiet hours end</span>
+          <span className="text-[#78716C] dark:text-[#A8A29E]">Quiet hours end</span>
           <input
             type="time"
             data-testid="quiet-hours-end"
             value={prefs.quietHoursEnd}
             onChange={(e) => void updatePrefs({ quietHoursEnd: e.target.value })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#10131C] text-xs text-[#1C1917] dark:text-[#FAFAF9]"
           />
         </label>
         <label className="block text-xs space-y-1">
-          <span className="text-[#6B7280] dark:text-[#94A3B8]">Daily push cap</span>
+          <span className="text-[#78716C] dark:text-[#A8A29E]">Daily push cap</span>
           <input
             type="number"
             min={1}
@@ -588,25 +588,25 @@ export default function NotificationsSettingsPanel() {
             data-testid="daily-push-cap"
             value={prefs.dailyPushCap}
             onChange={(e) => void updatePrefs({ dailyPushCap: Number(e.target.value) || 30 })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#10131C] text-xs text-[#1C1917] dark:text-[#FAFAF9]"
           />
         </label>
         <label className="block text-xs space-y-1">
-          <span className="text-[#6B7280] dark:text-[#94A3B8]">Class lead (min)</span>
+          <span className="text-[#78716C] dark:text-[#A8A29E]">Class lead (min)</span>
           <input
             type="number"
             min={0}
             max={60}
             value={prefs.classLeadMinutes}
             onChange={(e) => void updatePrefs({ classLeadMinutes: Number(e.target.value) || 0 })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#10131C] text-xs text-[#1C1917] dark:text-[#FAFAF9]"
           />
         </label>
       </div>
 
       {/* Per-Kind Toggles (7 Cadence-originated kinds) */}
       <div className="space-y-2">
-        <p className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+        <p className="text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
           Reminder categories
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -615,9 +615,9 @@ export default function NotificationsSettingsPanel() {
             return (
               <label
                 key={kind}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2 text-xs cursor-pointer"
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] px-3 py-2 text-xs cursor-pointer"
               >
-                <span className="text-[#374151] dark:text-[#CBD5E1]">
+                <span className="text-[#44403C] dark:text-[#D6D3D1]">
                   {ALERT_KIND_LABELS[kind]}
                 </span>
                 <input
@@ -629,7 +629,7 @@ export default function NotificationsSettingsPanel() {
                       kindToggles: { ...prefs.kindToggles, [kind]: !on },
                     })
                   }
-                  className="h-4 w-4 accent-[#2563EB]"
+                  className="h-4 w-4 accent-[#0F766E]"
                 />
               </label>
             );
@@ -640,24 +640,24 @@ export default function NotificationsSettingsPanel() {
       {/* Preview Upcoming Alerts (48h) */}
       <div
         data-testid="upcoming-alerts-preview"
-        className="space-y-2 border-t border-[#E4E7EF] dark:border-[#262B38] pt-3"
+        className="space-y-2 border-t border-[#E5E1D8] dark:border-[#2E2A25] pt-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
+          <p className="text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-[#0F766E]" />
             <span>Preview upcoming alerts (next 48h · {upcomingPreview.entries.length})</span>
           </p>
           <button
             type="button"
             disabled={syncingPlan}
             onClick={() => void syncReminderPlanNow(false)}
-            className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline disabled:opacity-50"
+            className="text-[11px] font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline disabled:opacity-50"
           >
             {syncingPlan ? 'Syncing…' : 'Sync plan now'}
           </button>
         </div>
         {upcomingPreview.entries.length === 0 ? (
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
             No alerts scheduled in the next 48 hours based on your current timetable, meals, tasks,
             and reminders.
           </p>
@@ -666,17 +666,17 @@ export default function NotificationsSettingsPanel() {
             {upcomingPreview.entries.slice(0, 12).map((entry) => (
               <li
                 key={entry.id}
-                className="rounded-xl bg-[#F4F6F9] dark:bg-[#10131C] px-3 py-2 text-xs flex items-start justify-between gap-2"
+                className="rounded-xl bg-[#F7F5F1] dark:bg-[#10131C] px-3 py-2 text-xs flex items-start justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <p className="font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
+                  <p className="font-medium text-[#1C1917] dark:text-[#FAFAF9] truncate">
                     {entry.title}
                   </p>
-                  <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                  <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E] truncate">
                     {entry.body}
                   </p>
                 </div>
-                <span className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8] shrink-0">
+                <span className="text-[11px] font-mono text-[#78716C] dark:text-[#A8A29E] shrink-0">
                   {formatIstShort(entry.atUtc, profile.timeZone || 'Asia/Kolkata')}
                 </span>
               </li>
@@ -688,18 +688,18 @@ export default function NotificationsSettingsPanel() {
       {/* Alerts Activity Log (last 50) */}
       <div
         data-testid="alerts-activity-list"
-        className="space-y-2 border-t border-[#E4E7EF] dark:border-[#262B38] pt-3"
+        className="space-y-2 border-t border-[#E5E1D8] dark:border-[#2E2A25] pt-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+          <p className="text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
             Alerts activity (last 50)
           </p>
-          <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+          <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
             Cadence reminders only
           </span>
         </div>
         {serverState.activity.length === 0 ? (
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
             No background alerts sent or suppressed yet.
           </p>
         ) : (
@@ -707,17 +707,17 @@ export default function NotificationsSettingsPanel() {
             {serverState.activity.slice(0, 50).map((item) => (
               <li
                 key={`${item.id}_${item.atUtc}`}
-                className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2 text-xs space-y-0.5"
+                className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] px-3 py-2 text-xs space-y-0.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
+                  <span className="font-medium text-[#1C1917] dark:text-[#FAFAF9] truncate">
                     {item.title}
                   </span>
-                  <span className="text-[10px] font-mono uppercase text-[#6B7280] dark:text-[#94A3B8] shrink-0">
+                  <span className="text-[10px] font-mono uppercase text-[#78716C] dark:text-[#A8A29E] shrink-0">
                     {item.status} · {formatIstShort(item.atUtc, profile.timeZone || 'Asia/Kolkata')}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{item.reason}</p>
+                <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">{item.reason}</p>
               </li>
             ))}
           </ul>
@@ -725,7 +725,7 @@ export default function NotificationsSettingsPanel() {
       </div>
 
       {/* Instant kill-switch footnote */}
-      <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-1.5 pt-1">
+      <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E] flex items-center gap-1.5 pt-1">
         <Trash2 className="w-3 h-3 shrink-0" />
         <span>
           Instant stop (&lt;1 min): toggle the master switch Off above, set{' '}

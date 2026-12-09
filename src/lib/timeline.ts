@@ -332,7 +332,7 @@ export function buildDailyTimeline(params: {
       endLocal: evEnd.timeLocal,
       startMin,
       endMin,
-      color: '#475569',
+      color: '#57534E',
       calendarEvent: ev,
     });
     hardClassRanges.push({ startMin, endMin });
@@ -407,7 +407,7 @@ export function buildDailyTimeline(params: {
         endLocal: minutesToTimeLocal(capEnd),
         startMin: bestGap.startMin,
         endMin: capEnd,
-        color: '#2563EB',
+        color: '#0F766E',
         suggestedTask: topTask,
         conflictHint: bestGap.conflictHint,
       });

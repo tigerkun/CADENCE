@@ -198,20 +198,20 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
       aria-modal="true"
       aria-labelledby="wizard-title"
     >
-      <div className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38]">
+      <div className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E1D8] dark:border-[#2E2A25]">
           <div>
-            <h2 id="wizard-title" className="text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
+            <h2 id="wizard-title" className="text-lg font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
               Set up Cadence · Step {step} of 4
             </h2>
-            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
               Skip any step and configure later in Timetable or Life
             </p>
           </div>
           <button
             type="button"
             onClick={() => void finishWizard()}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
             aria-label="Close setup wizard"
           >
             <X className="w-5 h-5" />
@@ -221,60 +221,60 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {step === 1 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                <Calendar className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
+                <Calendar className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" />
                 <span>Academic Term & Starter Data</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Semester Start</label>
+                  <label className="text-xs text-[#78716C] dark:text-[#A8A29E]">Semester Start</label>
                   <input
                     type="date"
                     value={semesterStart}
                     onChange={(e) => setSemesterStart(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                    className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Semester End</label>
+                  <label className="text-xs text-[#78716C] dark:text-[#A8A29E]">Semester End</label>
                   <input
                     type="date"
                     value={semesterEnd}
                     onChange={(e) => setSemesterEnd(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                    className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                   />
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5">
-                <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+              <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 space-y-2.5">
+                <div className="text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                   Have your college&rsquo;s academic calendar?
                 </div>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   Import a photo, screenshot, PDF, or .ics file to automatically extract term dates, holidays, exam weeks, fee deadlines, and working-Saturday day-order swaps.
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowAcademicCalendarImport(true)}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-[#2563EB]/40 bg-white dark:bg-[#161922] text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3.5 rounded-xl border border-[#0F766E]/40 bg-white dark:bg-[#1C1917] text-xs font-semibold text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#F0FDFA] dark:hover:bg-[#134E4A]/40 inline-flex items-center gap-1.5"
                 >
                   <FileUp className="w-4 h-4" />
                   <span>Import Academic Calendar (Photo / PDF / .ics)</span>
                 </button>
               </div>
 
-              <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5">
-                <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+              <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 space-y-2.5">
+                <div className="text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                   Explore with realistic Indian college sample data?
                 </div>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   Sample items are clearly tagged and never written to your Google Calendar. Clear them anytime in one tap.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => void loadSampleWeek()}
-                    className="min-h-[44px] px-3.5 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[#0F766E] text-white text-xs font-medium hover:bg-[#115E59] inline-flex items-center gap-1.5"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Load Sample College Week</span>
@@ -282,7 +282,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
                   <button
                     type="button"
                     onClick={() => void clearSampleData()}
-                    className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-white dark:hover:bg-[#1E222E]"
+                    className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#57534E] dark:text-[#A8A29E] hover:bg-white dark:hover:bg-[#292524]"
                   >
                     Start Empty
                   </button>
@@ -293,20 +293,20 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
 
           {step === 2 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                <FileUp className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
+                <FileUp className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" />
                 <span>Import Timetable (Photo/PDF or .ics)</span>
               </div>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 Snap a photo of your college timetable PDF/poster or upload an .ics file exported from your university portal.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="min-h-[56px] rounded-xl border border-dashed border-[#CBD5E1] dark:border-[#334155] p-3.5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#0D0F14]">
-                  <span className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                <label className="min-h-[56px] rounded-xl border border-dashed border-[#D6D3D1] dark:border-[#44403C] p-3.5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F5F3EE] dark:hover:bg-[#131110]">
+                  <span className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                     Upload Photo / PDF
                   </span>
-                  <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">AI OCR with review flags</span>
+                  <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">AI OCR with review flags</span>
                   <input
                     type="file"
                     accept="image/*,application/pdf"
@@ -318,11 +318,11 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
                   />
                 </label>
 
-                <label className="min-h-[56px] rounded-xl border border-dashed border-[#CBD5E1] dark:border-[#334155] p-3.5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#0D0F14]">
-                  <span className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                <label className="min-h-[56px] rounded-xl border border-dashed border-[#D6D3D1] dark:border-[#44403C] p-3.5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F5F3EE] dark:hover:bg-[#131110]">
+                  <span className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                     Import .ics File
                   </span>
-                  <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Instant local parser</span>
+                  <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">Instant local parser</span>
                   <input
                     type="file"
                     accept=".ics,text/calendar"
@@ -336,7 +336,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
               </div>
 
               {importing && (
-                <div className="flex items-center gap-2 text-xs text-[#2563EB] dark:text-[#60A5FA]">
+                <div className="flex items-center gap-2 text-xs text-[#0F766E] dark:text-[#5EEAD4]">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Parsing timetable…</span>
                 </div>
@@ -358,18 +358,18 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
 
           {step === 3 && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                 <Utensils className="w-4 h-4 text-[#15803D] dark:text-[#34D399]" />
                 <span>Hostel Mess Menu</span>
               </div>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 Upload a photo/PDF of your hostel mess chart, or keep the built-in 2-week rotating menu and edit meals anytime in Gym &amp; Mess.
               </p>
-              <label className="min-h-[56px] rounded-xl border border-dashed border-[#CBD5E1] dark:border-[#334155] p-4 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#0D0F14]">
-                <span className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+              <label className="min-h-[56px] rounded-xl border border-dashed border-[#D6D3D1] dark:border-[#44403C] p-4 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F5F3EE] dark:hover:bg-[#131110]">
+                <span className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                   Upload Mess Menu Photo / PDF
                 </span>
-                <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Extracts Breakfast, Lunch, Snacks &amp; Dinner</span>
+                <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">Extracts Breakfast, Lunch, Snacks &amp; Dinner</span>
                 <input
                   type="file"
                   accept="image/*,application/pdf"
@@ -381,7 +381,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
                 />
               </label>
               {importing && (
-                <div className="flex items-center gap-2 text-xs text-[#2563EB] dark:text-[#60A5FA]">
+                <div className="flex items-center gap-2 text-xs text-[#0F766E] dark:text-[#5EEAD4]">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Reading mess menu…</span>
                 </div>
@@ -392,10 +392,10 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
 
           {step === 4 && (
             <div className="space-y-4">
-              <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <div className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                 Connect Google &amp; Campus Walk Buffer
               </div>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 Connecting Google reads your primary Calendar, syncs Classroom coursework, pulls whitelisted college emails, and lets Cadence create native iOS alerts on a dedicated secondary &ldquo;Cadence&rdquo; calendar (only after you confirm).
               </p>
 
@@ -413,7 +413,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
               )}
 
               <div className="space-y-1.5 pt-2">
-                <label className="block text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]">
+                <label className="block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
                   Campus Walk Time Buffer (minutes) — used for &ldquo;Leave Now&rdquo; &amp; study gaps
                 </label>
                 <input
@@ -422,14 +422,14 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
                   max={45}
                   value={walkMins}
                   onChange={(e) => setWalkMins(Math.max(0, Math.min(45, Number(e.target.value) || 0)))}
-                  className="w-32 min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                  className="w-32 min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                 />
               </div>
             </div>
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] pb-safe flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-t border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] pb-safe flex items-center justify-between gap-2">
           {step > 1 ? (
             <button
               type="button"
@@ -437,7 +437,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
                 setImportStatus(null);
                 setStep((s) => s - 1);
               }}
-              className="min-h-[44px] px-4 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-sm font-medium text-[#4B5563] dark:text-[#94A3B8]"
+              className="min-h-[44px] px-4 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-sm font-medium text-[#57534E] dark:text-[#A8A29E]"
             >
               Back
             </button>
@@ -445,7 +445,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
             <button
               type="button"
               onClick={() => void finishWizard()}
-              className="min-h-[44px] px-3 rounded-xl text-sm font-medium text-[#6B7280] dark:text-[#94A3B8]"
+              className="min-h-[44px] px-3 rounded-xl text-sm font-medium text-[#78716C] dark:text-[#A8A29E]"
             >
               Skip for now
             </button>
@@ -458,7 +458,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
                 setImportStatus(null);
                 setStep((s) => s + 1);
               }}
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-5 rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] inline-flex items-center gap-1.5"
             >
               <span>Next</span>
               <ChevronRight className="w-4 h-4" />
@@ -467,7 +467,7 @@ export const SetupWizardModal: React.FC<SetupWizardModalProps> = ({ open, onClos
             <button
               type="button"
               onClick={() => void finishWizard()}
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-5 rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] inline-flex items-center gap-1.5"
             >
               <Check className="w-4 h-4" />
               <span>Finish Setup</span>

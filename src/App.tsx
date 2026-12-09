@@ -74,7 +74,7 @@ function formatCountdownSeconds(sec: number): string {
 
 function ViewFallback() {
   return (
-    <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+    <div className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-8 text-center text-xs text-[#78716C] dark:text-[#A8A29E]">
       Loading view…
     </div>
   );
@@ -386,16 +386,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh-shell bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#111827] dark:text-[#F1F5F9] flex flex-col md:flex-row">
+    <div className="min-h-dvh-shell bg-[#F5F3EE] dark:bg-[#131110] text-[#1C1917] dark:text-[#FAFAF9] flex flex-col md:flex-row">
       {/* DESKTOP 248px LEFT SIDEBAR */}
-      <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] sticky top-0 h-dvh">
-        <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E4E7EF] dark:border-[#262B38]">
+      <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#1C1917] sticky top-0 h-dvh">
+        <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E5E1D8] dark:border-[#2E2A25]">
           <div className="w-8 h-8 rounded-xl cadence-accent-bg flex items-center justify-center font-display font-bold text-sm">
             C
           </div>
           <div>
             <div className="font-display font-bold text-base tracking-tight leading-none">Cadence</div>
-            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5">Student Life Hub</div>
+            <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E] mt-0.5">Student Life Hub</div>
           </div>
         </div>
 
@@ -413,7 +413,7 @@ export default function App() {
               type="button"
               data-testid="desktop-search-btn"
               onClick={() => setSearchOpen(true)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] inline-flex items-center justify-between gap-2"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#57534E] dark:text-[#D6D3D1] hover:bg-[#F5F3EE] dark:hover:bg-[#292524] inline-flex items-center justify-between gap-2"
             >
               <span className="inline-flex items-center gap-2">
                 <Search className="w-4 h-4" />
@@ -434,8 +434,8 @@ export default function App() {
                 onClick={() => handleNavigateTab(id)}
                 className={`w-full min-h-[44px] px-3.5 rounded-xl text-sm font-medium flex items-center gap-3 transition-colors ${
                   active
-                    ? 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA]'
-                    : 'text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]'
+                    ? 'bg-[#F0FDFA] dark:bg-[#164E4A] text-[#0F766E] dark:text-[#5EEAD4]'
+                    : 'text-[#57534E] dark:text-[#A8A29E] hover:bg-[#F5F3EE] dark:hover:bg-[#292524]'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -445,10 +445,10 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#E4E7EF] dark:border-[#262B38] space-y-3">
+        <div className="p-4 border-t border-[#E5E1D8] dark:border-[#2E2A25] space-y-3">
           {user ? (
-            <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] truncate" title={user.email ?? ''}>
-              Connected: <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">{user.email}</span>
+            <div className="text-xs text-[#57534E] dark:text-[#A8A29E] truncate" title={user.email ?? ''}>
+              Connected: <span className="font-medium text-[#1C1917] dark:text-[#FAFAF9]">{user.email}</span>
             </div>
           ) : (
             <GoogleSignInButton
@@ -462,7 +462,7 @@ export default function App() {
             <button
               type="button"
               onClick={cycleTheme}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
               aria-label="Toggle light and dark theme"
               title="Toggle theme"
             >
@@ -477,7 +477,7 @@ export default function App() {
         <OfflineIndicator isOnline={isOnline} />
 
         {/* MOBILE COMPACT TOP BAR */}
-        <header className="md:hidden sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#161922]/95 backdrop-blur border-b border-[#E4E7EF] dark:border-[#262B38] px-4 h-14 flex items-center justify-between">
+        <header className="md:hidden sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#1C1917]/95 backdrop-blur border-b border-[#E5E1D8] dark:border-[#2E2A25] px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg cadence-accent-bg font-display font-bold text-xs flex items-center justify-center">
               C
@@ -490,7 +490,7 @@ export default function App() {
                 type="button"
                 data-testid="mobile-search-btn"
                 onClick={() => setSearchOpen(true)}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8]"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E]"
                 aria-label="Open local search and quick add"
               >
                 <Search className="w-4 h-4" />
@@ -501,7 +501,7 @@ export default function App() {
                 type="button"
                 disabled={isSigningIn}
                 onClick={() => void signInWithGoogle()}
-                className="min-h-[44px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+                className="min-h-[44px] px-3 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium"
               >
                 Connect Google
               </button>
@@ -509,7 +509,7 @@ export default function App() {
             <button
               type="button"
               onClick={cycleTheme}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8]"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E]"
               aria-label="Toggle light and dark mode"
             >
               {profile.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -521,11 +521,11 @@ export default function App() {
         {eveningNudge && (
           <div
             role="status"
-            className="no-print mx-4 sm:mx-6 lg:mx-8 mt-4 rounded-2xl bg-[#EFF6FF] dark:bg-[#172554]/60 border border-[#2563EB]/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+            className="no-print mx-4 sm:mx-6 lg:mx-8 mt-4 rounded-2xl bg-[#F0FDFA] dark:bg-[#134E4A]/60 border border-[#0F766E]/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <Bell className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
-              <span className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+              <Bell className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" />
+              <span className="text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                 {eveningNudge.message}
               </span>
             </div>
@@ -538,7 +538,7 @@ export default function App() {
                     void toggleHabitCompletion(h.id, eveningNudge.dateLocal);
                     showToast(`Checked off ${h.title} for today.`);
                   }}
-                  className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1"
+                  className="min-h-[36px] px-3 rounded-lg bg-[#0F766E] text-white text-xs font-medium hover:bg-[#115E59] inline-flex items-center gap-1"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Done: {h.title}</span>
@@ -547,7 +547,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleDismissEveningNudge}
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#4B5563] dark:text-[#94A3B8] hover:bg-white/60 dark:hover:bg-[#1E293B]"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#57534E] dark:text-[#A8A29E] hover:bg-white/60 dark:hover:bg-[#164E4A]"
                 aria-label="Dismiss evening habit nudge"
               >
                 <X className="w-4 h-4" />
@@ -562,19 +562,19 @@ export default function App() {
             {activeRestTimer && (
               <div
                 role="timer"
-                className="flex-1 min-w-[220px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2 flex items-center justify-between gap-3 text-xs"
+                className="flex-1 min-w-[220px] rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3.5 py-2 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Timer className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+                  <Timer className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" />
                   <span className="font-medium truncate">{activeRestTimer.label || 'Rest Timer'}</span>
-                  <span className="font-mono font-semibold tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+                  <span className="font-mono font-semibold tabular-nums text-[#0F766E] dark:text-[#5EEAD4]">
                     {formatCountdownSeconds((Date.parse(activeRestTimer.endsAtUtc) - nowTickMs) / 1000)}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={clearRestTimer}
-                  className="min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium text-[#6B7280] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+                  className="min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium text-[#78716C] hover:bg-[#F5F3EE] dark:hover:bg-[#292524]"
                 >
                   Stop
                 </button>
@@ -583,7 +583,7 @@ export default function App() {
             {activeFocusTimer && (
               <div
                 role="timer"
-                className="flex-1 min-w-[220px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2 flex items-center justify-between gap-3 text-xs"
+                className="flex-1 min-w-[220px] rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3.5 py-2 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Timer className="w-4 h-4 text-[#15803D] dark:text-[#4ADE80] shrink-0" />
@@ -595,7 +595,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={clearFocusTimer}
-                  className="min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium text-[#6B7280] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+                  className="min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium text-[#78716C] hover:bg-[#F5F3EE] dark:hover:bg-[#292524]"
                 >
                   Stop
                 </button>
@@ -650,7 +650,7 @@ export default function App() {
       {/* MOBILE FIXED 5-TAB BOTTOM BAR */}
       <nav
         aria-label="Mobile hub navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#161922]/95 backdrop-blur border-t border-[#E4E7EF] dark:border-[#262B38] pb-safe"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#1C1917]/95 backdrop-blur border-t border-[#E5E1D8] dark:border-[#2E2A25] pb-safe"
       >
         <div className="grid grid-cols-5">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -660,10 +660,10 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => handleNavigateTab(id)}
-                className={`min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                className={`min-h-[54px] mx-0.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium rounded-xl transition-colors ${
                   active
-                    ? 'text-[#2563EB] dark:text-[#60A5FA]'
-                    : 'text-[#6B7280] dark:text-[#94A3B8]'
+                    ? 'text-[#0F766E] dark:text-[#5EEAD4] bg-[#F0FDFA] dark:bg-[#134E4A]/60'
+                    : 'text-[#78716C] dark:text-[#A8A29E]'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -712,7 +712,7 @@ export default function App() {
         <div
           role="status"
           data-testid="global-toast"
-          className="no-print fixed top-4 right-4 z-50 max-w-sm rounded-xl bg-[#111827] dark:bg-[#F1F5F9] text-white dark:text-[#111827] px-4 py-3 shadow-lg text-xs font-medium flex items-center gap-3"
+          className="no-print fixed top-4 right-4 z-50 max-w-sm rounded-xl bg-[#1C1917] dark:bg-[#FAFAF9] text-white dark:text-[#1C1917] px-4 py-3 shadow-lg text-xs font-medium flex items-center gap-3"
         >
           <span className="flex-1">{toastMessage}</span>
           {toastUndoEntryId && (

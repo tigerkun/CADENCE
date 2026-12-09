@@ -274,7 +274,7 @@ describe('S7-lite — Cron Tick, 48h Reminder Plan, Quiet Hours, Cap, Grouping, 
           code: 'CS301',
           name: 'Algorithms',
           location: 'LH-1',
-          color: '#2563EB',
+          color: '#0F766E',
           scheduleBlocksById: {
             b_tue: { blockId: 'b_tue', dayOfWeek: 2, startLocal: '09:00', endLocal: '10:00' },
             b_wed: { blockId: 'b_wed', dayOfWeek: 3, startLocal: '09:00', endLocal: '10:00' },

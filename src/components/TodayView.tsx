@@ -399,7 +399,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       {/* Sample data or empty-schedule setup strip (always keeps Setup Wizard reachable) */}
       {hasSampleData ? (
-        <div className="rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B5563] dark:text-[#94A3B8]">
+        <div className="rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
           <span>
             Showing sample college week (tagged <span className="font-mono">Sample</span> · never written to Google Calendar).
           </span>
@@ -407,7 +407,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={onOpenSetupWizard}
-              className="font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+              className="font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
             >
               Run Setup Wizard
             </button>
@@ -422,14 +422,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       ) : (
         courses.length === 0 && (
-          <div className="rounded-xl bg-[#EFF6FF] dark:bg-[#172554]/40 border border-[#2563EB]/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#1E3A8A] dark:text-[#BFDBFE]">
+          <div className="rounded-xl bg-[#F0FDFA] dark:bg-[#134E4A]/40 border border-[#0F766E]/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#134E4A] dark:text-[#BFDBFE]">
             <span>
               Sample data cleared — import your timetable, academic calendar &amp; mess menu to finish setting up.
             </span>
             <button
               type="button"
               onClick={onOpenSetupWizard}
-              className="min-h-[34px] px-3 rounded-lg bg-[#2563EB] text-white font-medium hover:bg-[#1D4ED8]"
+              className="min-h-[34px] px-3 rounded-lg bg-[#0F766E] text-white font-medium hover:bg-[#115E59]"
             >
               Run Setup Wizard
             </button>
@@ -438,16 +438,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
       )}
 
       {/* Top Live Countdown / Leave-Now Hero Strip */}
-      <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+      <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">
+            <div className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E]">
               {dateHeadline} · {profile.timeZone}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917] dark:text-[#FAFAF9]">
               {liveBanner.headline}
             </h1>
-            <p className="text-sm text-[#4B5563] dark:text-[#94A3B8]">{liveBanner.detail}</p>
+            <p className="text-sm text-[#57534E] dark:text-[#A8A29E]">{liveBanner.detail}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -457,16 +457,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 href={buildMapsUrl(liveBanner.mapsQuery, { campusPrefix: profile.campusMapsPrefix })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1.5"
               >
-                <MapPin className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                <MapPin className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#5EEAD4]" />
                 <span>Open in Maps</span>
               </a>
             )}
             <button
               type="button"
               onClick={onOpenSetupWizard}
-              className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1.5"
             >
               <span>Setup Wizard</span>
             </button>
@@ -475,7 +475,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 type="button"
                 data-testid="open-plan-my-day-btn"
                 onClick={() => setPlannerOpen(true)}
-                className="min-h-[44px] px-3.5 rounded-xl border border-[#2563EB]/40 bg-[#EFF6FF] dark:bg-[#172554]/50 text-[#1D4ED8] dark:text-[#93C5FD] text-xs font-semibold hover:opacity-90 inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-3.5 rounded-xl border border-[#0F766E]/40 bg-[#F0FDFA] dark:bg-[#134E4A]/50 text-[#115E59] dark:text-[#99F6E4] text-xs font-semibold hover:opacity-90 inline-flex items-center gap-1.5"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Plan my day</span>
@@ -486,7 +486,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               onClick={() =>
                 onOpenVoiceCapture('courseId' in liveBanner ? liveBanner.courseId ?? null : null)
               }
-              className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-2"
+              className="min-h-[44px] px-4 rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] inline-flex items-center gap-2"
             >
               <Mic className="w-4 h-4" />
               <span>Dictate HW</span>
@@ -495,15 +495,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
 
         {/* Bottom metadata bar: Today/Tomorrow switch + Per-source sync status (P4) */}
-        <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#ECEFF5] dark:bg-[#0D0F14]">
+        <div className="pt-3 border-t border-[#E5E1D8] dark:border-[#2E2A25] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#ECE9E2] dark:bg-[#131110]">
             <button
               type="button"
               onClick={() => setDayOffset(0)}
               className={`min-h-[36px] px-3 rounded-md font-medium transition-colors ${
                 dayOffset === 0
-                  ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9]'
+                  : 'text-[#57534E] dark:text-[#A8A29E]'
               }`}
             >
               Today
@@ -513,15 +513,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
               onClick={() => setDayOffset(1)}
               className={`min-h-[36px] px-3 rounded-md font-medium transition-colors ${
                 dayOffset === 1
-                  ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9]'
+                  : 'text-[#57534E] dark:text-[#A8A29E]'
               }`}
             >
               Tomorrow
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[#6B7280] dark:text-[#94A3B8]">
+          <div className="flex flex-wrap items-center gap-2 text-[#78716C] dark:text-[#A8A29E]">
             <span>{formatSyncState('Calendar', syncStatus.calendar)}</span>
             <span aria-hidden="true">·</span>
             <span>{formatSyncState('Classroom', syncStatus.classroom)}</span>
@@ -534,7 +534,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   type="button"
                   data-testid="today-excluded-classes-pill"
                   onClick={() => onNavigateTab('tasks')}
-                  className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                  className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                 >
                   {excludedClassesCount} {excludedClassesCount === 1 ? 'class' : 'classes'} excluded
                 </button>
@@ -546,7 +546,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 data-testid="today-sync-now-btn"
                 disabled={isAnySyncing}
                 onClick={() => void syncNow()}
-                className="ml-1 min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 font-medium"
+                className="ml-1 min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1 font-medium"
                 title="Bypass 15-min cache and sync Calendar, Classroom & Gmail now"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isAnySyncing ? 'animate-spin' : ''}`} />
@@ -557,7 +557,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 type="button"
                 disabled={isSigningIn}
                 onClick={() => void signInWithGoogle()}
-                className="ml-1 font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                className="ml-1 font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
               >
                 Refresh Google
               </button>
@@ -566,7 +566,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 type="button"
                 disabled={isSigningIn}
                 onClick={() => void signInWithGoogle()}
-                className="ml-1 font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                className="ml-1 font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
               >
                 Connect Google
               </button>
@@ -578,20 +578,20 @@ export const TodayView: React.FC<TodayViewProps> = ({
       {/* Main 2-column Daily Overview Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT COLUMN (7/12): Scrollable Timeline of Classes, Mess Meals, Study Gaps & Gym */}
-        <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-2">
+        <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E5E1D8] dark:border-[#2E2A25] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <h2 className="text-base font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                 {dayOffset === 0 ? 'Today’s Timeline' : 'Tomorrow’s Timeline'}
               </h2>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 Classes, mess windows (Week {timelineData.messWeekNumber}), study gaps &amp; gym
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('timetable')}
-              className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1"
+              className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline inline-flex items-center gap-1"
             >
               <span>Full Timetable</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -599,13 +599,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
 
           {timelineData.isHoliday && (
-            <div className="px-5 py-3 bg-[#EFF6FF] dark:bg-[#172554]/50 border-b border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#1D4ED8] dark:text-[#93C5FD]">
+            <div className="px-5 py-3 bg-[#F0FDFA] dark:bg-[#134E4A]/50 border-b border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#115E59] dark:text-[#99F6E4]">
               Academic Holiday: {timelineData.holidayLabel} — regular classes paused and excluded from attendance denominator.
             </div>
           )}
 
           {!timelineData.isHoliday && timelineData.dayOrderOverride && (
-            <div className="px-5 py-2.5 bg-[#FEF3C7] dark:bg-[#451A03]/50 border-b border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#B45309] dark:text-[#FBBF24]">
+            <div className="px-5 py-2.5 bg-[#FEF3C7] dark:bg-[#451A03]/50 border-b border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#B45309] dark:text-[#FBBF24]">
               Day-Order Swap: {timelineData.dayOrderOverride.label} — following{' '}
               {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
                 timelineData.dayOrderOverride.followsDayOfWeek
@@ -615,17 +615,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
           )}
 
           {timelineData.isMessOffDate && (
-            <div className="px-5 py-2.5 bg-[#FEF3C7] dark:bg-[#451A03]/50 border-b border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#B45309] dark:text-[#FBBF24]">
+            <div className="px-5 py-2.5 bg-[#FEF3C7] dark:bg-[#451A03]/50 border-b border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#B45309] dark:text-[#FBBF24]">
               Hostel mess marked closed / off-date for {selectedDateLocal}.
             </div>
           )}
 
           {timelineData.items.length === 0 ? (
             <div className="p-8 text-center space-y-2">
-              <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+              <p className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                 Nothing scheduled on this day yet
               </p>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 Add courses in Timetable, configure your Mess Menu, or connect Google Calendar.
               </p>
             </div>
@@ -638,7 +638,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             );
 
             return (
-            <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]" data-testid="today-timeline-list">
+            <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]" data-testid="today-timeline-list">
               {temporal.entries.map(({ item, temporalStatus, showNowNextMarker, markerLabel }) => {
                 const isCancelled = item.attendanceStatus === 'cancelled';
                 const isPast = temporalStatus === 'past';
@@ -650,10 +650,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     {showNowNextMarker && (
                       <div
                         data-testid="timeline-now-next-marker"
-                        className="px-5 py-1.5 bg-[#EFF6FF] dark:bg-[#172554]/50 border-y border-[#2563EB]/30 flex items-center gap-2 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD]"
+                        className="px-5 py-1.5 bg-[#F0FDFA] dark:bg-[#134E4A]/50 border-y border-[#0F766E]/30 flex items-center gap-2 text-xs font-semibold text-[#115E59] dark:text-[#99F6E4]"
                       >
                         <span
-                          className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
+                          className="w-2 h-2 rounded-full bg-[#0F766E] dark:bg-[#5EEAD4] shrink-0"
                           aria-hidden="true"
                         />
                         <span>Now / Next · {formatTimeDisplay(temporal.nowTimeLocal)}</span>
@@ -667,18 +667,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     data-timeline-status={temporalStatus}
                     className={`px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4 transition-colors ${
                       isCancelled || isPast
-                        ? 'bg-[#F6F7FA]/85 dark:bg-[#10131B]/80 text-[#374151] dark:text-[#CBD5E1]'
+                        ? 'bg-[#F5F3EE]/85 dark:bg-[#10131B]/80 text-[#44403C] dark:text-[#D6D3D1]'
                         : isNow || isNext
-                          ? 'border-l-4 border-l-[#2563EB] bg-[#EFF6FF]/45 dark:bg-[#172554]/25'
+                          ? 'border-l-4 border-l-[#0F766E] bg-[#F0FDFA]/45 dark:bg-[#134E4A]/25'
                           : ''
                     }`}
                   >
                     {/* Time Rail */}
                     <div className="sm:w-28 shrink-0 flex sm:flex-col items-baseline gap-2 sm:gap-0.5">
-                      <span className="font-mono text-sm font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                      <span className="font-mono text-sm font-semibold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
                         {formatTimeDisplay(item.startLocal)}
                       </span>
-                      <span className="font-mono text-xs tabular-nums text-[#4B5563] dark:text-[#94A3B8]">
+                      <span className="font-mono text-xs tabular-nums text-[#57534E] dark:text-[#A8A29E]">
                         {formatTimeDisplay(item.endLocal)}
                       </span>
                     </div>
@@ -694,25 +694,25 @@ export const TodayView: React.FC<TodayViewProps> = ({
                               aria-hidden="true"
                             />
                             <h3
-                              className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate ${
+                              className={`text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate ${
                                 isCancelled ? 'line-through' : ''
                               }`}
                             >
                               {item.title}
                             </h3>
                             {isNow && (
-                              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1D4ED8] dark:text-[#93C5FD]">
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#115E59] dark:text-[#99F6E4]">
                                 · Now
                               </span>
                             )}
                             {isNext && (
-                              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1D4ED8] dark:text-[#93C5FD]">
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#115E59] dark:text-[#99F6E4]">
                                 · Next
                               </span>
                             )}
                           </div>
 
-                          <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <div className="text-xs text-[#57534E] dark:text-[#A8A29E] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             {item.kind === 'class' && <span>Class</span>}
                             {item.kind === 'mess' && <span>Mess Window</span>}
                             {item.kind === 'study_gap' && <span>Suggested Study Gap</span>}
@@ -740,7 +740,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             {item.isSample && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">Sample</span>
+                                <span className="font-mono text-[#78716C] dark:text-[#A8A29E]">Sample</span>
                               </>
                             )}
                           </div>
@@ -754,7 +754,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 shrink-0"
+                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1 shrink-0"
                             title="Open in Maps"
                           >
                             <MapPin className="w-3.5 h-3.5" />
@@ -780,7 +780,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
                               item.attendanceStatus === 'attended'
                                 ? 'bg-[#DCFCE7] dark:bg-[#052E16] border-[#15803D]/40 text-[#15803D] dark:text-[#34D399]'
-                                : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]'
+                                : 'border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]'
                             }`}
                           >
                             {item.attendanceStatus === 'attended' ? 'Attended ✓' : 'Attended'}
@@ -793,7 +793,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
                               item.attendanceStatus === 'missed'
                                 ? 'bg-[#FEE2E2] dark:bg-[#450A0A] border-[#B91C1C]/40 text-[#B91C1C] dark:text-[#F87171]'
-                                : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]'
+                                : 'border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]'
                             }`}
                           >
                             {item.attendanceStatus === 'missed' ? 'Missed ✓' : 'Missed'}
@@ -806,7 +806,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
                               item.attendanceStatus === 'cancelled'
                                 ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#B45309]/40 text-[#B45309] dark:text-[#FBBF24]'
-                                : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]'
+                                : 'border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]'
                             }`}
                           >
                             {item.attendanceStatus === 'cancelled' ? 'Cancelled (Undo)' : 'Cancel Today'}
@@ -815,7 +815,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             <button
                               type="button"
                               onClick={() => void setAttendanceStatus(item.courseId!, item.blockId!, selectedDateLocal, null)}
-                              className="min-h-[36px] px-2 rounded-lg text-xs text-[#6B7280] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9] inline-flex items-center gap-1"
+                              className="min-h-[36px] px-2 rounded-lg text-xs text-[#78716C] dark:text-[#A8A29E] hover:text-[#1C1917] dark:hover:text-[#FAFAF9] inline-flex items-center gap-1"
                               title="Undo attendance mark"
                             >
                               <RotateCcw className="w-3 h-3" />
@@ -824,7 +824,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenVoiceCapture(item.courseId)}
-                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1 ml-auto"
+                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#F0FDFA] dark:hover:bg-[#134E4A]/40 inline-flex items-center gap-1 ml-auto"
                           >
                             <Mic className="w-3.5 h-3.5" />
                             <span>Dictate HW</span>
@@ -842,7 +842,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                                 linkCalendarEventToCourse(item.calendarEvent!.id, e.target.value);
                               }
                             }}
-                            className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 text-xs text-[#4B5563] dark:text-[#94A3B8] md-compact"
+                            className="min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2.5 text-xs text-[#57534E] dark:text-[#A8A29E] md-compact"
                             aria-label="Link calendar event to course"
                           >
                             <option value="">Link to timetable class…</option>
@@ -861,15 +861,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => void handleQuickWater()}
-                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 font-medium"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1 font-medium"
                           >
-                            <Droplets className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                            <Droplets className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#5EEAD4]" />
                             <span>+250ml Water</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleQuickProtein(item.meal!.proteinGrams ?? 18)}
-                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 font-medium"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1 font-medium"
                           >
                             <Utensils className="w-3.5 h-3.5 text-[#15803D] dark:text-[#34D399]" />
                             <span>Log +{item.meal.proteinGrams ?? 18}g Protein</span>
@@ -883,7 +883,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onNavigateTab('gym_mess', 'gym')}
-                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1.5"
                           >
                             <Dumbbell className="w-3.5 h-3.5 text-[#7C3AED] dark:text-[#A78BFA]" />
                             <span>Open Workout &amp; Rest Timer</span>
@@ -897,7 +897,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onNavigateTab('tasks')}
-                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1.5"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#F0FDFA] dark:hover:bg-[#134E4A]/40 inline-flex items-center gap-1.5"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                             <span>Open Task Breakdown</span>
@@ -912,10 +912,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
               {temporal.allFinishedToday && (
                 <div
                   data-testid="timeline-now-next-marker"
-                  className="px-5 py-2 bg-[#F6F7FA] dark:bg-[#0D0F14] border-t border-[#E4E7EF] dark:border-[#262B38] flex items-center gap-2 text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]"
+                  className="px-5 py-2 bg-[#F5F3EE] dark:bg-[#131110] border-t border-[#E5E1D8] dark:border-[#2E2A25] flex items-center gap-2 text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
                 >
                   <span
-                    className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#60A5FA] shrink-0"
+                    className="w-2 h-2 rounded-full bg-[#0F766E] dark:bg-[#5EEAD4] shrink-0"
                     aria-hidden="true"
                   />
                   <span>Now / Next · {formatTimeDisplay(temporal.nowTimeLocal)}</span>
@@ -936,38 +936,38 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <section
               data-testid="today-study-blocks-card"
               style={cardOrderStyle('study_blocks')}
-              className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+              className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                  <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" />
                     <span>Planned Study Blocks ({selectedStudyBlocks.length})</span>
                   </h2>
-                  <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                  <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                     Accepted blocks for {selectedDateLocal}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPlannerOpen(true)}
-                  className="min-h-[36px] px-2.5 text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                  className="min-h-[36px] px-2.5 text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                 >
                   Re-plan
                 </button>
               </div>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] text-xs">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] text-xs">
                 {selectedStudyBlocks.map((blk) => (
                   <div key={blk.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div
-                        className={`font-semibold text-[#111827] dark:text-[#F1F5F9] truncate ${
+                        className={`font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate ${
                           blk.status === 'completed' ? 'line-through opacity-60' : ''
                         }`}
                       >
                         {blk.title}
                       </div>
-                      <div className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                      <div className="font-mono text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                         {formatTimeDisplay(blk.startLocal)}–{formatTimeDisplay(blk.endLocal)} ({blk.durationMinutes}m)
                       </div>
                     </div>
@@ -980,7 +980,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             status: blk.status === 'completed' ? 'accepted' : 'completed',
                           })
                         }
-                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium text-[#15803D] dark:text-[#34D399]"
+                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-[11px] font-medium text-[#15803D] dark:text-[#34D399]"
                       >
                         {blk.status === 'completed' ? 'Undo' : 'Done'}
                       </button>
@@ -988,7 +988,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         type="button"
                         onClick={() => void deleteStudyBlock(blk.id)}
                         aria-label={`Remove study block ${blk.title}`}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C]"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#78716C] dark:text-[#A8A29E] hover:text-[#B91C1C]"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1004,29 +1004,29 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <section
               data-testid="today-reminders-card"
               style={cardOrderStyle('reminders')}
-              className="rounded-2xl bg-[#EFF6FF]/70 dark:bg-[#172554]/40 border border-[#2563EB]/30 p-4 space-y-2.5"
+              className="rounded-2xl bg-[#F0FDFA]/70 dark:bg-[#134E4A]/40 border border-[#0F766E]/30 p-4 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#1D4ED8] dark:text-[#93C5FD] flex items-center gap-1.5">
+                <h2 className="text-sm font-semibold text-[#115E59] dark:text-[#99F6E4] flex items-center gap-1.5">
                   <Bell className="w-4 h-4" />
                   <span>Reminders Due ({dueRemindersToday.length})</span>
                 </h2>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('life', 'reminders')}
-                  className="text-xs font-medium text-[#1D4ED8] dark:text-[#93C5FD] hover:underline"
+                  className="text-xs font-medium text-[#115E59] dark:text-[#99F6E4] hover:underline"
                 >
                   Manage
                 </button>
               </div>
-              <div className="divide-y divide-[#2563EB]/15 text-xs">
+              <div className="divide-y divide-[#0F766E]/15 text-xs">
                 {dueRemindersToday.map((rem) => (
                   <div key={rem.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                      <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate">
                         {rem.title}
                       </div>
-                      <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
+                      <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                         {rem.timeLocal ? formatTimeDisplay(rem.timeLocal) : 'Any time'} · In-app reminder only
                       </div>
                     </div>
@@ -1041,7 +1041,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void snoozePersonalReminder(rem.id, 1, selectedDateLocal)}
-                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-[11px] font-medium"
+                        className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#1C1917] text-[11px] font-medium"
                       >
                         +1d
                       </button>
@@ -1057,17 +1057,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <section
               data-testid="office-hours-today-card"
               style={cardOrderStyle('office_hours')}
-              className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-2.5"
+              className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-1.5">
+                <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-[#059669] dark:text-[#34D399]" />
                   <span>Office Hours Today</span>
                 </h2>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('timetable', 'contacts')}
-                  className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                  className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                 >
                   All Contacts
                 </button>
@@ -1078,14 +1078,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   return (
                     <div
                       key={course.id}
-                      className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                      className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                        <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                           {course.code}
                           {course.professor ? ` · ${course.professor}` : ''}
                         </div>
-                        <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
+                        <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                           {slots
                             .map((s) => `${s.startLocal}–${s.endLocal}${s.room ? ` (${s.room})` : ''}`)
                             .join(', ')}
@@ -1097,7 +1097,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             href={buildMapsUrl(slots[0].room, { campusPrefix: profile.campusMapsPrefix })}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-[11px] font-medium text-[#0F766E] dark:text-[#5EEAD4] inline-flex items-center gap-1"
                           >
                             <MapPin className="w-3 h-3" />
                             <span>Maps</span>
@@ -1106,7 +1106,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         {mailto && (
                           <a
                             href={mailto}
-                            className="min-h-[36px] px-2.5 rounded-lg bg-[#2563EB] text-white text-[11px] font-medium inline-flex items-center gap-1"
+                            className="min-h-[36px] px-2.5 rounded-lg bg-[#0F766E] text-white text-[11px] font-medium inline-flex items-center gap-1"
                           >
                             <Mail className="w-3 h-3" />
                             <span>Email</span>
@@ -1125,21 +1125,21 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <section
             data-testid="today-assignments-card"
             style={cardOrderStyle('assignments')}
-            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden"
+            className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between gap-2">
+            <div className="px-5 py-4 border-b border-[#E5E1D8] dark:border-[#2E2A25] flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <h2 className="text-base font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                   Today’s Assignments
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   {activeRanked.length} active · {priorityPresetMeta.label} ({priorityPresetMeta.weightsLabel})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('tasks')}
-                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline inline-flex items-center gap-1"
               >
                 <span>All Tasks</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1148,15 +1148,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
             {activeRanked.length === 0 ? (
               <div className="p-6 text-center space-y-1.5">
-                <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                <p className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                   All caught up
                 </p>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   Tap Dictate HW after class to capture new assignments.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
                 {activeRanked.slice(0, 5).map(({ task, priority }) => {
                   const course = courses.find((c) => c.id === task.courseId);
                   const isNew = Boolean(task.firstSeenAt && !task.openedAt);
@@ -1165,13 +1165,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       ? 'text-[#B91C1C] dark:text-[#F87171]'
                       : priority.total >= 55
                         ? 'text-[#B45309] dark:text-[#FBBF24]'
-                        : 'text-[#2563EB] dark:text-[#60A5FA]';
+                        : 'text-[#0F766E] dark:text-[#5EEAD4]';
 
                   return (
                     <div
                       key={task.id}
                       onClick={() => void markTaskOpened(task.id)}
-                      className="px-5 py-3.5 flex items-start gap-3 hover:bg-[#F6F7FA]/70 dark:hover:bg-[#1E222E]/40 transition-colors"
+                      className="px-5 py-3.5 flex items-start gap-3 hover:bg-[#F5F3EE]/70 dark:hover:bg-[#292524]/40 transition-colors"
                     >
                       <button
                         type="button"
@@ -1180,15 +1180,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           void saveTask({ ...task, completed: true });
                           showToast(`Completed "${task.title}".`);
                         }}
-                        className="mt-0.5 w-6 h-6 rounded-md border border-[#CBD5E1] dark:border-[#475569] flex items-center justify-center shrink-0 hover:border-[#2563EB] hover:bg-[#2563EB]/10"
+                        className="mt-0.5 w-6 h-6 rounded-md border border-[#D6D3D1] dark:border-[#57534E] flex items-center justify-center shrink-0 hover:border-[#0F766E] hover:bg-[#0F766E]/10"
                         aria-label={`Mark ${task.title} done`}
                       >
-                        <Check className="w-3.5 h-3.5 opacity-0 hover:opacity-100 text-[#2563EB]" />
+                        <Check className="w-3.5 h-3.5 opacity-0 hover:opacity-100 text-[#0F766E]" />
                       </button>
 
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] leading-snug">
+                          <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] leading-snug">
                             {task.title}
                           </h3>
                           <span className={`font-mono text-sm font-bold tabular-nums shrink-0 ${scoreColor}`}>
@@ -1196,7 +1196,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           </span>
                         </div>
 
-                        <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <div className="text-xs text-[#57534E] dark:text-[#A8A29E] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span>{course ? course.code : task.subjectLabel || 'General'}</span>
                           <span aria-hidden="true">·</span>
                           <span>
@@ -1215,19 +1215,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           {isNew && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">New</span>
+                              <span className="font-semibold text-[#0F766E] dark:text-[#5EEAD4]">New</span>
                             </>
                           )}
                           {task.isSample && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">Sample</span>
+                              <span className="font-mono text-[#78716C] dark:text-[#A8A29E]">Sample</span>
                             </>
                           )}
                         </div>
 
                         {/* L1: Visible transparent "why" line */}
-                        <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8] leading-snug">
+                        <p className="text-[11px] font-mono text-[#78716C] dark:text-[#A8A29E] leading-snug">
                           {priority.whyLine}
                         </p>
                       </div>
@@ -1239,27 +1239,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
             {/* L1: Collapsed Stale (14d+ overdue) drawer */}
             {staleOverdue.length > 0 && (
-              <div className="border-t border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="border-t border-[#E5E1D8] dark:border-[#2E2A25]">
                 <button
                   type="button"
                   onClick={() => setStaleOpen((o) => !o)}
-                  className="w-full min-h-[44px] px-5 flex items-center justify-between text-xs font-medium text-[#6B7280] dark:text-[#94A3B8] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+                  className="w-full min-h-[44px] px-5 flex items-center justify-between text-xs font-medium text-[#78716C] dark:text-[#A8A29E] hover:bg-[#F5F3EE] dark:hover:bg-[#292524]"
                 >
                   <span>Stale overdue (14d+) · {staleOverdue.length}</span>
                   {staleOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                 </button>
                 {staleOpen && (
-                  <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14]">
+                  <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110]">
                     {staleOverdue.map(({ task, priority }) => (
                       <div key={task.id} className="px-5 py-2.5 flex items-center justify-between gap-2 text-xs">
                         <div className="min-w-0">
-                          <div className="font-medium text-[#111827] dark:text-[#F1F5F9] truncate">{task.title}</div>
-                          <div className="text-[#6B7280] dark:text-[#94A3B8]">{priority.urgencyLabel}</div>
+                          <div className="font-medium text-[#1C1917] dark:text-[#FAFAF9] truncate">{task.title}</div>
+                          <div className="text-[#78716C] dark:text-[#A8A29E]">{priority.urgencyLabel}</div>
                         </div>
                         <button
                           type="button"
                           onClick={() => void saveTask({ ...task, archived: true })}
-                          className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] shrink-0"
+                          className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] shrink-0"
                         >
                           Archive
                         </button>
@@ -1274,30 +1274,30 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
           {/* Next Exam Countdown (W2) */}
           {upcomingExams.length > 0 && (
-            <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+            <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" />
                   <span>Upcoming Exams</span>
                 </h2>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('timetable')}
-                  className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                  className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                 >
                   Manage
                 </button>
               </div>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
                 {upcomingExams.slice(0, 2).map(({ event: ex, startUtc, startMs }) => {
                   const daysLeft = Math.max(0, Math.ceil((startMs - now.getTime()) / 86400000));
                   return (
                     <div key={ex.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                        <div className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate">
                           {ex.title}
                         </div>
-                        <div className="text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                        <div className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                           {formatUtcForDisplay(startUtc, profile.timeZone)}
                           {ex.room ? ` · ${ex.room}` : ''}
                         </div>
@@ -1314,7 +1314,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-0.5"
+                            className="text-[11px] text-[#0F766E] dark:text-[#5EEAD4] hover:underline inline-flex items-center gap-0.5"
                           >
                             <span>Open in Maps</span>
                             <ExternalLink className="w-2.5 h-2.5" />
@@ -1358,15 +1358,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <section
             data-testid="today-email-digest-card"
             style={cardOrderStyle('email_digest')}
-            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+            className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" />
                   <span>College Email Digest</span>
                 </h2>
-                <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                   {pendingEmailCount > 0
                     ? `${pendingEmailCount} to review${newEmailCount > 0 ? ` · ${newEmailCount} new` : ''}`
                     : `${emailDigest.length} recent header${emailDigest.length === 1 ? '' : 's'} · Read-only`}
@@ -1375,34 +1375,34 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('life', 'email')}
-                className="min-h-[36px] px-2 text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                className="min-h-[36px] px-2 text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
               >
                 Open Digest
               </button>
             </div>
             {pendingEmailItems.length > 0 ? (
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
                 {pendingEmailItems.slice(0, 3).map((item) => (
                   <div key={item.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                      <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate">
                         {item.title}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {!item.opened && (
-                          <span className="text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                          <span className="text-[11px] font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
                             New
                           </span>
                         )}
-                        <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8] uppercase">
+                        <span className="font-mono text-[11px] text-[#78716C] dark:text-[#A8A29E] uppercase">
                           {item.category.replace('_', ' ')}
                         </span>
                       </div>
                     </div>
-                    <p className="text-xs text-[#4B5563] dark:text-[#94A3B8] line-clamp-1">
+                    <p className="text-xs text-[#57534E] dark:text-[#A8A29E] line-clamp-1">
                       {item.summary}
                     </p>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                       <span className="truncate">
                         {item.dateLocal ? `${item.dateLocal}${item.timeLocal ? ` · ${item.timeLocal}` : ''}` : item.from}
                       </span>
@@ -1410,7 +1410,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         href={buildGmailMessageUrl(item.messageId)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-0.5 shrink-0"
+                        className="text-[#0F766E] dark:text-[#5EEAD4] hover:underline inline-flex items-center gap-0.5 shrink-0"
                       >
                         <span>Open in Gmail</span>
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -1420,28 +1420,28 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 ))}
               </div>
             ) : emailDigest.length === 0 ? (
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 {hasGoogleToken
                   ? 'No recent emails from your whitelisted college domains or professors.'
                   : 'Connect Google for read-only college & professor digest, or paste an email in Life → Email.'}
               </p>
             ) : (
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
                 {emailDigest.slice(0, 3).map((em) => (
                   <div key={em.id} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                      <span className="truncate font-medium text-[#111827] dark:text-[#F1F5F9]">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#78716C] dark:text-[#A8A29E]">
+                      <span className="truncate font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                         {em.senderCategory} · {em.from.split('<')[0].trim()}
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
                         {!em.opened && (
-                          <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">New</span>
+                          <span className="font-semibold text-[#0F766E] dark:text-[#5EEAD4]">New</span>
                         )}
                         <a
                           href={buildGmailMessageUrl(em.id)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                          className="text-[11px] text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                         >
                           Open in Gmail
                         </a>
@@ -1452,10 +1452,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       onClick={() => onNavigateTab('life', 'email')}
                       className="w-full text-left hover:opacity-80"
                     >
-                      <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
+                      <div className="text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] truncate">
                         {em.subject}
                       </div>
-                      <div className="text-xs text-[#6B7280] dark:text-[#94A3B8] line-clamp-1">
+                      <div className="text-xs text-[#78716C] dark:text-[#A8A29E] line-clamp-1">
                         {em.snippet}
                       </div>
                     </button>
@@ -1471,15 +1471,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <section
             data-testid="today-mess-card"
             style={cardOrderStyle('mess_today')}
-            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+            className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
                   <Utensils className="w-4 h-4 text-[#15803D] dark:text-[#34D399]" />
                   <span>{dayOffset === 0 ? 'Today’s Mess Menu' : 'Tomorrow’s Mess Menu'}</span>
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   {todayMessStatus.weekLabel} · {todayMessStatus.countdownLabel}
                   {profile.messDietaryFilter && profile.messDietaryFilter !== 'all'
                     ? ` · Filter: ${profile.messDietaryFilter}`
@@ -1489,7 +1489,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('gym_mess', 'mess')}
-                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline shrink-0"
+                className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline shrink-0"
               >
                 Edit Menu
               </button>
@@ -1499,11 +1499,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 Hostel mess is marked off / closed on {selectedDateLocal}.
               </p>
             ) : todayMessStatus.meals.length === 0 ? (
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 No mess meals configured for this day yet.
               </p>
             ) : (
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] text-xs">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] text-xs">
                 {todayMessStatus.meals.map((entry) => (
                   <div
                     key={entry.meal.type}
@@ -1511,10 +1511,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className={`font-semibold text-[#111827] dark:text-[#F1F5F9] ${entry.skipped ? 'line-through' : ''}`}>
+                        <span className={`font-semibold text-[#1C1917] dark:text-[#FAFAF9] ${entry.skipped ? 'line-through' : ''}`}>
                           {entry.meal.type}
                         </span>
-                        <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                        <span className="font-mono text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                           {formatTimeWithPref(entry.meal.startLocal, uiPrefs.timeFormat)}–{formatTimeWithPref(entry.meal.endLocal, uiPrefs.timeFormat)}
                         </span>
                         {entry.status === 'serving_now' && (
@@ -1527,19 +1527,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         type="button"
                         data-testid={`today-mess-skip-${entry.meal.type}`}
                         onClick={() => void skipMeal(selectedDateLocal, entry.meal.type)}
-                        className="min-h-[32px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] shrink-0"
+                        className="min-h-[32px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] shrink-0"
                       >
                         {entry.skipped ? 'Unskip' : 'Skip'}
                       </button>
                     </div>
-                    <p className="text-[#4B5563] dark:text-[#94A3B8]">
+                    <p className="text-[#57534E] dark:text-[#A8A29E]">
                       {entry.visibleItems.length > 0
                         ? entry.visibleItems
                             .map((dish) => (entry.favoriteItems.includes(dish) ? `★ ${dish}` : dish))
                             .join(', ')
                         : 'No dishes match your dietary filter'}
                       {entry.hiddenByDietCount > 0 && (
-                        <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                        <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                           {' '}
                           (+{entry.hiddenByDietCount} hidden)
                         </span>
@@ -1555,15 +1555,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
           {/* Today's Workout Focus (Deterministic Selection + Recovery Awareness) */}
           <section
             data-testid="today-workout-card"
-            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+            className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
                   <Dumbbell className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA]" />
                   <span>Today’s Gym: {todayWorkoutSelection.focusTitle}</span>
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   {todayWorkoutSelection.exercises.length} curated movement
                   {todayWorkoutSelection.exercises.length === 1 ? '' : 's'}
                   {todayWorkoutSelection.recoveryAdjusted ? ' · Adjusted for recovery' : ''}
@@ -1590,18 +1590,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   });
                   onNavigateTab('gym_mess', 'gym');
                 }}
-                className="min-h-[38px] px-3 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] shrink-0"
+                className="min-h-[38px] px-3 rounded-xl bg-[#0F766E] text-white text-xs font-medium hover:bg-[#115E59] shrink-0"
               >
                 Start Workout
               </button>
             </div>
 
             {todayWorkoutSelection.exercises.length > 0 && (
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] text-xs">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] text-xs">
                 {todayWorkoutSelection.exercises.slice(0, 5).map((rec) => (
                   <div key={rec.exercise.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
+                      <div className="font-medium text-[#1C1917] dark:text-[#FAFAF9] truncate">
                         {rec.exercise.name}
                       </div>
                       {rec.swapReason && (
@@ -1610,7 +1610,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         </div>
                       )}
                     </div>
-                    <span className="font-mono text-[#4B5563] dark:text-[#94A3B8] shrink-0">
+                    <span className="font-mono text-[#57534E] dark:text-[#A8A29E] shrink-0">
                       {rec.recommendedSets}×{rec.reps}
                     </span>
                   </div>
@@ -1619,11 +1619,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
             )}
 
             {todayWorkoutSelection.reasons.length > 0 && (
-              <p className="text-[11px] text-[#4B5563] dark:text-[#94A3B8] bg-[#F6F7FA] dark:bg-[#0D0F14] rounded-lg px-3 py-2">
+              <p className="text-[11px] text-[#57534E] dark:text-[#A8A29E] bg-[#F5F3EE] dark:bg-[#131110] rounded-lg px-3 py-2">
                 {todayWorkoutSelection.reasons[0]}
               </p>
             )}
-            <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{FITNESS_DISCLAIMER}</p>
+            <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">{FITNESS_DISCLAIMER}</p>
           </section>
 
           {/* Recovery & Today's Spend Card (14-Day Personal Baseline) */}
@@ -1631,20 +1631,20 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <section
             data-testid="today-recovery-card"
             style={cardOrderStyle('recovery_health')}
-            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+            className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                   Recovery &amp; Today’s Spend
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   {recoverySummary.headline}
                 </p>
                 {recoverySummary.baselineProgressLabel && (
                   <p
                     data-testid="recovery-baseline-status"
-                    className="text-[11px] font-mono text-[#2563EB] dark:text-[#60A5FA] mt-0.5"
+                    className="text-[11px] font-mono text-[#0F766E] dark:text-[#5EEAD4] mt-0.5"
                   >
                     {recoverySummary.baselineProgressLabel}
                   </p>
@@ -1653,57 +1653,57 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('life', 'health')}
-                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
               >
                 Open Health
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 text-xs">
               <div className="space-y-0.5">
-                <div className="text-[#6B7280] dark:text-[#94A3B8]">Sleep vs 14d avg</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                <div className="text-[#78716C] dark:text-[#A8A29E]">Sleep vs 14d avg</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
                   {todayMetric?.sleepHours !== undefined ? `${todayMetric.sleepHours}h` : '—'}
                 </div>
-                <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                   {recoverySummary.hasFull14DayBaseline && recoverySummary.sleep.avg14d !== null
                     ? `14d avg ${recoverySummary.sleep.avg14d}h`
                     : recoverySummary.baselineProgressLabel || 'Collecting data (0 of 14 days)'}
                 </div>
               </div>
               <div className="space-y-0.5">
-                <div className="text-[#6B7280] dark:text-[#94A3B8]">Steps vs 14d avg</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                <div className="text-[#78716C] dark:text-[#A8A29E]">Steps vs 14d avg</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
                   {todayMetric?.steps !== undefined ? todayMetric.steps.toLocaleString('en-IN') : '—'}
                 </div>
-                <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                   {recoverySummary.hasFull14DayBaseline && recoverySummary.steps.avg14d !== null
                     ? `14d avg ${recoverySummary.steps.avg14d.toLocaleString('en-IN')}`
                     : recoverySummary.baselineProgressLabel || 'Collecting data (0 of 14 days)'}
                 </div>
               </div>
               <div className="space-y-0.5">
-                <div className="text-[#6B7280] dark:text-[#94A3B8]">Resting HR</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                <div className="text-[#78716C] dark:text-[#A8A29E]">Resting HR</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
                   {todayMetric?.restingHeartRateBpm !== undefined ? `${todayMetric.restingHeartRateBpm} bpm` : '—'}
                 </div>
-                <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                   {recoverySummary.hasFull14DayBaseline && recoverySummary.restingHr.avg14d !== null
                     ? `14d avg ${recoverySummary.restingHr.avg14d} bpm`
                     : recoverySummary.baselineProgressLabel || 'Collecting data (0 of 14 days)'}
                 </div>
               </div>
               <div className="space-y-0.5">
-                <div className="text-[#6B7280] dark:text-[#94A3B8]">Water · Protein · Spend</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                <div className="text-[#78716C] dark:text-[#A8A29E]">Water · Protein · Spend</div>
+                <div className="font-mono text-sm font-semibold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
                   {(todayMetric?.waterLiters ?? 0).toFixed(1)}L · {todayMetric?.proteinGrams ?? 0}g
                 </div>
-                <div className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="text-[11px] font-mono text-[#78716C] dark:text-[#A8A29E]">
                   Spent {formatInr(todaySpend)}
                 </div>
               </div>
             </div>
-            <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{recoverySummary.guidance}</p>
-            <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] flex items-center justify-between gap-2 pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+            <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">{recoverySummary.guidance}</p>
+            <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E] flex items-center justify-between gap-2 pt-1 border-t border-[#E5E1D8] dark:border-[#2E2A25]">
               <span>{recoverySummary.disclaimer}</span>
               <span className="inline-flex items-center gap-1 shrink-0">
                 <Clock className="w-3 h-3" />

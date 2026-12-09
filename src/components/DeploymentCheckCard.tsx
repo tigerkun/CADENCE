@@ -160,15 +160,15 @@ export const DeploymentCheckCard: React.FC = () => {
   return (
     <section
       data-testid="deployment-check-card"
-      className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4"
+      className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
-          <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+          <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" />
             <span>Deployment Check (Published-URL Readiness)</span>
           </h2>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
             Checks server environment setup and Firestore reachability without revealing any secret values.
           </p>
         </div>
@@ -177,7 +177,7 @@ export const DeploymentCheckCard: React.FC = () => {
           onClick={() => void runCheck()}
           disabled={loading}
           data-testid="deployment-check-refresh-btn"
-          className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 shrink-0"
+          className="min-h-[44px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1.5 shrink-0"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Recheck</span>
@@ -185,21 +185,21 @@ export const DeploymentCheckCard: React.FC = () => {
       </div>
 
       {/* Runtime Origin & Iframe Check */}
-      <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 space-y-1.5 text-xs">
+      <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3 space-y-1.5 text-xs">
         <div className="flex items-start gap-2">
-          <Globe className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0 mt-0.5" />
+          <Globe className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-1">
-            <div className="text-[#111827] dark:text-[#F1F5F9] break-all">
+            <div className="text-[#1C1917] dark:text-[#FAFAF9] break-all">
               <span className="font-semibold">Current origin:</span>{' '}
               <span className="font-mono" data-testid="deployment-check-origin">
                 {origin}
               </span>
             </div>
-            <div className="text-[#4B5563] dark:text-[#94A3B8]" data-testid="deployment-check-iframe">
+            <div className="text-[#57534E] dark:text-[#A8A29E]" data-testid="deployment-check-iframe">
               <span className="font-semibold">Frame context:</span>{' '}
               {inIframe ? 'Running inside an iframe (preview).' : 'Top-level window (published / installed app).'}
             </div>
-            <p className="text-[#4B5563] dark:text-[#94A3B8]">
+            <p className="text-[#57534E] dark:text-[#A8A29E]">
               Note: Google sign-in and OAuth popups/redirects should always be tested directly on the published URL, not only inside the preview iframe.
             </p>
           </div>
@@ -214,12 +214,12 @@ export const DeploymentCheckCard: React.FC = () => {
 
       {/* Server Environment Booleans + Firestore Probe */}
       {clientFirestoreAvailable !== null && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2.5 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] px-3 py-2.5 text-xs">
           <div className="min-w-0">
-            <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+            <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
               Firestore (client) available
             </div>
-            <div className="text-[#6B7280] dark:text-[#94A3B8]">
+            <div className="text-[#78716C] dark:text-[#A8A29E]">
               {clientFirestoreAvailable
                 ? 'Client Firebase SDK configured for Firestore sync.'
                 : 'Client Firestore disabled (missing Firebase projectId/config).'}
@@ -250,12 +250,12 @@ export const DeploymentCheckCard: React.FC = () => {
 
       {data && (
         <div className="space-y-2" data-testid="deployment-check-results">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] px-3 py-2.5 text-xs">
             <div className="min-w-0">
-              <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                 Firestore (server reachability)
               </div>
-              <div className="text-[#6B7280] dark:text-[#94A3B8]">{data.firestore.summary}</div>
+              <div className="text-[#78716C] dark:text-[#A8A29E]">{data.firestore.summary}</div>
             </div>
             <span
               data-testid="deployment-firestore-status"
@@ -279,21 +279,21 @@ export const DeploymentCheckCard: React.FC = () => {
             </span>
           </div>
 
-          <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
+          <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden">
             {ENV_ROWS.map((row) => {
               const isSet = data.env[row.key];
               return (
                 <div
                   key={row.key}
                   data-testid={`deployment-env-${row.key}`}
-                  className="px-3 py-2.5 flex items-start justify-between gap-3 text-xs bg-white dark:bg-[#161922]"
+                  className="px-3 py-2.5 flex items-start justify-between gap-3 text-xs bg-white dark:bg-[#1C1917]"
                 >
                   <div className="min-w-0">
-                    <div className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    <div className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                       {row.label}
                     </div>
                     {!isSet && (
-                      <div className="text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
+                      <div className="text-[#78716C] dark:text-[#A8A29E] mt-0.5">
                         {row.missingHint}
                       </div>
                     )}
@@ -326,10 +326,10 @@ export const DeploymentCheckCard: React.FC = () => {
           {data.models && (
             <div
               data-testid="deployment-model-chains"
-              className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5 text-xs"
+              className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 space-y-2.5 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                   Gemini model chains
                 </span>
                 <button
@@ -337,7 +337,7 @@ export const DeploymentCheckCard: React.FC = () => {
                   onClick={() => void runTestAi()}
                   disabled={testAiBusy}
                   data-testid="deployment-test-ai-btn"
-                  className="min-h-[44px] px-3 rounded-xl bg-[#2563EB] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#0F766E] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <Zap className={`w-3.5 h-3.5 ${testAiBusy ? 'animate-pulse' : ''}`} />
                   <span>{testAiBusy ? 'Testing…' : 'Test AI'}</span>
@@ -346,14 +346,14 @@ export const DeploymentCheckCard: React.FC = () => {
               <div className="space-y-1 text-[11px]">
                 {(['text', 'vision', 'transcribe'] as const).map((role) => (
                   <div key={role} className="flex items-start justify-between gap-2">
-                    <span className="text-[#6B7280] dark:text-[#94A3B8] w-20 shrink-0">{role}</span>
-                    <span className="font-mono text-[#111827] dark:text-[#F1F5F9] break-all text-right">
+                    <span className="text-[#78716C] dark:text-[#A8A29E] w-20 shrink-0">{role}</span>
+                    <span className="font-mono text-[#1C1917] dark:text-[#FAFAF9] break-all text-right">
                       {(data.models[role] ?? []).join(' → ')}
                     </span>
                   </div>
                 ))}
               </div>
-              <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                 Test AI makes one tiny call per role and counts as 1 daily AI call (max once per 15s).
               </p>
               {testAiError && (
@@ -364,16 +364,16 @@ export const DeploymentCheckCard: React.FC = () => {
               {testAiResults && (
                 <div
                   data-testid="deployment-test-ai-results"
-                  className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-lg border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden"
+                  className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden"
                 >
                   {testAiResults.map((r) => (
-                    <div key={r.role} className="px-2.5 py-2 bg-white dark:bg-[#161922]">
+                    <div key={r.role} className="px-2.5 py-2 bg-white dark:bg-[#1C1917]">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] capitalize">
+                          <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9] capitalize">
                             {r.role}
                             {r.model && (
-                              <span className="font-mono font-normal text-[#6B7280] dark:text-[#94A3B8]">
+                              <span className="font-mono font-normal text-[#78716C] dark:text-[#A8A29E]">
                                 {' '}· {r.model}
                               </span>
                             )}
@@ -396,7 +396,7 @@ export const DeploymentCheckCard: React.FC = () => {
                       {(r.skippedDead ?? []).map((s) => (
                         <div
                           key={`skip-${s.model}`}
-                          className="mt-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8] break-words"
+                          className="mt-1 text-[11px] text-[#78716C] dark:text-[#A8A29E] break-words"
                         >
                           skipped: {s.model} — marked dead earlier in this process
                           {s.markedAtUtc ? ` at ${s.markedAtUtc}` : ''} because {s.reason}
@@ -407,7 +407,7 @@ export const DeploymentCheckCard: React.FC = () => {
                         .map((a) => (
                           <div
                             key={`att-${a.model}`}
-                            className="mt-1 text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8] break-words"
+                            className="mt-1 text-[11px] font-mono text-[#78716C] dark:text-[#A8A29E] break-words"
                           >
                             {a.model}
                             {a.httpStatus != null ? ` · HTTP ${a.httpStatus}` : ''}
@@ -423,29 +423,29 @@ export const DeploymentCheckCard: React.FC = () => {
               {(availableModels !== null || availableModelsError) && (
                 <div
                   data-testid="deployment-available-models"
-                  className="rounded-lg border border-[#E4E7EF] dark:border-[#262B38] p-2.5 space-y-1.5"
+                  className="rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] p-2.5 space-y-1.5"
                 >
-                  <div className="text-[11px] font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <div className="text-[11px] font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     Models available to this key{availableModels ? ` (${availableModels.length})` : ''}
                   </div>
                   {availableModelsError && (
                     <div className="text-[11px] text-[#B45309] dark:text-[#FBBF24]">{availableModelsError}</div>
                   )}
                   {availableModels && (
-                    <div className="max-h-48 overflow-y-auto divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+                    <div className="max-h-48 overflow-y-auto divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
                       {availableModels.map((m) => (
                         <div key={m.name} className="py-1 flex items-start justify-between gap-2 text-[11px]">
                           <div className="min-w-0">
-                            <span className="font-mono text-[#111827] dark:text-[#F1F5F9]">{m.name}</span>
+                            <span className="font-mono text-[#1C1917] dark:text-[#FAFAF9]">{m.name}</span>
                             {m.displayName && m.displayName !== m.name && (
-                              <span className="text-[#6B7280] dark:text-[#94A3B8]"> · {m.displayName}</span>
+                              <span className="text-[#78716C] dark:text-[#A8A29E]"> · {m.displayName}</span>
                             )}
-                            <div className="text-[#6B7280] dark:text-[#94A3B8] break-all">
+                            <div className="text-[#78716C] dark:text-[#A8A29E] break-all">
                               {(m.methods ?? []).join(', ') || 'no generation methods'}
                             </div>
                           </div>
                           {m.chainRoles.length > 0 && (
-                            <span className="shrink-0 font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                            <span className="shrink-0 font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
                               {m.chainRoles.join('+')}
                             </span>
                           )}
@@ -462,10 +462,10 @@ export const DeploymentCheckCard: React.FC = () => {
           {data.backgroundAlerts && (
             <div
               data-testid="deployment-bg-alerts-health"
-              className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5 text-xs"
+              className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 space-y-2.5 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                   Background Alerts Health (S7-lite · Reminders Only)
                 </span>
                 <span
@@ -473,7 +473,7 @@ export const DeploymentCheckCard: React.FC = () => {
                   className={`font-semibold ${
                     data.backgroundAlerts.schedulerAppearsActive
                       ? 'text-[#15803D] dark:text-[#34D399]'
-                      : 'text-[#6B7280] dark:text-[#94A3B8]'
+                      : 'text-[#78716C] dark:text-[#A8A29E]'
                   }`}
                 >
                   {data.backgroundAlerts.schedulerAppearsActive
@@ -508,44 +508,44 @@ export const DeploymentCheckCard: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#6B7280] dark:text-[#94A3B8]">BACKGROUND_ALERTS</span>
-                  <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="text-[#78716C] dark:text-[#A8A29E]">BACKGROUND_ALERTS</span>
+                  <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     {data.backgroundAlerts.envBackgroundAlertsOn ? 'ON' : 'OFF'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#6B7280] dark:text-[#94A3B8]">CRON_SECRET</span>
-                  <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="text-[#78716C] dark:text-[#A8A29E]">CRON_SECRET</span>
+                  <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     {data.backgroundAlerts.envCronSecretSet ? 'Set' : 'Not set'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#6B7280] dark:text-[#94A3B8]">VAPID Web Push</span>
-                  <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="text-[#78716C] dark:text-[#A8A29E]">VAPID Web Push</span>
+                  <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     {data.backgroundAlerts.vapidConfigured ? 'Configured' : 'Not set'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#6B7280] dark:text-[#94A3B8]">In-app master switch</span>
-                  <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="text-[#78716C] dark:text-[#A8A29E]">In-app master switch</span>
+                  <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     {data.backgroundAlerts.userKillSwitchEnabled ? 'ON' : 'OFF'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#6B7280] dark:text-[#94A3B8]">Pushes today</span>
-                  <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="text-[#78716C] dark:text-[#A8A29E]">Pushes today</span>
+                  <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     {data.backgroundAlerts.pushesSentToday} / {data.backgroundAlerts.dailyPushCap}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#6B7280] dark:text-[#94A3B8]">Subscribed devices</span>
-                  <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="text-[#78716C] dark:text-[#A8A29E]">Subscribed devices</span>
+                  <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     {data.backgroundAlerts.activeSubscriptionCount}
                   </span>
                 </div>
               </div>
 
-              <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] space-y-0.5 pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E] space-y-0.5 pt-1 border-t border-[#E5E1D8] dark:border-[#2E2A25]">
                 <div>
                   Last tick:{' '}
                   <span className="font-mono">{data.backgroundAlerts.lastTickAtUtc || 'never'}</span>{' '}
@@ -575,12 +575,12 @@ export const DeploymentCheckCard: React.FC = () => {
       {/* Short Publish Checklist */}
       <div
         data-testid="publish-checklist-card"
-        className="rounded-xl bg-[#EFF6FF] dark:bg-[#172554]/40 border border-[#2563EB]/25 p-3.5 space-y-1.5 text-xs"
+        className="rounded-xl bg-[#F0FDFA] dark:bg-[#134E4A]/40 border border-[#0F766E]/25 p-3.5 space-y-1.5 text-xs"
       >
-        <div className="font-semibold text-[#1E3A8A] dark:text-[#BFDBFE]">
+        <div className="font-semibold text-[#134E4A] dark:text-[#BFDBFE]">
           Publish checklist (iPhone &amp; published URL)
         </div>
-        <ol className="list-decimal list-inside space-y-1 text-[#1E40AF] dark:text-[#DBEAFE]">
+        <ol className="list-decimal list-inside space-y-1 text-[#134E4A] dark:text-[#DBEAFE]">
           <li>Add the published URL domain to Firebase Authentication → Authorized domains.</li>
           <li>Set server secrets (GEMINI_API_KEY, SHORTCUT_SECRET, ALLOWED_USER_EMAIL, ALLOWED_USER_UID, AI_DAILY_CALL_CAP).</li>
           <li>For optional S7-lite background reminders (no Google Cloud Console needed), follow <code>docs/BACKGROUND_ALERTS_SETUP.md</code>.</li>

@@ -151,7 +151,7 @@ describe('2. Attendance Formulas, Holidays, Cancellations & Undo (B6)', () => {
       id: 'c1',
       code: 'CS301',
       name: 'Algorithms',
-      color: '#2563EB',
+      color: '#0F766E',
       scheduleBlocksById: {
         b1: { blockId: 'b1', dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00' }, // Mondays
       },

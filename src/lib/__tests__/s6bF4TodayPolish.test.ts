@@ -24,7 +24,7 @@ function makeTimelineFixtures(): TimelineItem[] {
       endLocal: '10:30',
       startMin: 9 * 60 + 30,
       endMin: 10 * 60 + 30,
-      color: '#2563EB',
+      color: '#0F766E',
     },
     {
       id: 'item_3',

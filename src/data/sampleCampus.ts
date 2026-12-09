@@ -171,7 +171,7 @@ export function createSampleCampusData(ownerId: string, now: Date = new Date()):
       professorEmail: 'arvind.rao@college.edu',
       location: 'Lecture Hall LH-204',
       mapsQuery: 'Lecture Hall LH-204 Campus',
-      color: '#2563EB',
+      color: '#0F766E',
       targetAttendancePct: 75,
       scheduleBlocksById: {
         blk_cs301_mon: { blockId: 'blk_cs301_mon', dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00' },

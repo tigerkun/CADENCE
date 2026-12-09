@@ -123,14 +123,14 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
   return (
     <div
       data-testid="timetable-import-review"
-      className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-4"
+      className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+          <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
             Review imported timetable
           </h3>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5">
             {draft.courses.length} courses · {blocks.length} class blocks
             {lowCount > 0 ? ` · ${lowCount} low-confidence` : ''}
           </p>
@@ -138,7 +138,7 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
         <button
           type="button"
           onClick={onCancel}
-          className="min-h-[36px] px-2 text-xs text-[#6B7280] hover:underline"
+          className="min-h-[36px] px-2 text-xs text-[#78716C] hover:underline"
         >
           Cancel
         </button>
@@ -164,7 +164,7 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="text-left text-[#6B7280] dark:text-[#94A3B8] border-b border-[#E4E7EF] dark:border-[#262B38]">
+            <tr className="text-left text-[#78716C] dark:text-[#A8A29E] border-b border-[#E5E1D8] dark:border-[#2E2A25]">
               <th className="py-1 pr-2 font-medium">Code</th>
               <th className="py-1 pr-2 font-medium">Title</th>
               <th className="py-1 pr-2 font-medium">L-T-P-J-C</th>
@@ -174,17 +174,17 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
           <tbody>
             {draft.courses.map((c) => (
               <tr key={c.code} className="border-b border-[#F3F4F6] dark:border-[#1F2430]">
-                <td className="py-1.5 pr-2 font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">{c.code}</td>
+                <td className="py-1.5 pr-2 font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">{c.code}</td>
                 <td className="py-1.5 pr-2">
                   <input
                     value={titles[c.code] ?? c.title}
                     onChange={(e) => setTitles((t) => ({ ...t, [c.code]: e.target.value }))}
-                    className="w-full min-h-[32px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2"
+                    className="w-full min-h-[32px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2"
                     data-testid={`review-title-${c.code}`}
                   />
                 </td>
-                <td className="py-1.5 pr-2 font-mono text-[#6B7280] dark:text-[#94A3B8]">{c.ltpjc ?? '—'}</td>
-                <td className="py-1.5 text-[#6B7280] dark:text-[#94A3B8]">{c.faculty ?? '—'}</td>
+                <td className="py-1.5 pr-2 font-mono text-[#78716C] dark:text-[#A8A29E]">{c.ltpjc ?? '—'}</td>
+                <td className="py-1.5 text-[#78716C] dark:text-[#A8A29E]">{c.faculty ?? '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -202,14 +202,14 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
               className={`flex flex-wrap items-center gap-2 rounded-xl border px-2.5 py-2 text-xs ${
                 low
                   ? 'border-[#FDE68A] dark:border-[#78350F] bg-[#FFFBEB] dark:bg-[#451A03]'
-                  : 'border-[#E4E7EF] dark:border-[#262B38]'
+                  : 'border-[#E5E1D8] dark:border-[#2E2A25]'
               }`}
             >
-              <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9] w-20">{b.courseCode}</span>
+              <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9] w-20">{b.courseCode}</span>
               <select
                 value={b.blockType}
                 onChange={(e) => patchBlock(i, { blockType: e.target.value as VtopClassBlock['blockType'] })}
-                className="min-h-[32px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5"
+                className="min-h-[32px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-1.5"
               >
                 {['theory', 'lab', 'embedded', 'project', 'tutorial', 'other'].map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -218,7 +218,7 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
               <select
                 value={b.dayOfWeek}
                 onChange={(e) => patchBlock(i, { dayOfWeek: Number(e.target.value) })}
-                className="min-h-[32px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5"
+                className="min-h-[32px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-1.5"
               >
                 {DAY_LABELS.map((d, di) => (
                   <option key={d} value={di}>{d}</option>
@@ -227,23 +227,23 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
               <input
                 value={b.startLocal}
                 onChange={(e) => patchBlock(i, { startLocal: e.target.value })}
-                className="w-16 min-h-[32px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono"
+                className="w-16 min-h-[32px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono"
                 placeholder="09:00"
               />
-              <span className="text-[#9CA3AF]">–</span>
+              <span className="text-[#A8A29E]">–</span>
               <input
                 value={b.endLocal}
                 onChange={(e) => patchBlock(i, { endLocal: e.target.value })}
-                className="w-16 min-h-[32px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono"
+                className="w-16 min-h-[32px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono"
                 placeholder="10:00"
               />
               <input
                 value={b.venue ?? ''}
                 onChange={(e) => patchBlock(i, { venue: e.target.value || undefined })}
-                className="flex-1 min-w-[90px] min-h-[32px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2"
+                className="flex-1 min-w-[90px] min-h-[32px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2"
                 placeholder="Venue / room"
               />
-              {b.slot && <span className="font-mono text-[10px] text-[#9CA3AF]">{b.slot}</span>}
+              {b.slot && <span className="font-mono text-[10px] text-[#A8A29E]">{b.slot}</span>}
               {low && (
                 <span className="text-[10px] font-semibold text-[#B45309] dark:text-[#FBBF24]">
                   low confidence{b.lowConfidenceFields.length ? `: ${b.lowConfidenceFields.join(', ')}` : ''}
@@ -252,7 +252,7 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
               <button
                 type="button"
                 onClick={() => removeBlock(i)}
-                className="min-h-[32px] px-1.5 text-[#9CA3AF] hover:text-[#DC2626]"
+                className="min-h-[32px] px-1.5 text-[#A8A29E] hover:text-[#DC2626]"
                 aria-label="Remove block"
               >
                 <X className="w-3.5 h-3.5" />
@@ -264,14 +264,14 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
 
       {/* Classroom "My current classes" preselection */}
       {suggestions.length > 0 && classroomCourses.length > 0 && (
-        <div className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2.5 space-y-1.5">
-          <p className="text-xs font-medium text-[#374151] dark:text-[#CBD5E1]">
+        <div className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] px-3 py-2.5 space-y-1.5">
+          <p className="text-xs font-medium text-[#44403C] dark:text-[#D6D3D1]">
             Match to your Google Classroom classes (optional — nothing is excluded)
           </p>
           {suggestions.map((s) => {
             const on = pickedClassroom.has(s.classroomCourseId);
             return (
-              <label key={s.classroomCourseId} className="flex items-center gap-2 text-xs text-[#4B5563] dark:text-[#94A3B8]">
+              <label key={s.classroomCourseId} className="flex items-center gap-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
                 <input
                   type="checkbox"
                   checked={on}
@@ -285,8 +285,8 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
                   }}
                   data-testid={`preselect-${s.classroomCourseId}`}
                 />
-                <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">{s.classroomName}</span>
-                <span className="text-[#9CA3AF]">↔ {s.timetableCourseCode} {s.timetableCourseName}</span>
+                <span className="font-medium text-[#1C1917] dark:text-[#FAFAF9]">{s.classroomName}</span>
+                <span className="text-[#A8A29E]">↔ {s.timetableCourseCode} {s.timetableCourseName}</span>
               </label>
             );
           })}
@@ -299,7 +299,7 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
           data-testid="import-review-confirm"
           disabled={saving || blocks.length === 0}
           onClick={() => void handleConfirm()}
-          className="min-h-[44px] flex-1 rounded-xl bg-[#111827] text-white dark:bg-white dark:text-[#111827] text-sm font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+          className="min-h-[44px] flex-1 rounded-xl bg-[#1C1917] text-white dark:bg-white dark:text-[#1C1917] text-sm font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
         >
           <Check className="w-4 h-4" />
           {saving ? 'Saving…' : `Save ${draft.courses.length} courses`}

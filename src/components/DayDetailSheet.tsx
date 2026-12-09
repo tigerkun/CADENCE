@@ -58,8 +58,8 @@ const EVENT_TYPE_LABEL: Record<AcademicEventType, string> = {
 const INTENSITY_LABEL: Record<string, { label: string; textClass: string; barClass: string }> = {
   none: {
     label: 'Clear',
-    textClass: 'text-[#6B7280] dark:text-[#94A3B8]',
-    barClass: 'bg-[#E4E7EF] dark:bg-[#262B38]',
+    textClass: 'text-[#78716C] dark:text-[#A8A29E]',
+    barClass: 'bg-[#E5E1D8] dark:bg-[#2E2A25]',
   },
   light: {
     label: 'Light load',
@@ -68,8 +68,8 @@ const INTENSITY_LABEL: Record<string, { label: string; textClass: string; barCla
   },
   moderate: {
     label: 'Moderate load',
-    textClass: 'text-[#2563EB] dark:text-[#60A5FA]',
-    barClass: 'bg-[#2563EB] dark:bg-[#60A5FA]',
+    textClass: 'text-[#0F766E] dark:text-[#5EEAD4]',
+    barClass: 'bg-[#0F766E] dark:bg-[#5EEAD4]',
   },
   heavy: {
     label: 'Heavy load',
@@ -276,22 +276,22 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden shadow-xl">
+      <div className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden shadow-xl">
         {/* Drag handle on mobile */}
         <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
-          <div className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-[#334155]" />
+          <div className="w-10 h-1 rounded-full bg-[#D6D3D1] dark:bg-[#44403C]" />
         </div>
 
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-start justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-[#E5E1D8] dark:border-[#2E2A25] flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h2
               id="day-sheet-title"
-              className="text-lg font-display font-bold text-[#111827] dark:text-[#F1F5F9] truncate"
+              className="text-lg font-display font-bold text-[#1C1917] dark:text-[#FAFAF9] truncate"
             >
               {formatHumanDate(dateLocal)}
             </h2>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#78716C] dark:text-[#A8A29E]">
               <span className="font-mono tabular-nums">{dateLocal}</span>
               <span aria-hidden="true">·</span>
               <span className={`font-medium ${intensityMeta.textClass}`}>
@@ -315,7 +315,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] shrink-0"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] shrink-0"
             aria-label="Close day details"
           >
             <X className="w-5 h-5" />
@@ -326,7 +326,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
           {/* Workload bar + Crunch & Day-Order Notices */}
           <div className="space-y-2.5">
-            <div className="h-1.5 w-full rounded-full bg-[#ECEFF5] dark:bg-[#262B38] overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-[#ECE9E2] dark:bg-[#2E2A25] overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all ${intensityMeta.barClass}`}
                 style={{ width: `${Math.max(bundle.workload.totalIntensity > 0 ? 8 : 0, bundle.workload.totalIntensity)}%` }}
@@ -347,7 +347,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
             )}
 
             {bundle.dayOrderOverride && (
-              <div className="rounded-xl bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#2563EB]/30 px-3.5 py-2.5 text-xs text-[#1D4ED8] dark:text-[#93C5FD] flex items-start gap-2">
+              <div className="rounded-xl bg-[#F0FDFA] dark:bg-[#164E4A] border border-[#0F766E]/30 px-3.5 py-2.5 text-xs text-[#115E59] dark:text-[#99F6E4] flex items-start gap-2">
                 <Repeat className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <span className="font-semibold">Day-order swap active:</span>{' '}
@@ -357,7 +357,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
             )}
 
             {hiddenLayerCount > 0 && (
-              <div className="flex items-center justify-between text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="flex items-center justify-between text-xs text-[#78716C] dark:text-[#A8A29E]">
                 <span>
                   {showHiddenLayers
                     ? 'Showing all layers for this day.'
@@ -366,7 +366,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowHiddenLayers((v) => !v)}
-                  className="min-h-[36px] px-2.5 rounded-lg text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] inline-flex items-center gap-1.5 font-medium"
+                  className="min-h-[36px] px-2.5 rounded-lg text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#F0FDFA] dark:hover:bg-[#164E4A] inline-flex items-center gap-1.5 font-medium"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{showHiddenLayers ? 'Respect layer filters' : 'Show all layers'}</span>
@@ -378,17 +378,17 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {/* 1. Academic & College Events (Holidays, Exam Weeks, Exams, Deadlines, Fests) */}
           {allAcademicEventsForDay.length > 0 && (
             <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+              <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                 Academic Calendar ({allAcademicEventsForDay.length})
               </h3>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA]/60 dark:bg-[#0D0F14]/60">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE]/60 dark:bg-[#131110]/60">
                 {allAcademicEventsForDay.map((ev) => (
                   <div key={ev.id} className="p-3.5 flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
-                      <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                      <div className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                         {ev.title}
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
                         <span
                           className={
                             ev.type === 'exam' || ev.type === 'exam_week'
@@ -397,7 +397,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                               ? 'font-medium text-[#15803D] dark:text-[#34D399]'
                               : ev.type === 'admin_deadline'
                               ? 'font-medium text-[#B45309] dark:text-[#FBBF24]'
-                              : 'font-medium text-[#2563EB] dark:text-[#60A5FA]'
+                              : 'font-medium text-[#0F766E] dark:text-[#5EEAD4]'
                           }
                         >
                           {EVENT_TYPE_LABEL[ev.type]}
@@ -422,7 +422,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                               })}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                              className="inline-flex items-center gap-1 text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                             >
                               <MapPin className="w-3 h-3" />
                               <span>{ev.room || 'Open in Maps'}</span>
@@ -439,7 +439,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                         )}
                       </div>
                       {ev.notes && (
-                        <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{ev.notes}</p>
+                        <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">{ev.notes}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -457,7 +457,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                       <button
                         type="button"
                         onClick={() => void deleteAcademicEvent(ev.id)}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40"
                         aria-label={`Delete ${ev.title}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -473,12 +473,12 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {bundle.classes.length > 0 && (
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+                <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                   Classes ({bundle.classes.length})
                   {bundle.isHoliday ? ' · Paused for holiday' : ''}
                 </h3>
               </div>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25]">
                 {bundle.classes.map((occ) => (
                   <div
                     key={occ.attendanceLogId}
@@ -492,11 +492,11 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                           className="w-2.5 h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: occ.course.color }}
                         />
-                        <span className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                        <span className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate">
                           {occ.course.code} · {occ.course.name}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
                         <span className="font-mono tabular-nums">
                           {formatTimeDisplay(occ.block.startLocal)} – {formatTimeDisplay(occ.block.endLocal)}
                         </span>
@@ -510,7 +510,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                               })}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                              className="inline-flex items-center gap-1 text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                             >
                               <MapPin className="w-3 h-3" />
                               <span>{occ.course.location || 'Open in Maps'}</span>
@@ -549,8 +549,8 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                                     ? 'bg-[#15803D] border-[#15803D] text-white'
                                     : st === 'missed'
                                     ? 'bg-[#B91C1C] border-[#B91C1C] text-white'
-                                    : 'bg-[#4B5563] border-[#4B5563] text-white'
-                                  : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]'
+                                    : 'bg-[#57534E] border-[#57534E] text-white'
+                                  : 'border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E] hover:bg-[#F5F3EE] dark:hover:bg-[#292524]'
                               }`}
                             >
                               {label}
@@ -568,10 +568,10 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {/* 3. Deadlines & Homework (Tasks due on this day) */}
           {bundle.tasksDue.length > 0 && (
             <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+              <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                 Deadlines &amp; Homework ({bundle.tasksDue.length})
               </h3>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25]">
                 {bundle.tasksDue.map((task) => {
                   const course = courses.find((c) => c.id === task.courseId);
                   return (
@@ -586,7 +586,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                             updatedAtUtc: new Date().toISOString(),
                           });
                         }}
-                        className="min-h-[36px] min-w-[36px] -m-1.5 inline-flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0"
+                        className="min-h-[36px] min-w-[36px] -m-1.5 inline-flex items-center justify-center text-[#0F766E] dark:text-[#5EEAD4] shrink-0"
                         aria-label={task.completed ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}
                       >
                         {task.completed ? (
@@ -599,13 +599,13 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                         <div
                           className={`text-sm font-medium ${
                             task.completed
-                              ? 'line-through text-[#6B7280]'
-                              : 'text-[#111827] dark:text-[#F1F5F9]'
+                              ? 'line-through text-[#78716C]'
+                              : 'text-[#1C1917] dark:text-[#FAFAF9]'
                           }`}
                         >
                           {task.title}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
                           <span>{course?.code || task.subjectLabel || 'General'}</span>
                           <span aria-hidden="true">·</span>
                           <span className="capitalize">{task.source}</span>
@@ -635,23 +635,23 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {/* 4. Gym & Logged Workouts (check marks derived from workoutLogs, A1) */}
           {(bundle.gymDay || bundle.loggedWorkouts.length > 0) && (
             <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+              <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                 Gym &amp; Workouts
               </h3>
-              <div className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5">
+              <div className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 space-y-2.5">
                 {bundle.gymDay && (
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                    <div className="flex items-center gap-2 text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                       <Dumbbell className="w-4 h-4 text-[#059669] dark:text-[#34D399]" />
                       <span>{bundle.gymDay.focusTitle}</span>
                     </div>
-                    <span className="text-xs font-mono tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
+                    <span className="text-xs font-mono tabular-nums text-[#78716C] dark:text-[#A8A29E]">
                       {formatTimeDisplay(bundle.gymDay.startLocal)} – {formatTimeDisplay(bundle.gymDay.endLocal)}
                     </span>
                   </div>
                 )}
                 {bundle.loggedWorkouts.length > 0 && (
-                  <div className="space-y-1.5 pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                  <div className="space-y-1.5 pt-1 border-t border-[#E5E1D8] dark:border-[#2E2A25]">
                     {bundle.loggedWorkouts.map((log) => (
                       <div
                         key={log.id}
@@ -677,23 +677,23 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {/* 5. Hostel Mess Meals (optional layer) */}
           {bundle.messMeals.length > 0 && (
             <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+              <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                 Hostel Mess Meals
               </h3>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25]">
                 {bundle.messMeals.map((meal) => (
                   <div key={`${meal.type}_${meal.startLocal}`} className="p-3 space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5">
+                      <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9] inline-flex items-center gap-1.5">
                         <Utensils className="w-3.5 h-3.5 text-[#D97706]" />
                         <span>{meal.type}</span>
                       </span>
-                      <span className="font-mono tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
+                      <span className="font-mono tabular-nums text-[#78716C] dark:text-[#A8A29E]">
                         {formatTimeDisplay(meal.startLocal)} – {formatTimeDisplay(meal.endLocal)}
                         {meal.proteinGrams ? ` · ~${meal.proteinGrams}g protein` : ''}
                       </span>
                     </div>
-                    <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                    <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                       {meal.items.join(', ')}
                     </p>
                   </div>
@@ -705,18 +705,18 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {/* 6. Google Calendar Events (renders offline cache cleanly too) */}
           {bundle.googleEvents.length > 0 && (
             <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+              <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                 Google Calendar ({bundle.googleEvents.length})
               </h3>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25]">
                 {bundle.googleEvents.map((ev) => (
                   <div key={ev.id} className="p-3.5 flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-0.5">
-                      <div className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9] flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+                      <div className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" />
                         <span className="truncate">{ev.summary}</span>
                       </div>
-                      <div className="text-xs text-[#6B7280] dark:text-[#94A3B8] font-mono tabular-nums">
+                      <div className="text-xs text-[#78716C] dark:text-[#A8A29E] font-mono tabular-nums">
                         {ev.allDay
                           ? 'All day'
                           : `${formatUtcForDisplay(ev.startIso, profile.timeZone)}`}
@@ -728,7 +728,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                         href={ev.htmlLink}
                         target="_blank"
                         rel="noreferrer"
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B]"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#0F766E] dark:text-[#5EEAD4] hover:bg-[#F0FDFA] dark:hover:bg-[#164E4A]"
                         aria-label={`Open ${ev.summary} in Google Calendar`}
                       >
                         <ExternalLink className="w-4 h-4" />
@@ -743,21 +743,21 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {/* 7. Planned Study Blocks (X1) */}
           {dayStudyBlocks.length > 0 && (
             <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+              <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                 Planned Study Blocks ({dayStudyBlocks.length})
               </h3>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25]">
                 {dayStudyBlocks.map((blk) => (
                   <div key={blk.id} className="p-3 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                      <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate">
                         {blk.title}
                       </div>
-                      <div className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                      <div className="font-mono text-[#78716C] dark:text-[#A8A29E]">
                         {formatTimeDisplay(blk.startLocal)} – {formatTimeDisplay(blk.endLocal)} ({blk.durationMinutes}m)
                       </div>
                     </div>
-                    <span className="font-mono text-[11px] uppercase text-[#2563EB] dark:text-[#60A5FA]">
+                    <span className="font-mono text-[11px] uppercase text-[#0F766E] dark:text-[#5EEAD4]">
                       {blk.status}
                     </span>
                   </div>
@@ -769,17 +769,17 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {/* 8. Personal Reminders (X5) */}
           {dayReminders.length > 0 && (
             <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+              <h3 className="text-xs font-semibold text-[#78716C] dark:text-[#A8A29E]">
                 Personal Reminders ({dayReminders.length})
               </h3>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25]">
                 {dayReminders.map((rem) => (
                   <div key={rem.id} className="p-3 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                      <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate">
                         {rem.title}
                       </div>
-                      <div className="text-[#6B7280] dark:text-[#94A3B8]">
+                      <div className="text-[#78716C] dark:text-[#A8A29E]">
                         {rem.timeLocal ? formatTimeDisplay(rem.timeLocal) : 'Any time'} · In-app reminder
                       </div>
                     </div>
@@ -794,7 +794,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                       <button
                         type="button"
                         onClick={() => void snoozePersonalReminder(rem.id, 1, dateLocal)}
-                        className="min-h-[34px] px-2 rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
+                        className="min-h-[34px] px-2 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25]"
                       >
                         +1d
                       </button>
@@ -806,7 +806,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           )}
 
           {!hasAnyVisibleContent && (
-            <div className="rounded-xl border border-dashed border-[#CBD5E1] dark:border-[#334155] p-6 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <div className="rounded-xl border border-dashed border-[#D6D3D1] dark:border-[#44403C] p-6 text-center text-xs text-[#78716C] dark:text-[#A8A29E]">
               Nothing scheduled on this day for your active layers.
             </div>
           )}
@@ -815,16 +815,16 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           {showQuickAdd && (
             <form
               onSubmit={(e) => void handleQuickAddSubmit(e)}
-              className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] p-4 space-y-3"
+              className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] p-4 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <span className="text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                   Add Academic Event on {dateLocal}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowQuickAdd(false)}
-                  className="text-xs text-[#6B7280] hover:underline"
+                  className="text-xs text-[#78716C] hover:underline"
                 >
                   Cancel
                 </button>
@@ -833,7 +833,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                 <select
                   value={newType}
                   onChange={(e) => setNewType(e.target.value as AcademicEventType)}
-                  className="min-h-[44px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                  className="min-h-[44px] rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-sm"
                 >
                   <option value="event">College Event</option>
                   <option value="exam">Exam / Assessment</option>
@@ -849,16 +849,16 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="Title (e.g. CS301 Viva)"
-                  className="min-h-[44px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                  className="min-h-[44px] rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-sm"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex items-center gap-2 text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                <label className="inline-flex items-center gap-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
                   <input
                     type="checkbox"
                     checked={newAllDay}
                     onChange={(e) => setNewAllDay(e.target.checked)}
-                    className="h-4 w-4 rounded accent-[#2563EB]"
+                    className="h-4 w-4 rounded accent-[#0F766E]"
                   />
                   <span>All-day event</span>
                 </label>
@@ -867,7 +867,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                     type="time"
                     value={newStartTime}
                     onChange={(e) => setNewStartTime(e.target.value)}
-                    className="min-h-[40px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm font-mono"
+                    className="min-h-[40px] rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-sm font-mono"
                   />
                 )}
                 <input
@@ -876,12 +876,12 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                   value={newRoom}
                   onChange={(e) => setNewRoom(e.target.value)}
                   placeholder="Room (optional)"
-                  className="flex-1 min-w-[140px] min-h-[40px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                  className="flex-1 min-w-[140px] min-h-[40px] rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-sm"
                 />
               </div>
               <button
                 type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium"
+                className="min-h-[44px] px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-medium"
               >
                 Save to Semester Calendar
               </button>
@@ -890,14 +890,14 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
         </div>
 
         {/* Sticky Bottom Action Bar */}
-        <div className="px-5 py-3 border-t border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] pb-safe flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-3 border-t border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] pb-safe flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowQuickAdd((v) => !v)}
-              className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+              className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#1C1917] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] inline-flex items-center gap-1.5 hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
             >
-              <Plus className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+              <Plus className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" />
               <span>Add Event</span>
             </button>
             <button
@@ -906,7 +906,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                 onClose();
                 onOpenVoiceCapture(null);
               }}
-              className="min-h-[44px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-medium inline-flex items-center gap-1.5"
             >
               <Mic className="w-4 h-4" />
               <span>Voice Task</span>
@@ -915,7 +915,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+            className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
           >
             Done
           </button>

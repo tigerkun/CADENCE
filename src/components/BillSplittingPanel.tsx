@@ -207,7 +207,7 @@ export default function BillSplittingPanel() {
   return (
     <section
       data-testid="bill-splitting-panel"
-      className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 sm:p-5 space-y-5"
+      className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 sm:p-5 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -215,7 +215,7 @@ export default function BillSplittingPanel() {
             <Users className="w-4 h-4 cadence-accent-text shrink-0" />
             <span>Bill Splitting &amp; Settle-Up</span>
           </h3>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5">
             Exact integer-paise splits (equal, exact, %, shares) with minimal settle-up transfers.
           </p>
         </div>
@@ -223,7 +223,7 @@ export default function BillSplittingPanel() {
           type="button"
           data-testid="bill-split-export-csv-btn"
           onClick={handleExportCsv}
-          className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+          className="min-h-[44px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[#F5F3EE] dark:hover:bg-[#292524]"
         >
           <Download className="w-4 h-4" />
           <span>Export CSV</span>
@@ -246,7 +246,7 @@ export default function BillSplittingPanel() {
               }
             }}
             placeholder="Add friend (e.g. Aarav, Diya)"
-            className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 text-base"
+            className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-[#F5F3EE] dark:bg-[#131110] px-3 text-base"
           />
           <button
             type="button"
@@ -263,7 +263,7 @@ export default function BillSplittingPanel() {
             {allPeople.map((p) => (
               <span
                 key={p.id}
-                className="px-2.5 py-1 rounded-lg bg-[#F6F7FA] dark:bg-[#1E222E] text-xs font-medium"
+                className="px-2.5 py-1 rounded-lg bg-[#F5F3EE] dark:bg-[#292524] text-xs font-medium"
               >
                 {p.name}
               </span>
@@ -273,10 +273,10 @@ export default function BillSplittingPanel() {
       </div>
 
       {/* Net Balances & Minimal Settle-Up */}
-      <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] p-3.5 space-y-3">
+      <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#292524] p-3.5 space-y-3">
         <div className="text-xs font-semibold">Balances &amp; Minimal Settle-Up</div>
         {balances.every((b) => b.netPaise === 0) ? (
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
             All settled up! Add a friend and split a canteen, cab, or hostel expense below.
           </p>
         ) : (
@@ -285,7 +285,7 @@ export default function BillSplittingPanel() {
               {balances.map((b) => (
                 <div
                   key={b.personId}
-                  className="rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2 flex items-center justify-between text-xs"
+                  className="rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 py-2 flex items-center justify-between text-xs"
                 >
                   <span className="font-medium truncate">{b.name}</span>
                   <span
@@ -294,7 +294,7 @@ export default function BillSplittingPanel() {
                         ? 'text-[#15803D] dark:text-[#4ADE80]'
                         : b.netPaise < 0
                           ? 'text-[#B91C1C] dark:text-[#F87171]'
-                          : 'text-[#6B7280]'
+                          : 'text-[#78716C]'
                     }`}
                   >
                     {b.netPaise > 0 ? '+' : ''}
@@ -306,7 +306,7 @@ export default function BillSplittingPanel() {
 
             {transfers.length > 0 && (
               <div className="space-y-2 pt-1">
-                <label className="flex items-center gap-2 text-[11px] text-[#4B5563] dark:text-[#CBD5E1] cursor-pointer">
+                <label className="flex items-center gap-2 text-[11px] text-[#57534E] dark:text-[#D6D3D1] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={linkSettlementToPayments}
@@ -319,11 +319,11 @@ export default function BillSplittingPanel() {
                   <div
                     key={`${t.fromPersonId}-${t.toPersonId}-${idx}`}
                     data-testid="bill-split-transfer-row"
-                    className="rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    className="rounded-xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <span>{t.fromName}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#6B7280]" />
+                      <ArrowRight className="w-3.5 h-3.5 text-[#78716C]" />
                       <span>{t.toName}</span>
                       <span className="font-mono font-bold tabular-nums cadence-accent-text">
                         {formatPaiseInr(t.amountPaise)}
@@ -347,7 +347,7 @@ export default function BillSplittingPanel() {
       </div>
 
       {/* Add Split Expense Form */}
-      <form onSubmit={(e) => void handleSaveExpense(e)} className="space-y-3 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+      <form onSubmit={(e) => void handleSaveExpense(e)} className="space-y-3 pt-2 border-t border-[#E5E1D8] dark:border-[#2E2A25]">
         <div className="text-xs font-semibold">Add Shared Expense</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <input
@@ -356,7 +356,7 @@ export default function BillSplittingPanel() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title (e.g. Night Canteen Pizza)"
-            className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 text-base"
+            className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-[#F5F3EE] dark:bg-[#131110] px-3 text-base"
           />
           <input
             type="number"
@@ -367,13 +367,13 @@ export default function BillSplittingPanel() {
             value={amountStr}
             onChange={(e) => setAmountStr(e.target.value)}
             placeholder="Total ₹ (e.g. 450)"
-            className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 text-base"
+            className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-[#F5F3EE] dark:bg-[#131110] px-3 text-base"
           />
           <select
             aria-label="Paid by"
             value={paidBy}
             onChange={(e) => setPaidBy(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 text-base"
+            className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-[#F5F3EE] dark:bg-[#131110] px-3 text-base"
           >
             {allPeople.map((p) => (
               <option key={p.id} value={p.id}>
@@ -385,7 +385,7 @@ export default function BillSplittingPanel() {
             aria-label="Category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 text-base"
+            className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-[#F5F3EE] dark:bg-[#131110] px-3 text-base"
           >
             {['Food', 'Transport', 'Hostel & Supplies', 'Outing', 'Other'].map((c) => (
               <option key={c} value={c}>
@@ -406,7 +406,7 @@ export default function BillSplittingPanel() {
               className={`min-h-[44px] rounded-xl border text-xs font-medium capitalize ${
                 splitMode === m
                   ? 'cadence-accent-bg border-transparent'
-                  : 'border-[#E4E7EF] dark:border-[#262B38]'
+                  : 'border-[#E5E1D8] dark:border-[#2E2A25]'
               }`}
             >
               {m === 'percentage' ? '%' : m}
@@ -416,7 +416,7 @@ export default function BillSplittingPanel() {
 
         {/* Participants */}
         <div className="space-y-1.5">
-          <div className="text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+          <div className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
             Split between ({selectedIds.length} selected)
           </div>
           {allPeople.map((p) => {
@@ -428,7 +428,7 @@ export default function BillSplittingPanel() {
             return (
               <div
                 key={p.id}
-                className="flex items-center justify-between gap-2 rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-xl bg-[#F5F3EE] dark:bg-[#292524] px-3 py-2 text-xs"
               >
                 <label className="flex items-center gap-2.5 min-h-[36px] flex-1 cursor-pointer min-w-0">
                   <input
@@ -450,11 +450,11 @@ export default function BillSplittingPanel() {
                       setCustomValues((prev) => ({ ...prev, [p.id]: e.target.value }))
                     }
                     placeholder={splitMode === 'exact' ? '₹' : splitMode === 'percentage' ? '%' : 'wt'}
-                    className="w-24 min-h-[40px] rounded-lg border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-2 text-base"
+                    className="w-24 min-h-[40px] rounded-lg border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] px-2 text-base"
                   />
                 )}
                 {checked && previewShare !== undefined && (
-                  <span className="font-mono text-[11px] text-[#4B5563] dark:text-[#CBD5E1] shrink-0">
+                  <span className="font-mono text-[11px] text-[#57534E] dark:text-[#D6D3D1] shrink-0">
                     {formatPaiseInr(previewShare)}
                   </span>
                 )}
@@ -464,7 +464,7 @@ export default function BillSplittingPanel() {
         </div>
 
         {paidBy === SELF_PERSON_ID && (
-          <label className="flex items-center gap-2 text-xs text-[#4B5563] dark:text-[#CBD5E1] cursor-pointer min-h-[40px]">
+          <label className="flex items-center gap-2 text-xs text-[#57534E] dark:text-[#D6D3D1] cursor-pointer min-h-[40px]">
             <input
               type="checkbox"
               checked={linkToPayments}
@@ -493,19 +493,19 @@ export default function BillSplittingPanel() {
 
       {/* Expense List */}
       {splitExpenses.length > 0 && (
-        <div className="space-y-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+        <div className="space-y-2 pt-2 border-t border-[#E5E1D8] dark:border-[#2E2A25]">
           <div className="text-xs font-semibold">Shared Expenses ({splitExpenses.length})</div>
           <ul className="space-y-2">
             {splitExpenses.map((exp) => (
               <li
                 key={exp.id}
-                className="rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] px-3 py-2.5 flex items-start justify-between gap-2 text-xs"
+                className="rounded-xl bg-[#F5F3EE] dark:bg-[#292524] px-3 py-2.5 flex items-start justify-between gap-2 text-xs"
               >
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="font-semibold truncate">{exp.title}</div>
-                  <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                  <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                     Paid by {nameFor(exp.paidByPersonId)} · {exp.dateLocal} · {exp.splitMode} ·{' '}
-                    <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    <span className="font-mono font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                       {formatPaiseInr(exp.totalPaise)}
                     </span>
                   </div>
@@ -514,7 +514,7 @@ export default function BillSplittingPanel() {
                   type="button"
                   onClick={() => void deleteSplitExpense(exp.id)}
                   aria-label={`Delete split expense ${exp.title}`}
-                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-white dark:hover:bg-[#161922] shrink-0"
+                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-white dark:hover:bg-[#1C1917] shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

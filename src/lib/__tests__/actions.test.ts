@@ -415,7 +415,7 @@ const ACTION_TEST_SPECS: { [K in ActionName]: ActionTestSpec<K> } = {
         id: 'course_new_cs401',
         code: 'CS401',
         name: 'Distributed Systems',
-        color: '#2563EB',
+        color: '#0F766E',
         location: 'LH-204',
         scheduleBlocksById: {
           b1: { blockId: 'b1', dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00' },

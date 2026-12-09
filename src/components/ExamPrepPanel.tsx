@@ -256,7 +256,7 @@ export const ExamPrepPanel: React.FC = () => {
               onClick={() => setSelectedExamId(ex.id)}
               className={`min-h-[44px] px-3 rounded-xl text-sm font-medium border text-left ${
                 isActive
-                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  ? 'bg-teal-600 text-white border-teal-600'
                   : 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800'
               }`}
             >
@@ -281,7 +281,7 @@ export const ExamPrepPanel: React.FC = () => {
               type="button"
               onClick={() => setSyllabusOpen((o) => !o)}
               data-testid="exam-import-syllabus-toggle"
-              className="min-h-[44px] px-3 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-3 rounded-xl border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <Sparkles className="w-4 h-4" />
               Import Syllabus (AI)
@@ -291,15 +291,15 @@ export const ExamPrepPanel: React.FC = () => {
           {/* Progress Bar */}
           <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
             <div
-              className="h-full bg-indigo-600 dark:bg-indigo-500 transition-all"
+              className="h-full bg-teal-600 dark:bg-teal-500 transition-all"
               style={{ width: `${progress.progressPct}%` }}
             />
           </div>
 
           {/* Optional AI Syllabus Importer + Review Sheet */}
           {syllabusOpen && (
-            <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/20 p-3 space-y-3">
-              <div className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+            <div className="rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50/50 dark:bg-teal-950/20 p-3 space-y-3">
+              <div className="text-xs font-semibold text-teal-900 dark:text-teal-200">
                 Paste Syllabus Text (1 cached AI call · Review before saving)
               </div>
               <textarea
@@ -315,13 +315,13 @@ export const ExamPrepPanel: React.FC = () => {
                 disabled={isExtracting}
                 onClick={() => void handleExtractSyllabus()}
                 data-testid="syllabus-extract-btn"
-                className="min-h-[44px] px-4 rounded-xl bg-indigo-600 text-white text-sm font-medium disabled:opacity-50"
+                className="min-h-[44px] px-4 rounded-xl bg-teal-600 text-white text-sm font-medium disabled:opacity-50"
               >
                 {isExtracting ? 'Extracting...' : 'Extract Topics for Review'}
               </button>
 
               {reviewTopics.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-indigo-200 dark:border-indigo-800" data-testid="syllabus-review-sheet">
+                <div className="space-y-2 pt-2 border-t border-teal-200 dark:border-teal-800" data-testid="syllabus-review-sheet">
                   <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                     Review Extracted Topics ({reviewTopics.filter((t) => t.selected).length} selected)
                   </div>
@@ -488,7 +488,7 @@ export const ExamPrepPanel: React.FC = () => {
                           revisionSessionToStudyBlock(sess, activeExam, ownerId)
                         )
                       }
-                      className="min-h-[44px] px-3 rounded-xl bg-indigo-600 text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                      className="min-h-[44px] px-3 rounded-xl bg-teal-600 text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0"
                     >
                       <CalendarPlus className="w-3.5 h-3.5" />
                       Add Block

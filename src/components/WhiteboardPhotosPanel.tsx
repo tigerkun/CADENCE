@@ -149,7 +149,7 @@ export default function WhiteboardPhotosPanel() {
   return (
     <section
       data-testid="whiteboard-photos-panel"
-      className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 sm:p-5 space-y-4"
+      className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -157,13 +157,13 @@ export default function WhiteboardPhotosPanel() {
             <Camera className="w-4 h-4 cadence-accent-text shrink-0" />
             <span>Whiteboard &amp; Note Photos</span>
           </h3>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5">
             Auto-compressed to ~{WHITEBOARD_MAX_IMAGE_EDGE}px. Backups include metadata &amp; text only unless &ldquo;Include whiteboard photos&rdquo; is enabled.
           </p>
         </div>
         <div
           data-testid="whiteboard-storage-meter"
-          className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[#F6F7FA] dark:bg-[#1E222E] inline-flex items-center gap-1.5"
+          className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[#F5F3EE] dark:bg-[#292524] inline-flex items-center gap-1.5"
         >
           <HardDrive className="w-3.5 h-3.5" />
           <span>
@@ -173,7 +173,7 @@ export default function WhiteboardPhotosPanel() {
       </div>
 
       {/* Storage bar */}
-      <div className="h-2 rounded-full bg-[#ECEFF5] dark:bg-[#262B38] overflow-hidden">
+      <div className="h-2 rounded-full bg-[#ECE9E2] dark:bg-[#2E2A25] overflow-hidden">
         <div
           className={`h-full transition-all ${
             stats.isOverLimit
@@ -187,13 +187,13 @@ export default function WhiteboardPhotosPanel() {
       </div>
 
       {/* Upload & Review Sheet */}
-      <div className="space-y-3 rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] p-3.5">
+      <div className="space-y-3 rounded-xl bg-[#F5F3EE] dark:bg-[#292524] p-3.5">
         <div className="flex flex-wrap gap-2">
           <select
             aria-label="Course for whiteboard photo"
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
-            className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-3 text-base"
+            className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] px-3 text-base"
           >
             <option value="">General / No Course</option>
             {courses.map((c) => (
@@ -224,7 +224,7 @@ export default function WhiteboardPhotosPanel() {
 
         {stagedImage && (
           <div data-testid="whiteboard-review-sheet" className="space-y-2.5 pt-1">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-[#4B5563] dark:text-[#CBD5E1]">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#57534E] dark:text-[#D6D3D1]">
               <span>
                 Compressed: {stagedImage.width}×{stagedImage.height}px · {formatBytesCompact(stagedImage.sizeBytes)}
               </span>
@@ -233,7 +233,7 @@ export default function WhiteboardPhotosPanel() {
                 data-testid="whiteboard-extract-btn"
                 disabled={isExtracting}
                 onClick={() => void handleExtractWithAi()}
-                className="min-h-[40px] px-3 rounded-xl border border-[#1D4ED8] dark:border-[#60A5FA] cadence-accent-text font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="min-h-[40px] px-3 rounded-xl border border-[#115E59] dark:border-[#5EEAD4] cadence-accent-text font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{isExtracting ? 'Extracting…' : 'Extract Text (AI)'}</span>
@@ -256,7 +256,7 @@ export default function WhiteboardPhotosPanel() {
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
               placeholder="Note title (review before saving)"
-              className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-3 text-base"
+              className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] px-3 text-base"
             />
             <textarea
               rows={3}
@@ -264,14 +264,14 @@ export default function WhiteboardPhotosPanel() {
               value={draftExtractedText}
               onChange={(e) => setDraftExtractedText(e.target.value)}
               placeholder="Extracted whiteboard text or handwritten notes…"
-              className="w-full rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] p-3 text-base"
+              className="w-full rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] p-3 text-base"
             />
             <textarea
               rows={2}
               value={draftKeyPoints}
               onChange={(e) => setDraftKeyPoints(e.target.value)}
               placeholder="Key points (one per line)"
-              className="w-full rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] p-3 text-base"
+              className="w-full rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] p-3 text-base"
             />
             <div className="flex flex-wrap gap-2">
               <button
@@ -290,7 +290,7 @@ export default function WhiteboardPhotosPanel() {
                   setDraftExtractedText('');
                   setDraftKeyPoints('');
                 }}
-                className="min-h-[44px] px-4 rounded-xl border border-[#D1D5DB] dark:border-[#334155] text-xs font-medium"
+                className="min-h-[44px] px-4 rounded-xl border border-[#D9D4CB] dark:border-[#44403C] text-xs font-medium"
               >
                 Discard
               </button>
@@ -307,7 +307,7 @@ export default function WhiteboardPhotosPanel() {
 
       {/* Saved Notes List */}
       {whiteboardNotes.length === 0 ? (
-        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+        <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
           No whiteboard photos saved yet. Upload a board photo to compress it and optionally extract clean study notes.
         </p>
       ) : (
@@ -316,12 +316,12 @@ export default function WhiteboardPhotosPanel() {
             <li
               key={note.id}
               data-testid="whiteboard-note-card"
-              className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3 space-y-2 text-xs"
+              className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-3 space-y-2 text-xs"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold truncate">{note.title}</div>
-                  <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                  <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                     {note.dateLocal}
                     {courseName(note.courseId) ? ` · ${courseName(note.courseId)}` : ''}
                     {note.imageSizeBytes > 0 ? ` · ${formatBytesCompact(note.imageSizeBytes)}` : ' · text only'}
@@ -345,10 +345,10 @@ export default function WhiteboardPhotosPanel() {
                 />
               )}
               {note.extractedText && (
-                <p className="whitespace-pre-wrap text-[#374151] dark:text-[#CBD5E1]">{note.extractedText}</p>
+                <p className="whitespace-pre-wrap text-[#44403C] dark:text-[#D6D3D1]">{note.extractedText}</p>
               )}
               {note.keyPoints.length > 0 && (
-                <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[#4B5563] dark:text-[#CBD5E1]">
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[#57534E] dark:text-[#D6D3D1]">
                   {note.keyPoints.map((kp, i) => (
                     <li key={i}>{kp}</li>
                   ))}

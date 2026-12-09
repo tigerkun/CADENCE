@@ -315,7 +315,7 @@ export const StudyPlannerModal: React.FC<StudyPlannerModalProps> = ({
                         type="button"
                         onClick={() => void handleAccept(p)}
                         data-testid="accept-study-block-btn"
-                        className="min-h-[44px] flex-1 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5"
+                        className="min-h-[44px] flex-1 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5"
                       >
                         <Check className="w-4 h-4" />
                         Accept Block

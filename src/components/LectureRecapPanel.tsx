@@ -269,14 +269,14 @@ export default function LectureRecapPanel() {
   return (
     <section
       data-testid="lecture-recap-panel"
-      className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 sm:p-5 space-y-4"
+      className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 sm:p-5 space-y-4"
     >
       <div>
         <h3 className="font-display font-bold text-sm flex items-center gap-2">
           <Mic className="w-4 h-4 cadence-accent-text shrink-0" />
           <span>Lecture Recap (30-Min Cap)</span>
         </h3>
-        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
+        <p className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-0.5">
           One cached AI call per lecture, strict JSON schema, counts against your daily AI cap, and reviews tasks before saving.
         </p>
       </div>
@@ -292,13 +292,13 @@ export default function LectureRecapPanel() {
       </div>
 
       {/* Capture Controls */}
-      <div className="space-y-3 rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] p-3.5">
+      <div className="space-y-3 rounded-xl bg-[#F5F3EE] dark:bg-[#292524] p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Course for lecture recap"
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
-            className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-3 text-base"
+            className="flex-1 min-w-[160px] min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] px-3 text-base"
           >
             <option value="">General / No Course</option>
             {courses.map((c) => (
@@ -341,7 +341,7 @@ export default function LectureRecapPanel() {
           value={transcriptText}
           onChange={(e) => setTranscriptText(e.target.value)}
           placeholder="Or paste lecture transcript / raw class notes (optional if audio recorded)…"
-          className="w-full rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] p-3 text-base"
+          className="w-full rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] p-3 text-base"
         />
 
         <label className="flex items-start gap-2.5 text-xs cursor-pointer min-h-[40px]">
@@ -354,7 +354,7 @@ export default function LectureRecapPanel() {
           />
           <span>
             <span className="font-medium">Keep audio clip after processing</span>
-            <span className="block text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+            <span className="block text-[11px] text-[#78716C] dark:text-[#A8A29E]">
               Off by default — audio is deleted right after recap processing.
             </span>
           </span>
@@ -382,20 +382,20 @@ export default function LectureRecapPanel() {
       {review && (
         <div
           data-testid="lecture-review-sheet"
-          className="rounded-2xl border-2 border-[#1D4ED8] dark:border-[#60A5FA] bg-[#EFF6FF]/60 dark:bg-[#1E293B]/70 p-4 space-y-3 text-xs"
+          className="rounded-2xl border-2 border-[#115E59] dark:border-[#5EEAD4] bg-[#F0FDFA]/60 dark:bg-[#164E4A]/70 p-4 space-y-3 text-xs"
         >
           <div className="font-display font-bold text-xs">Review Recap &amp; Extracted Tasks Before Saving</div>
           <input
             type="text"
             value={review.title}
             onChange={(e) => setReview((prev) => (prev ? { ...prev, title: e.target.value } : null))}
-            className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-3 text-base font-medium"
+            className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-white dark:bg-[#1C1917] px-3 text-base font-medium"
           />
 
           {review.summaryBullets.length > 0 && (
             <div>
               <div className="font-semibold mb-1">Summary</div>
-              <ul className="list-disc pl-4 space-y-1 text-[#374151] dark:text-[#CBD5E1]">
+              <ul className="list-disc pl-4 space-y-1 text-[#44403C] dark:text-[#D6D3D1]">
                 {review.summaryBullets.map((b, i) => (
                   <li key={i}>{b}</li>
                 ))}
@@ -408,7 +408,7 @@ export default function LectureRecapPanel() {
               {review.keyTerms.map((term, i) => (
                 <span
                   key={i}
-                  className="px-2 py-0.5 rounded-md bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-[11px]"
+                  className="px-2 py-0.5 rounded-md bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] text-[11px]"
                 >
                   {term}
                 </span>
@@ -419,7 +419,7 @@ export default function LectureRecapPanel() {
           {review.examHints.length > 0 && (
             <div>
               <div className="font-semibold mb-1">Exam Hints</div>
-              <ul className="list-disc pl-4 space-y-1 text-[#374151] dark:text-[#CBD5E1]">
+              <ul className="list-disc pl-4 space-y-1 text-[#44403C] dark:text-[#D6D3D1]">
                 {review.examHints.map((h, i) => (
                   <li key={i}>{h}</li>
                 ))}
@@ -436,7 +436,7 @@ export default function LectureRecapPanel() {
               {review.extractedTasks.map((t, idx) => (
                 <label
                   key={idx}
-                  className="flex items-start gap-2.5 rounded-xl bg-white dark:bg-[#161922] px-3 py-2 border border-[#E4E7EF] dark:border-[#262B38] cursor-pointer"
+                  className="flex items-start gap-2.5 rounded-xl bg-white dark:bg-[#1C1917] px-3 py-2 border border-[#E5E1D8] dark:border-[#2E2A25] cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -447,7 +447,7 @@ export default function LectureRecapPanel() {
                   <span>
                     <span className="font-medium block">{t.title}</span>
                     {t.dueDateHint && (
-                      <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                      <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                         Due hint: {t.dueDateHint}
                       </span>
                     )}
@@ -469,7 +469,7 @@ export default function LectureRecapPanel() {
             <button
               type="button"
               onClick={() => setReview(null)}
-              className="min-h-[44px] px-4 rounded-xl border border-[#D1D5DB] dark:border-[#334155] text-xs font-medium"
+              className="min-h-[44px] px-4 rounded-xl border border-[#D9D4CB] dark:border-[#44403C] text-xs font-medium"
             >
               Cancel
             </button>
@@ -479,7 +479,7 @@ export default function LectureRecapPanel() {
 
       {/* Saved Recaps */}
       {lectureRecaps.length === 0 ? (
-        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+        <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
           No lecture recaps saved yet. Record a class (up to 30 min) or paste notes to build a structured recap.
         </p>
       ) : (
@@ -488,12 +488,12 @@ export default function LectureRecapPanel() {
             <li
               key={rec.id}
               data-testid="lecture-recap-card"
-              className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3 space-y-2 text-xs"
+              className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-3 space-y-2 text-xs"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold truncate">{rec.title}</div>
-                  <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                  <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                     {rec.dateLocal} · {formatDurationMmSs(rec.durationSeconds)} ·{' '}
                     {rec.audioKept ? 'Audio kept' : 'Audio deleted'}
                   </div>
@@ -509,7 +509,7 @@ export default function LectureRecapPanel() {
                 </button>
               </div>
               {rec.summaryBullets.length > 0 && (
-                <ul className="list-disc pl-4 space-y-0.5 text-[#374151] dark:text-[#CBD5E1]">
+                <ul className="list-disc pl-4 space-y-0.5 text-[#44403C] dark:text-[#D6D3D1]">
                   {rec.summaryBullets.map((b, i) => (
                     <li key={i}>{b}</li>
                   ))}

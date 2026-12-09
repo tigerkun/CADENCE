@@ -350,7 +350,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
               }}
               className={`min-h-[44px] px-3 rounded-xl text-sm font-medium border ${
                 mode === m
-                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  ? 'bg-teal-600 text-white border-teal-600'
                   : 'border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200'
               }`}
             >
@@ -386,7 +386,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
 
         {/* Clock Display */}
         <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-5 text-center space-y-3">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400">
             <Clock className="w-3.5 h-3.5" />
             {phase === 'focus' ? 'Focus Block' : 'Break'}
           </div>
@@ -402,7 +402,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                 type="button"
                 onClick={handleStartOrResume}
                 data-testid="focus-start-btn"
-                className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold inline-flex items-center gap-1.5"
               >
                 <Play className="w-4 h-4" />
                 {startedAtMs ? 'Resume' : 'Start Focus'}

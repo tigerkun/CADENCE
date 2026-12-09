@@ -675,22 +675,22 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
       {/* Header + Segmented Switch */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
+          <h1 className="text-xl font-bold tracking-tight text-[#1C1917] dark:text-[#FAFAF9]">
             Gym &amp; Hostel Mess
           </h1>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
             50 curated offline exercises · Multi-session workout logging &amp; PRs · End-timestamp rest timer
           </p>
         </div>
 
-        <div className="inline-flex gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
+        <div className="inline-flex gap-1 p-1 rounded-xl bg-[#ECE9E2] dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25]">
           <button
             type="button"
             onClick={() => setSubtab('gym')}
             className={`min-h-[40px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
               subtab === 'gym'
-                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                : 'text-[#4B5563] dark:text-[#94A3B8]'
+                ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9]'
+                : 'text-[#57534E] dark:text-[#A8A29E]'
             }`}
           >
             <Dumbbell className="w-3.5 h-3.5" />
@@ -701,8 +701,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
             onClick={() => setSubtab('mess')}
             className={`min-h-[40px] px-4 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
               subtab === 'mess'
-                ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                : 'text-[#4B5563] dark:text-[#94A3B8]'
+                ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9]'
+                : 'text-[#57534E] dark:text-[#A8A29E]'
             }`}
           >
             <Utensils className="w-3.5 h-3.5" />
@@ -720,8 +720,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
             onClick={() => setSelectedDow(idx)}
             className={`min-h-[44px] flex-1 min-w-[52px] rounded-xl text-xs font-semibold transition-colors ${
               selectedDow === idx
-                ? 'bg-[#2563EB] text-white'
-                : 'bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]'
+                ? 'bg-[#0F766E] text-white'
+                : 'bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E]'
             }`}
           >
             {dl}
@@ -737,12 +737,12 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           {restEndAtMs !== null && (
             <div
               data-testid="active-rest-timer"
-              className="rounded-2xl bg-[#111827] dark:bg-[#1E222E] text-white p-4 flex flex-wrap items-center justify-between gap-3"
+              className="rounded-2xl bg-[#1C1917] dark:bg-[#292524] text-white p-4 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3">
-                <Clock className="w-5 h-5 text-[#60A5FA]" />
+                <Clock className="w-5 h-5 text-[#5EEAD4]" />
                 <div>
-                  <div className="text-xs text-[#94A3B8]">
+                  <div className="text-xs text-[#A8A29E]">
                     {activeRestTimer?.label || 'Rest Timer'} ·{' '}
                     {wakeLockEnabled ? 'Wake Lock requested' : 'Wake Lock off'} · Sound cue on finish
                   </div>
@@ -775,14 +775,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           {activeWorkout && (
             <section
               data-testid="active-workout-panel"
-              className="rounded-2xl bg-white dark:bg-[#161922] border-2 border-[#2563EB] p-5 space-y-4"
+              className="rounded-2xl bg-white dark:bg-[#1C1917] border-2 border-[#0F766E] p-5 space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-[#2563EB] dark:text-[#60A5FA]">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-[#0F766E] dark:text-[#5EEAD4]">
                     Active Workout · {elapsedMinutes} min elapsed
                   </div>
-                  <h2 className="text-lg font-bold text-[#111827] dark:text-[#F1F5F9]">
+                  <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#FAFAF9]">
                     {activeWorkout.focusTitle}
                   </h2>
                 </div>
@@ -790,7 +790,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => handlePrefillSameAsLastTime()}
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1.5"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Same as last time</span>
@@ -798,7 +798,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => setShowExercisePicker(true)}
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1"
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Exercise</span>
@@ -830,12 +830,12 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   return (
                     <div
                       key={`${exEntry.exerciseId}_${exIdx}`}
-                      className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5"
+                      className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                            <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                               {curated?.name ?? exEntry.exerciseId}
                             </h3>
                             {exEntry.prHit && (
@@ -846,7 +846,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             )}
                           </div>
                           {curated && (
-                            <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{curated.formCue}</p>
+                            <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">{curated.formCue}</p>
                           )}
                           {hist.overloadHint && (
                             <p className="text-[11px] font-mono text-[#15803D] dark:text-[#34D399] mt-0.5">
@@ -854,7 +854,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             </p>
                           )}
                           {hist.bestWeightKg > 0 && (
-                            <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                            <p className="text-[11px] font-mono text-[#78716C] dark:text-[#A8A29E]">
                               Best logged: {formatWeight(hist.bestWeightKg, weightUnit)} · est 1RM{' '}
                               {formatWeight(hist.bestE1rmKg, weightUnit)}
                             </p>
@@ -863,7 +863,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         <button
                           type="button"
                           onClick={() => handleAddActiveSetRow(exIdx)}
-                          className="min-h-[34px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA]"
+                          className="min-h-[34px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4]"
                         >
                           + Set
                         </button>
@@ -878,13 +878,13 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                               className={`flex flex-wrap items-center gap-2 rounded-lg px-2.5 py-2 text-xs ${
                                 sRow.completed
                                   ? 'bg-[#DCFCE7]/60 dark:bg-[#052E16]/50'
-                                  : 'bg-[#F6F7FA] dark:bg-[#0D0F14]'
+                                  : 'bg-[#F5F3EE] dark:bg-[#131110]'
                               }`}
                             >
-                              <span className="w-11 font-mono font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+                              <span className="w-11 font-mono font-semibold text-[#78716C] dark:text-[#A8A29E]">
                                 Set {sIdx + 1}
                               </span>
-                              <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="inline-flex items-center gap-1 text-[#78716C] dark:text-[#A8A29E]">
                                 <span>Reps</span>
                                 <input
                                   aria-label={`Set ${sIdx + 1} reps`}
@@ -892,10 +892,10 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                   onChange={(e) =>
                                     handleUpdateActiveSet(exIdx, sIdx, { reps: e.target.value })
                                   }
-                                  className="w-16 min-h-[34px] rounded-md bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                                  className="w-16 min-h-[34px] rounded-md bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono text-[#1C1917] dark:text-[#FAFAF9] md-compact"
                                 />
                               </label>
-                              <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="inline-flex items-center gap-1 text-[#78716C] dark:text-[#A8A29E]">
                                 <span>{weightUnit}</span>
                                 <input
                                   aria-label={`Set ${sIdx + 1} weight (${weightUnit})`}
@@ -909,7 +909,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                     const asKg = weightUnit === 'lb' ? lbToKg(rawVal) : rawVal;
                                     handleUpdateActiveSet(exIdx, sIdx, { weightKg: asKg });
                                   }}
-                                  className="w-20 min-h-[34px] rounded-md bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                                  className="w-20 min-h-[34px] rounded-md bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono text-[#1C1917] dark:text-[#FAFAF9] md-compact"
                                 />
                               </label>
                               <button
@@ -920,7 +920,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                 className={`ml-auto min-h-[36px] px-3 rounded-lg font-medium inline-flex items-center gap-1 transition-colors ${
                                   sRow.completed
                                     ? 'bg-[#15803D] text-white'
-                                    : 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]'
+                                    : 'bg-[#0F766E] text-white hover:bg-[#115E59]'
                                 }`}
                               >
                                 <Check className="w-3.5 h-3.5" />
@@ -935,28 +935,28 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 })}
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
-                <label className="block text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]">
+              <div className="space-y-2 pt-2 border-t border-[#E5E1D8] dark:border-[#2E2A25]">
+                <label className="block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
                   Session Notes (optional)
                 </label>
                 <input
                   value={workoutNotes}
                   onChange={(e) => setWorkoutNotes(e.target.value)}
                   placeholder="How did sets feel? Form cues for next session…"
-                  className="w-full min-h-[42px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                  className="w-full min-h-[42px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-sm"
                 />
               </div>
             </section>
           )}
 
           {/* Weekly Split Preset + Weight Unit Bar */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-3">
+          <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <div className="text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                 Weekly Split Preset
               </div>
               <div className="inline-flex items-center gap-1 text-xs">
-                <span className="text-[#6B7280] dark:text-[#94A3B8] mr-1">Unit:</span>
+                <span className="text-[#78716C] dark:text-[#A8A29E] mr-1">Unit:</span>
                 {(['kg', 'lb'] as const).map((u) => (
                   <button
                     key={u}
@@ -964,8 +964,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     onClick={() => void updateProfile({ weightUnit: u })}
                     className={`min-h-[32px] px-2.5 rounded-lg font-mono font-semibold ${
                       weightUnit === u
-                        ? 'bg-[#2563EB] text-white'
-                        : 'bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#4B5563] dark:text-[#94A3B8]'
+                        ? 'bg-[#0F766E] text-white'
+                        : 'bg-[#F5F3EE] dark:bg-[#131110] text-[#57534E] dark:text-[#A8A29E]'
                     }`}
                   >
                     {u}
@@ -981,8 +981,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   onClick={() => void handleApplySplitPreset(p.id)}
                   className={`min-h-[38px] px-3 rounded-xl text-xs font-medium border transition-colors ${
                     profile.gymSplitPreset === p.id
-                      ? 'bg-[#EFF6FF] dark:bg-[#172554] border-[#2563EB] text-[#1D4ED8] dark:text-[#93C5FD]'
-                      : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]'
+                      ? 'bg-[#F0FDFA] dark:bg-[#134E4A] border-[#0F766E] text-[#115E59] dark:text-[#99F6E4]'
+                      : 'border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E] hover:bg-[#F5F3EE] dark:hover:bg-[#292524]'
                   }`}
                 >
                   {p.label}
@@ -992,23 +992,23 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           </section>
 
           {/* Workout Day Header, Deterministic Suggestions & Rest Timer Controls */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+          <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <input
                   value={currentGymDay.focusTitle}
                   onChange={(e) => void saveGymDay({ ...currentGymDay, focusTitle: e.target.value })}
-                  className="text-base font-bold bg-transparent text-[#111827] dark:text-[#F1F5F9] focus:outline-none border-b border-transparent focus:border-[#2563EB]"
+                  className="text-base font-bold bg-transparent text-[#1C1917] dark:text-[#FAFAF9] focus:outline-none border-b border-transparent focus:border-[#0F766E]"
                   aria-label="Workout focus title"
                 />
-                <div className="flex items-center gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="flex items-center gap-2 text-xs text-[#78716C] dark:text-[#A8A29E]">
                   <span>Movable slot:</span>
                   <input
                     type="time"
                     aria-label="Gym slot start time"
                     value={currentGymDay.startLocal}
                     onChange={(e) => void saveGymDay({ ...currentGymDay, startLocal: e.target.value })}
-                    className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
+                    className="rounded-md bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-1.5 py-0.5 text-xs md-compact"
                   />
                   <span>–</span>
                   <input
@@ -1016,7 +1016,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     aria-label="Gym slot end time"
                     value={currentGymDay.endLocal}
                     onChange={(e) => void saveGymDay({ ...currentGymDay, endLocal: e.target.value })}
-                    className="rounded-md bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-1.5 py-0.5 text-xs md-compact"
+                    className="rounded-md bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-1.5 py-0.5 text-xs md-compact"
                   />
                 </div>
               </div>
@@ -1036,7 +1036,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   type="button"
                   disabled={tailoring}
                   onClick={() => void handleTailorWorkout()}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524] inline-flex items-center gap-1.5"
                 >
                   {tailoring ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -1048,7 +1048,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 <button
                   type="button"
                   onClick={() => setShowExercisePicker(true)}
-                  className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-4 rounded-xl bg-[#0F766E] text-white text-xs font-medium hover:bg-[#115E59] inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Exercise</span>
@@ -1058,30 +1058,30 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
 
             {/* Deterministic Rule-Based Recovery & Rotation Callout */}
             {(selectedDayRecommendation.reasons.length > 0 || aiRecoveryNote) && (
-              <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2 text-xs">
+              <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     Smart Exercise Selection &amp; Recovery Notes
                   </span>
                   {selectedDayRecommendation.exercises.length > 0 && (
                     <button
                       type="button"
                       onClick={() => void handleApplySuggestedPlan()}
-                      className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                      className="text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] hover:underline"
                     >
                       Apply suggested swaps to split
                     </button>
                   )}
                 </div>
                 {selectedDayRecommendation.reasons.map((r, i) => (
-                  <p key={i} className="text-[#4B5563] dark:text-[#94A3B8]">
+                  <p key={i} className="text-[#57534E] dark:text-[#A8A29E]">
                     • {r}
                   </p>
                 ))}
                 {aiRecoveryNote && (
-                  <p className="text-[#4B5563] dark:text-[#94A3B8]">• {aiRecoveryNote}</p>
+                  <p className="text-[#57534E] dark:text-[#A8A29E]">• {aiRecoveryNote}</p>
                 )}
-                <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] pt-1 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E] pt-1 border-t border-[#E5E1D8] dark:border-[#2E2A25]">
                   {FITNESS_DISCLAIMER}
                 </p>
               </div>
@@ -1089,14 +1089,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
 
             {/* Quick Rest Timer Presets + Custom Duration + S4 Fix (a) iOS Screen-Lock Note */}
             <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#78716C] dark:text-[#A8A29E]">
                 <span>Rest timer:</span>
                 {[45, 60, 90, 120].map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     onClick={() => triggerRestTimer(sec)}
-                    className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-mono text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                    className="min-h-[36px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] font-mono text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
                   >
                     {sec}s
                   </button>
@@ -1109,25 +1109,25 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     value={customRestInput}
                     onChange={(e) => setCustomRestInput(e.target.value)}
                     aria-label="Custom rest seconds"
-                    className="w-16 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                    className="w-16 min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono text-[#1C1917] dark:text-[#FAFAF9] md-compact"
                   />
                   <button
                     type="button"
                     onClick={() => triggerRestTimer(Number(customRestInput) || defaultRestSec, 'Custom Rest')}
-                    className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium"
+                    className="min-h-[36px] px-3 rounded-lg bg-[#0F766E] text-white font-medium"
                   >
                     Start
                   </button>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 py-2 text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
-                <label className="inline-flex items-center gap-2 font-medium text-[#111827] dark:text-[#F1F5F9]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F5F3EE] dark:bg-[#131110] px-3 py-2 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+                <label className="inline-flex items-center gap-2 font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                   <input
                     type="checkbox"
                     data-testid="gym-wakelock-toggle"
                     checked={wakeLockEnabled}
                     onChange={(e) => void updateProfile({ wakeLockEnabled: e.target.checked })}
-                    className="h-4 w-4 rounded accent-[#2563EB]"
+                    className="h-4 w-4 rounded accent-[#0F766E]"
                   />
                   <span>Keep screen on during workouts</span>
                 </label>
@@ -1139,13 +1139,13 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           </section>
 
           {/* Planned Split Exercise List */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+          <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
             {currentGymDay.exercises.length === 0 ? (
               <div className="p-8 text-center space-y-2">
-                <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                <p className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                   Rest / Recovery Day
                 </p>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   Tap Add Exercise to pick from the 50 offline curated movements, or choose a weekly split preset above.
                 </p>
               </div>
@@ -1160,14 +1160,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                          <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                             {ex.name}
                           </h3>
-                          <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                          <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                             {ex.primaryMuscles.join(', ')} · {ex.equipment} · {ex.level}
                           </span>
                         </div>
-                        <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">{ex.formCue}</p>
+                        <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">{ex.formCue}</p>
                         {hist.overloadHint && (
                           <p className="text-[11px] font-mono text-[#15803D] dark:text-[#34D399]">
                             {hist.overloadHint}
@@ -1183,7 +1183,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             exercises: currentGymDay.exercises.filter((_, i) => i !== idx),
                           })
                         }
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C]"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[#78716C] dark:text-[#A8A29E] hover:text-[#B91C1C]"
                         aria-label={`Remove ${ex.name}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1191,7 +1191,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                      <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
+                      <label className="inline-flex items-center gap-1 text-[#78716C] dark:text-[#A8A29E]">
                         <span>Sets</span>
                         <input
                           type="number"
@@ -1203,18 +1203,18 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                               sets: Math.max(1, Math.min(8, Number(e.target.value) || 1)),
                             })
                           }
-                          className="w-14 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                          className="w-14 min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono text-[#1C1917] dark:text-[#FAFAF9] md-compact"
                         />
                       </label>
-                      <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
+                      <label className="inline-flex items-center gap-1 text-[#78716C] dark:text-[#A8A29E]">
                         <span>Reps</span>
                         <input
                           value={slot.reps}
                           onChange={(e) => void handleUpdateSlot(idx, { reps: e.target.value })}
-                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                          className="w-20 min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono text-[#1C1917] dark:text-[#FAFAF9] md-compact"
                         />
                       </label>
-                      <label className="inline-flex items-center gap-1 text-[#6B7280] dark:text-[#94A3B8]">
+                      <label className="inline-flex items-center gap-1 text-[#78716C] dark:text-[#A8A29E]">
                         <span>{weightUnit}</span>
                         <input
                           type="number"
@@ -1227,11 +1227,11 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             const asKg = weightUnit === 'lb' ? lbToKg(rawVal) : rawVal;
                             void handleUpdateSlot(idx, { weightKg: asKg });
                           }}
-                          className="w-20 min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-[#111827] dark:text-[#F1F5F9] md-compact"
+                          className="w-20 min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono text-[#1C1917] dark:text-[#FAFAF9] md-compact"
                         />
                       </label>
                       {ex.substitutions.length > 0 && (
-                        <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] ml-auto">
+                        <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E] ml-auto">
                           Swaps:{' '}
                           {ex.substitutions
                             .slice(0, 2)
@@ -1248,22 +1248,22 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           </section>
 
           {/* Recent Workout Logs (multi-session per day supported) */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
+          <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-2">
-                <History className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+              <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-2">
+                <History className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" />
                 <span>Recent Workout Logs</span>
               </h2>
-              <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 {workoutLogs.length} total logged · Drives calendar check marks
               </span>
             </div>
             {recentWorkouts.length === 0 ? (
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 No sessions logged yet. Tap Start Workout above to log sets, track PRs, and mark today’s calendar.
               </p>
             ) : (
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
                 {recentWorkouts.map((log) => {
                   const totalCompletedSets = log.exercises.reduce((sum, e) => sum + e.completedSets, 0);
                   const prCount = log.exercises.filter((e) => e.prHit).length;
@@ -1271,10 +1271,10 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     <div key={log.id} className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3 text-xs">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                          <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                             {log.focusTitle}
                           </span>
-                          <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                          <span className="font-mono text-[#78716C] dark:text-[#A8A29E]">
                             {log.dateLocal} (#{log.sessionIndex})
                           </span>
                           {prCount > 0 && (
@@ -1283,18 +1283,18 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             </span>
                           )}
                         </div>
-                        <div className="text-[#4B5563] dark:text-[#94A3B8]">
+                        <div className="text-[#57534E] dark:text-[#A8A29E]">
                           {log.exercises.length} exercises · {totalCompletedSets} sets completed
                           {log.durationMinutes ? ` · ${log.durationMinutes} min` : ''}
                         </div>
                         {log.notes && (
-                          <div className="text-[#6B7280] dark:text-[#94A3B8]">{log.notes}</div>
+                          <div className="text-[#78716C] dark:text-[#A8A29E]">{log.notes}</div>
                         )}
                       </div>
                       <button
                         type="button"
                         onClick={() => void deleteWorkoutLog(log.id)}
-                        className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C]"
+                        className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center text-[#78716C] dark:text-[#A8A29E] hover:text-[#B91C1C]"
                         aria-label={`Delete workout ${log.id}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1312,10 +1312,10 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
       {subtab === 'mess' && (
         <div className="space-y-4">
           {/* Mess Controls: 1–4 Week Rotation, Dietary Filter, Photo/PDF Import, Hydration/Protein Bar */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+          <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 text-xs">
-                <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
+                <label className="inline-flex items-center gap-1.5 text-[#57534E] dark:text-[#A8A29E]">
                   <span>Rotation:</span>
                   <select
                     aria-label="Mess menu rotation weeks"
@@ -1325,7 +1325,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                       setMessWeekIdx(0);
                       void saveMessSchedule({ ...messSchedule, cycleWeeks: cw });
                     }}
-                    className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 md-compact"
+                    className="min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 md-compact"
                   >
                     <option value={1}>1-week menu</option>
                     <option value={2}>2-week rotating</option>
@@ -1334,7 +1334,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   </select>
                 </label>
 
-                <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
+                <label className="inline-flex items-center gap-1.5 text-[#57534E] dark:text-[#A8A29E]">
                   <span>Cycle start:</span>
                   <input
                     type="date"
@@ -1344,11 +1344,11 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         void saveMessSchedule({ ...messSchedule, cycleStartDate: e.target.value });
                       }
                     }}
-                    className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-xs md-compact"
+                    className="min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 font-mono text-xs md-compact"
                   />
                 </label>
 
-                <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
+                <label className="inline-flex items-center gap-1.5 text-[#57534E] dark:text-[#A8A29E]">
                   <span>Diet:</span>
                   <select
                     aria-label="Dietary filter"
@@ -1356,7 +1356,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     onChange={(e) =>
                       void updateProfile({ messDietaryFilter: e.target.value as MessDietaryFilter })
                     }
-                    className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 md-compact"
+                    className="min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 md-compact"
                   >
                     <option value="all">All dishes</option>
                     <option value="veg">Veg only</option>
@@ -1366,7 +1366,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 </label>
 
                 {messSchedule.cycleWeeks > 1 && (
-                  <div className="inline-flex gap-1 p-0.5 rounded-lg bg-[#ECEFF5] dark:bg-[#0D0F14]">
+                  <div className="inline-flex gap-1 p-0.5 rounded-lg bg-[#ECE9E2] dark:bg-[#131110]">
                     {Array.from({ length: Math.max(1, Math.min(4, messSchedule.cycleWeeks)) }, (_, w) => (
                       <button
                         key={w}
@@ -1374,8 +1374,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         onClick={() => setMessWeekIdx(w)}
                         className={`min-h-[32px] px-2.5 rounded-md font-medium ${
                           messWeekIdx === w
-                            ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                            : 'text-[#6B7280]'
+                            ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9]'
+                            : 'text-[#78716C]'
                         }`}
                       >
                         Week {w + 1}
@@ -1385,7 +1385,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 )}
               </div>
 
-              <label className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 cursor-pointer">
+              <label className="min-h-[44px] px-3.5 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] inline-flex items-center gap-1.5 cursor-pointer">
                 {messImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 text-[#15803D]" />}
                 <span>Import Mess Photo / PDF</span>
                 <input
@@ -1403,14 +1403,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
             </div>
 
             {/* Favorite Dishes Quick Bar */}
-            <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] space-y-2 text-xs">
+            <div className="pt-3 border-t border-[#E5E1D8] dark:border-[#2E2A25] space-y-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-[#4B5563] dark:text-[#94A3B8]">Favorite dishes (★ highlighted):</span>
+                <span className="font-medium text-[#57534E] dark:text-[#A8A29E]">Favorite dishes (★ highlighted):</span>
                 <input
                   value={favoriteDishInput}
                   onChange={(e) => setFavoriteDishInput(e.target.value)}
                   placeholder="e.g. Paneer, Dosa, Biryani"
-                  className="min-h-[36px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 text-xs md-compact"
+                  className="min-h-[36px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2.5 text-xs md-compact"
                 />
                 <button
                   type="button"
@@ -1422,7 +1422,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     }
                     setFavoriteDishInput('');
                   }}
-                  className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium"
+                  className="min-h-[36px] px-3 rounded-lg bg-[#0F766E] text-white font-medium"
                 >
                   Add Favorite
                 </button>
@@ -1453,8 +1453,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
             </div>
 
             {/* Today's Hydration & Protein Quick Bar */}
-            <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="font-mono text-[#111827] dark:text-[#F1F5F9]">
+            <div className="pt-3 border-t border-[#E5E1D8] dark:border-[#2E2A25] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="font-mono text-[#1C1917] dark:text-[#FAFAF9]">
                 Today: <span className="font-bold">{(todayMetric?.waterLiters ?? 0).toFixed(2)} L</span> water ·{' '}
                 <span className="font-bold">{todayMetric?.proteinGrams ?? 0} g</span> protein
               </div>
@@ -1465,9 +1465,9 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     const next = Math.round(((todayMetric?.waterLiters ?? 0) + 0.25) * 100) / 100;
                     await saveDailyMetric({ dateLocal: todayParts.dateLocal, waterLiters: next, source: 'manual' });
                   }}
-                  className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-medium inline-flex items-center gap-1"
+                  className="min-h-[36px] px-3 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] font-medium inline-flex items-center gap-1"
                 >
-                  <Droplets className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <Droplets className="w-3.5 h-3.5 text-[#0F766E]" />
                   <span>+250ml</span>
                 </button>
                 <button
@@ -1476,7 +1476,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     const next = (todayMetric?.proteinGrams ?? 0) + 20;
                     await saveDailyMetric({ dateLocal: todayParts.dateLocal, proteinGrams: next, source: 'manual' });
                   }}
-                  className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] font-medium"
+                  className="min-h-[36px] px-3 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] font-medium"
                 >
                   +20g Protein
                 </button>
@@ -1488,14 +1488,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           {messImportDraft && (
             <section
               data-testid="mess-import-review-sheet"
-              className="rounded-2xl bg-white dark:bg-[#161922] border-2 border-[#2563EB] p-5 space-y-4"
+              className="rounded-2xl bg-white dark:bg-[#1C1917] border-2 border-[#0F766E] p-5 space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <h2 className="text-base font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     Review Imported Mess Menu ({messImportDraft.rows.length} meal{messImportDraft.rows.length === 1 ? '' : 's'})
                   </h2>
-                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                     Nothing has been saved yet. Check any flagged low-confidence rows and confirm to merge into your menu.
                   </p>
                 </div>
@@ -1503,7 +1503,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => setMessImportDraft(null)}
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]"
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
                   >
                     Cancel
                   </button>
@@ -1517,15 +1517,15 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   </button>
                 </div>
               </div>
-              <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] max-h-[420px] overflow-y-auto">
+              <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] max-h-[420px] overflow-y-auto">
                 {messImportDraft.rows.map((row, rIdx) => (
                   <div key={`${row.weekIndex}_${row.dayOfWeek}_${row.type}_${rIdx}`} className="py-3 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                        <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                           Week {row.weekIndex + 1} · {DAY_LABELS[row.dayOfWeek]} · {row.type}
                         </span>
-                        <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                        <span className="font-mono text-[#78716C] dark:text-[#A8A29E]">
                           {row.startLocal}–{row.endLocal}
                         </span>
                         {row.confidence === 'low' && (
@@ -1567,7 +1567,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             : null
                         );
                       }}
-                      className="w-full min-h-[38px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs md-compact"
+                      className="w-full min-h-[38px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-xs md-compact"
                     />
                   </div>
                 ))}
@@ -1576,7 +1576,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           )}
 
           {/* 4 Meal Cards for Selected Day */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+          <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
             {dayMeals.map((meal) => {
               const isSkippedToday = selectedDow === todayParts.weekday && todaySkippedMeals.includes(meal.type);
               const filteredItems = meal.items.filter((d) => dishMatchesDietaryFilter(d, messDietaryFilter));
@@ -1586,10 +1586,10 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 <div key={meal.type} className={`p-4 space-y-2.5 ${isSkippedToday ? 'opacity-65' : ''}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <h3 className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] ${isSkippedToday ? 'line-through' : ''}`}>
+                      <h3 className={`text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] ${isSkippedToday ? 'line-through' : ''}`}>
                         {meal.type}
                       </h3>
-                      <span className="font-mono text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      <span className="font-mono text-xs text-[#78716C] dark:text-[#A8A29E]">
                         {formatTimeDisplay(meal.startLocal)} – {formatTimeDisplay(meal.endLocal)}
                       </span>
                     </div>
@@ -1602,7 +1602,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                           className={`min-h-[44px] px-2.5 rounded-lg border text-xs font-medium ${
                             isSkippedToday
                               ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#F59E0B]/40 text-[#B45309] dark:text-[#FBBF24]'
-                              : 'border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]'
+                              : 'border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E]'
                           }`}
                         >
                           {isSkippedToday ? 'Skipped Today (Undo)' : 'Skip Today'}
@@ -1613,20 +1613,20 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         aria-label={`${meal.type} start time`}
                         value={meal.startLocal}
                         onChange={(e) => void updateMeal(meal.type, { startLocal: e.target.value })}
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
+                        className="rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 py-1 text-xs md-compact"
                       />
                       <input
                         type="time"
                         aria-label={`${meal.type} end time`}
                         value={meal.endLocal}
                         onChange={(e) => void updateMeal(meal.type, { endLocal: e.target.value })}
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 text-xs md-compact"
+                        className="rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2 py-1 text-xs md-compact"
                       />
                       {hasGoogleToken && (
                         <button
                           type="button"
                           onClick={() => handleScheduleMealAlert(meal)}
-                          className="min-h-[44px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1"
+                          className="min-h-[44px] px-2.5 rounded-lg border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium inline-flex items-center gap-1"
                           title="Create recurring native alert on Cadence Google Calendar"
                         >
                           <Bell className="w-3.5 h-3.5 text-[#15803D]" />
@@ -1646,10 +1646,10 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                       })
                     }
                     placeholder="Comma-separated dishes (e.g. Poha, Boiled Eggs, Chai)"
-                    className="w-full min-h-[40px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm md-compact"
+                    className="w-full min-h-[40px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-sm md-compact"
                   />
                   {meal.items.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
                       {filteredItems.map((dish, dIdx) => {
                         const fav = isFavoriteDish(dish, messFavoriteDishes);
                         return (
@@ -1663,7 +1663,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         );
                       })}
                       {hiddenDietCount > 0 && (
-                        <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                        <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                           ({hiddenDietCount} hidden by {messDietaryFilter} filter)
                         </span>
                       )}
@@ -1675,8 +1675,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           </section>
 
           {/* Mess Off-Dates Manager (W4) */}
-          <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+          <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
               Mess Closed / Off-Dates (vacation or maintenance days)
             </h2>
             <div className="flex flex-wrap gap-2">
@@ -1684,7 +1684,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 type="date"
                 value={offDateInput}
                 onChange={(e) => setOffDateInput(e.target.value)}
-                className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                className="min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3"
               />
               <button
                 type="button"
@@ -1698,7 +1698,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   }
                   setOffDateInput('');
                 }}
-                className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium"
+                className="min-h-[44px] px-4 rounded-xl bg-[#0F766E] text-white text-xs font-medium"
               >
                 Add Off-Date
               </button>
@@ -1708,7 +1708,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 {messSchedule.offDates.map((d) => (
                   <span
                     key={d}
-                    className="inline-flex items-center gap-1.5 font-mono text-[#4B5563] dark:text-[#94A3B8] border border-[#E4E7EF] dark:border-[#262B38] rounded-lg px-2.5 py-1"
+                    className="inline-flex items-center gap-1.5 font-mono text-[#57534E] dark:text-[#A8A29E] border border-[#E5E1D8] dark:border-[#2E2A25] rounded-lg px-2.5 py-1"
                   >
                     <span>{d}</span>
                     <button
@@ -1739,26 +1739,26 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between">
+          <div className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E5E1D8] dark:border-[#2E2A25] flex items-center justify-between">
               <div>
-                <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <h2 className="text-base font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                   Curated Exercise Library (50 Offline)
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                   Tap any movement to add to {activeWorkout ? 'your active workout' : `${DAY_LABELS[selectedDow]}’s split`}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowExercisePicker(false)}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563]"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="px-5 py-2.5 border-b border-[#E4E7EF] dark:border-[#262B38] flex gap-1.5 overflow-x-auto">
+            <div className="px-5 py-2.5 border-b border-[#E5E1D8] dark:border-[#2E2A25] flex gap-1.5 overflow-x-auto">
               {['All', 'Chest', 'Back', 'Shoulders', 'Legs', 'Arms', 'Core', 'Conditioning'].map((mg) => (
                 <button
                   key={mg}
@@ -1766,8 +1766,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   onClick={() => setMuscleFilter(mg)}
                   className={`min-h-[34px] px-3 rounded-lg text-xs font-medium shrink-0 ${
                     muscleFilter === mg
-                      ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#4B5563] dark:text-[#94A3B8]'
+                      ? 'bg-[#0F766E] text-white'
+                      : 'bg-[#F5F3EE] dark:bg-[#131110] text-[#57534E] dark:text-[#A8A29E]'
                   }`}
                 >
                   {mg}
@@ -1775,22 +1775,22 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
               ))}
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#E4E7EF] dark:divide-[#262B38] pb-safe">
+            <div className="flex-1 overflow-y-auto divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] pb-safe">
               {CURATED_EXERCISES.filter((e) => muscleFilter === 'All' || e.muscleGroup === muscleFilter).map((ex) => (
                 <button
                   key={ex.id}
                   type="button"
                   onClick={() => void handleAddExercise(ex.id)}
-                  className="w-full text-left px-5 py-3 hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] flex items-start justify-between gap-3"
+                  className="w-full text-left px-5 py-3 hover:bg-[#F5F3EE] dark:hover:bg-[#292524] flex items-start justify-between gap-3"
                 >
                   <div className="space-y-0.5">
-                    <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">{ex.name}</div>
-                    <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <div className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">{ex.name}</div>
+                    <div className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                       {ex.primaryMuscles.join(', ')} · {ex.equipment} · {ex.defaultSets}×{ex.defaultReps} · {ex.level}
                     </div>
-                    <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8]">{ex.formCue}</div>
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">{ex.formCue}</div>
                   </div>
-                  <Plus className="w-4 h-4 text-[#2563EB] shrink-0 mt-1" />
+                  <Plus className="w-4 h-4 text-[#0F766E] shrink-0 mt-1" />
                 </button>
               ))}
             </div>

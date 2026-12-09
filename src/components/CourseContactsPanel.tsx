@@ -160,7 +160,7 @@ export const CourseContactsPanel: React.FC = () => {
                               target="_blank"
                               rel="noopener noreferrer"
                               data-testid="office-room-maps-link"
-                              className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-semibold min-h-[44px] px-2"
+                              className="inline-flex items-center gap-1 text-teal-600 dark:text-teal-400 font-semibold min-h-[44px] px-2"
                             >
                               <MapPin className="w-3.5 h-3.5" />
                               Open in Maps
@@ -181,7 +181,7 @@ export const CourseContactsPanel: React.FC = () => {
                     <a
                       href={mailto}
                       data-testid="course-mailto-link"
-                      className="min-h-[44px] px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                      className="min-h-[44px] px-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                       <Mail className="w-4 h-4" />
                       Email Professor

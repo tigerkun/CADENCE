@@ -62,7 +62,7 @@ describe('M1c: Calendar Grid, Term Months & Day Bundle Aggregation', () => {
         id: 'c_cs301',
         code: 'CS301',
         name: 'Algorithms',
-        color: '#2563EB',
+        color: '#0F766E',
         scheduleBlocksById: {
           b_wed: { blockId: 'b_wed', dayOfWeek: 3, startLocal: '10:00', endLocal: '11:00' },
         },

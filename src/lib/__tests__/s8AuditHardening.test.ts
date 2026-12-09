@@ -203,7 +203,7 @@ describe('S8b Fix 3 (DEF-02 & DEF-03 — P1): Backup Round-Trip + Firestore Sync
       name: `Course ${i}`,
       professor: `Prof ${i}`,
       location: `LH-${101 + i}`,
-      color: '#2563EB',
+      color: '#0F766E',
       scheduleBlocksById: {
         b1: { blockId: 'b1', dayOfWeek: (i % 5) + 1, startLocal: '09:00', endLocal: '10:00', type: 'lecture' as const },
       },
@@ -314,7 +314,7 @@ describe('S8b Fix 4 (DEF-05 & DEF-08 — P1/P2): Attendance Term Bounds & ErrorB
       name: 'Algorithms',
       professor: 'Prof A',
       location: 'LH-1',
-      color: '#2563EB',
+      color: '#0F766E',
       scheduleBlocksById: {
         b1: { blockId: 'b1', dayOfWeek: 1, startLocal: '09:00', endLocal: '10:00', type: 'lecture' as const },
       },

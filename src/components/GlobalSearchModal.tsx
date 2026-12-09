@@ -150,11 +150,11 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg mt-4 rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] shadow-2xl overflow-hidden"
+        className="w-full max-w-lg mt-4 rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
-        <div className="px-4 py-3 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between gap-2">
+        <div className="px-4 py-3 border-b border-[#E5E1D8] dark:border-[#2E2A25] flex items-center justify-between gap-2">
           <div className="grid grid-cols-2 gap-1.5 flex-1">
             <button
               type="button"
@@ -163,7 +163,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
               className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
                 mode === 'search'
                   ? 'cadence-accent-bg'
-                  : 'bg-[#F6F7FA] dark:bg-[#1E222E] text-[#4B5563] dark:text-[#CBD5E1]'
+                  : 'bg-[#F5F3EE] dark:bg-[#292524] text-[#57534E] dark:text-[#D6D3D1]'
               }`}
             >
               <Search className="w-4 h-4" />
@@ -176,7 +176,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
               className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
                 mode === 'quick_add'
                   ? 'cadence-accent-bg'
-                  : 'bg-[#F6F7FA] dark:bg-[#1E222E] text-[#4B5563] dark:text-[#CBD5E1]'
+                  : 'bg-[#F5F3EE] dark:bg-[#292524] text-[#57534E] dark:text-[#D6D3D1]'
               }`}
             >
               <PlusCircle className="w-4 h-4" />
@@ -187,7 +187,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
             type="button"
             onClick={onClose}
             aria-label="Close search and quick add"
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E] hover:bg-[#F5F3EE] dark:hover:bg-[#292524]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -203,7 +203,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search courses, tasks, exams, payments, mess, notes…"
-              className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3.5 text-base"
+              className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-[#F5F3EE] dark:bg-[#131110] px-3.5 text-base"
             />
 
             {!query.trim() ? (
@@ -211,14 +211,14 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                 {uiPrefs.recentSearches.length > 0 ? (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8] inline-flex items-center gap-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#78716C] dark:text-[#A8A29E] inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />
                         Recent Searches
                       </span>
                       <button
                         type="button"
                         onClick={() => void updateUiPrefs({ recentSearches: [] })}
-                        className="min-h-[36px] px-2 text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]"
+                        className="min-h-[36px] px-2 text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]"
                       >
                         Clear
                       </button>
@@ -229,7 +229,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                           key={item}
                           type="button"
                           onClick={() => setQuery(item)}
-                          className="min-h-[40px] px-3 rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] text-xs font-medium"
+                          className="min-h-[40px] px-3 rounded-xl bg-[#F5F3EE] dark:bg-[#292524] text-xs font-medium"
                         >
                           {item}
                         </button>
@@ -237,32 +237,32 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] py-3 text-center">
+                  <p className="text-xs text-[#78716C] dark:text-[#A8A29E] py-3 text-center">
                     100% local &amp; instant search across all your classes, assignments, payments, splits, mess menus, and notes.
                   </p>
                 )}
               </div>
             ) : searchResults.length === 0 ? (
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] py-6 text-center">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E] py-6 text-center">
                 No local matches for &ldquo;{query.trim()}&rdquo;. Switch to Quick Add to create a task or expense.
               </p>
             ) : (
-              <ul className="max-h-80 overflow-y-auto divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#E4E7EF] dark:border-[#262B38]">
+              <ul className="max-h-80 overflow-y-auto divide-y divide-[#E5E1D8] dark:divide-[#2E2A25] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25]">
                 {searchResults.map((res) => (
                   <li key={`${res.kind}-${res.id}`}>
                     <button
                       type="button"
                       data-testid={`search-result-${res.kind}`}
                       onClick={() => void handleOpenResult(res)}
-                      className="w-full min-h-[48px] px-3.5 py-2.5 text-left hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] flex items-center justify-between gap-2"
+                      className="w-full min-h-[48px] px-3.5 py-2.5 text-left hover:bg-[#F5F3EE] dark:hover:bg-[#292524] flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-semibold truncate">{res.title}</div>
-                        <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                        <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E] truncate">
                           {res.subtitle}
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-[#F6F7FA] dark:bg-[#1E222E] text-[#4B5563] dark:text-[#CBD5E1] shrink-0">
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-[#F5F3EE] dark:bg-[#292524] text-[#57534E] dark:text-[#D6D3D1] shrink-0">
                         {res.kind.replace('_', ' ')}
                       </span>
                     </button>
@@ -289,16 +289,16 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                 }
               }}
               placeholder='e.g. "CS201 Quiz tomorrow 5pm 15%" or "paid 150 canteen"'
-              className="w-full min-h-[44px] rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3.5 text-base"
+              className="w-full min-h-[44px] rounded-xl border border-[#D9D4CB] dark:border-[#44403C] bg-[#F5F3EE] dark:bg-[#131110] px-3.5 text-base"
             />
-            <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+            <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
               Pure local parser (zero AI calls). Supports relative deadlines like &ldquo;tomorrow 5pm&rdquo;, &ldquo;next Friday&rdquo;, &ldquo;before next class&rdquo;, or expenses like &ldquo;paid 150 canteen cash&rdquo;.
             </p>
 
             {parsedQuickAdd ? (
               <div
                 data-testid="quick-add-preview"
-                className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#1E222E] p-3.5 space-y-2.5 text-xs"
+                className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#292524] p-3.5 space-y-2.5 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold inline-flex items-center gap-1.5">
@@ -308,13 +308,13 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                 </div>
 
                 {parsedQuickAdd.kind === 'payment' ? (
-                  <div className="space-y-1 text-[#374151] dark:text-[#CBD5E1]">
+                  <div className="space-y-1 text-[#44403C] dark:text-[#D6D3D1]">
                     <div>Amount: <span className="font-semibold font-mono">{formatInr(parsedQuickAdd.amount)}</span></div>
                     <div>Merchant: <span className="font-semibold">{parsedQuickAdd.merchant}</span></div>
                     <div>Category: {parsedQuickAdd.category} · Method: {parsedQuickAdd.paymentMethod}</div>
                   </div>
                 ) : (
-                  <div className="space-y-1 text-[#374151] dark:text-[#CBD5E1]">
+                  <div className="space-y-1 text-[#44403C] dark:text-[#D6D3D1]">
                     <div>Title: <span className="font-semibold">{parsedQuickAdd.title}</span></div>
                     {parsedQuickAdd.courseLabel && <div>Course: {parsedQuickAdd.courseLabel}</div>}
                     <div>
@@ -347,7 +347,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                 </button>
               </div>
             ) : (
-              <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] p-3 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#292524] p-3 text-xs text-[#78716C] dark:text-[#A8A29E]">
                 Type a task or expense above to preview and save in one tap.
               </div>
             )}

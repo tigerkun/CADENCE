@@ -674,21 +674,21 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
       aria-modal="true"
       aria-labelledby="voice-capture-title"
     >
-      <div className="w-full sm:max-w-xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
+      <div className="w-full sm:max-w-xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden">
         {/* Header with in-app close button (B8) */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38]">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#E5E1D8] dark:border-[#2E2A25]">
           <div>
-            <h2 id="voice-capture-title" className="text-lg font-semibold text-[#111827] dark:text-[#F1F5F9]">
+            <h2 id="voice-capture-title" className="text-lg font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
               Voice-to-Task Capture
             </h2>
-            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
               Dictate assignments right after class · Extracts title, subject & deadline
             </p>
           </div>
           <button
             type="button"
             onClick={() => void handleDiscard()}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
             aria-label="Close voice capture"
           >
             <X className="w-5 h-5" />
@@ -698,7 +698,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {openedInBrowserViaShortcut && (
-            <div className="rounded-xl bg-[#EFF6FF] dark:bg-[#172554]/50 border border-[#2563EB]/30 px-3.5 py-2.5 text-xs text-[#1E3A8A] dark:text-[#BFDBFE] flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl bg-[#F0FDFA] dark:bg-[#134E4A]/50 border border-[#0F766E]/30 px-3.5 py-2.5 text-xs text-[#134E4A] dark:text-[#BFDBFE] flex flex-wrap items-center justify-between gap-2">
               <span>
                 {user
                   ? 'Opened in browser via Shortcut · Signed in, so saved tasks sync automatically to your installed Cadence app.'
@@ -709,7 +709,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   type="button"
                   disabled={isSigningIn}
                   onClick={() => void signInWithGoogle()}
-                  className="min-h-[34px] px-3 rounded-lg bg-[#2563EB] text-white font-medium hover:bg-[#1D4ED8] shrink-0"
+                  className="min-h-[34px] px-3 rounded-lg bg-[#0F766E] text-white font-medium hover:bg-[#115E59] shrink-0"
                 >
                   {isSigningIn ? 'Signing in…' : 'Sign in'}
                 </button>
@@ -730,7 +730,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="voice-course-select"
-                  className="block text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]"
+                  className="block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
                 >
                   Class context (optional — or mention the subject while speaking)
                 </label>
@@ -738,7 +738,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   id="voice-course-select"
                   value={selectedCourseId}
                   onChange={(e) => setSelectedCourseId(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                 >
                   <option value="">Auto-detect from speech (asks if unclear)</option>
                   {courses.map((c) => (
@@ -750,14 +750,14 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
               </div>
 
               {/* Mode toggle: Voice vs Type Instead vs Command */}
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#0D0F14]">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#ECE9E2] dark:bg-[#131110]">
                 <button
                   type="button"
                   onClick={() => setMode('voice')}
                   className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     mode === 'voice'
-                      ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
-                      : 'text-[#4B5563] dark:text-[#94A3B8]'
+                      ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9] shadow-xs'
+                      : 'text-[#57534E] dark:text-[#A8A29E]'
                   }`}
                 >
                   <Mic className="w-4 h-4" />
@@ -768,8 +768,8 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   onClick={() => setMode('type')}
                   className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     mode === 'type'
-                      ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
-                      : 'text-[#4B5563] dark:text-[#94A3B8]'
+                      ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9] shadow-xs'
+                      : 'text-[#57534E] dark:text-[#A8A29E]'
                   }`}
                 >
                   <Keyboard className="w-4 h-4" />
@@ -781,8 +781,8 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   onClick={() => setMode('command')}
                   className={`min-h-[44px] rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     mode === 'command'
-                      ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9] shadow-xs'
-                      : 'text-[#4B5563] dark:text-[#94A3B8]'
+                      ? 'bg-white dark:bg-[#292524] text-[#1C1917] dark:text-[#FAFAF9] shadow-xs'
+                      : 'text-[#57534E] dark:text-[#A8A29E]'
                   }`}
                 >
                   <span>Command</span>
@@ -790,14 +790,14 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
               </div>
 
               {mode === 'voice' ? (
-                <div className="rounded-2xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-6 flex flex-col items-center text-center space-y-4">
+                <div className="rounded-2xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-6 flex flex-col items-center text-center space-y-4">
                   <button
                     type="button"
                     onClick={() => (isRecording ? stopRecording() : void startRecording())}
                     className={`w-20 h-20 rounded-full flex items-center justify-center text-white shadow-md transition-transform active:scale-95 ${
                       isRecording
                         ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
-                        : 'bg-[#2563EB] hover:bg-[#1D4ED8]'
+                        : 'bg-[#0F766E] hover:bg-[#115E59]'
                     }`}
                     aria-label={isRecording ? 'Stop recording' : 'Start voice recording'}
                   >
@@ -805,15 +805,15 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   </button>
 
                   <div className="space-y-1">
-                    <div className="font-mono text-2xl font-semibold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                    <div className="font-mono text-2xl font-semibold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
                       {String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:
                       {String(elapsedSec % 60).padStart(2, '0')}
-                      <span className="text-xs font-normal text-[#6B7280] dark:text-[#94A3B8]">
+                      <span className="text-xs font-normal text-[#78716C] dark:text-[#A8A29E]">
                         {' '}
                         / 01:30
                       </span>
                     </div>
-                    <p className="text-sm text-[#4B5563] dark:text-[#94A3B8]">
+                    <p className="text-sm text-[#57534E] dark:text-[#A8A29E]">
                       {isRecording
                         ? 'Listening… tap Stop when done. Keep screen unlocked while recording.'
                         : 'Tap to dictate: e.g. "Submit CS301 lab report next Tuesday before lab, worth 15%"'}
@@ -822,9 +822,9 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
 
                   {/* Real live audio input meter */}
                   {isRecording && (
-                    <div className="w-full max-w-xs h-2 rounded-full bg-[#E4E7EF] dark:bg-[#262B38] overflow-hidden">
+                    <div className="w-full max-w-xs h-2 rounded-full bg-[#E5E1D8] dark:bg-[#2E2A25] overflow-hidden">
                       <div
-                        className="h-full bg-[#2563EB] dark:bg-[#3B82F6] transition-all duration-75"
+                        className="h-full bg-[#0F766E] dark:bg-[#14B8A6] transition-all duration-75"
                         style={{ width: `${Math.max(8, audioLevel)}%` }}
                       />
                     </div>
@@ -837,7 +837,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   )}
 
                   {pendingQueueCount > 0 && (
-                    <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                    <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
                       {pendingQueueCount} offline voice recording{pendingQueueCount > 1 ? 's' : ''} queued in Tasks.
                     </p>
                   )}
@@ -849,12 +849,12 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                     value={typedText}
                     onChange={(e) => setTypedText(e.target.value)}
                     placeholder='e.g. "Algorithms problem set 4 due next Tuesday at 5pm, 15% weight, high effort" or "OS midsem quiz Friday 10 AM in LH-102"'
-                    className="w-full rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 text-[#111827] dark:text-[#F1F5F9] placeholder:text-[#6B7280]"
+                    className="w-full rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3 text-[#1C1917] dark:text-[#FAFAF9] placeholder:text-[#78716C]"
                   />
                   <button
                     type="submit"
                     disabled={!typedText.trim()}
-                    className="w-full min-h-[44px] rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] disabled:opacity-50"
+                    className="w-full min-h-[44px] rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] disabled:opacity-50"
                   >
                     Extract Tasks & Deadlines
                   </button>
@@ -868,13 +868,13 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                       value={commandText}
                       onChange={(e) => setCommandText(e.target.value)}
                       placeholder='Ask or act: e.g. "What is my next class?", "Log bench press 8 reps at 60 kg", "Update Lab Report weight to 20%"'
-                      className="w-full rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 text-[#111827] dark:text-[#F1F5F9] placeholder:text-[#6B7280]"
+                      className="w-full rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3 text-[#1C1917] dark:text-[#FAFAF9] placeholder:text-[#78716C]"
                     />
                     <button
                       type="submit"
                       disabled={commandBusy || !commandText.trim()}
                       data-testid="voice-command-submit"
-                      className="w-full min-h-[44px] rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                      className="w-full min-h-[44px] rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] disabled:opacity-50 inline-flex items-center justify-center gap-2"
                     >
                       {commandBusy && <Loader2 className="w-4 h-4 animate-spin" />}
                       <span>{commandBusy ? 'Running command…' : 'Run Cadence Command'}</span>
@@ -885,9 +885,9 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   {commandResult?.status === 'needs_disambiguation' && (
                     <div
                       data-testid="voice-disambiguation-box"
-                      className="rounded-2xl border border-[#2563EB]/30 bg-[#EFF6FF] dark:bg-[#172554]/40 p-4 space-y-3"
+                      className="rounded-2xl border border-[#0F766E]/30 bg-[#F0FDFA] dark:bg-[#134E4A]/40 p-4 space-y-3"
                     >
-                      <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+                      <p className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                         {commandResult.disambiguation.prompt}
                       </p>
                       <div className="flex flex-wrap gap-2">
@@ -908,11 +908,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                 });
                               }
                             }}
-                            className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#161922] border border-[#2563EB]/40 text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] hover:bg-[#DBEAFE] dark:hover:bg-[#1E3A8A]/50 text-left"
+                            className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#1C1917] border border-[#0F766E]/40 text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#DBEAFE] dark:hover:bg-[#134E4A]/50 text-left"
                           >
                             <div>{opt.label}</div>
                             {opt.sublabel && (
-                              <div className="text-[11px] font-normal text-[#6B7280] dark:text-[#94A3B8]">
+                              <div className="text-[11px] font-normal text-[#78716C] dark:text-[#A8A29E]">
                                 {opt.sublabel}
                               </div>
                             )}
@@ -951,21 +951,21 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                         <div
                           key={`${card.queryName}_${i}`}
                           data-testid="voice-answer-card"
-                          className="rounded-2xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-2"
+                          className="rounded-2xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 space-y-2"
                         >
-                          <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                          <div className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                             {card.title}
                           </div>
-                          <p className="text-xs text-[#4B5563] dark:text-[#CBD5E1]">{card.headline}</p>
+                          <p className="text-xs text-[#57534E] dark:text-[#D6D3D1]">{card.headline}</p>
                           {card.subtitle && (
-                            <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{card.subtitle}</p>
+                            <p className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">{card.subtitle}</p>
                           )}
                           {card.rows.length > 0 && (
-                            <ul className="space-y-1 text-xs text-[#111827] dark:text-[#F1F5F9]">
+                            <ul className="space-y-1 text-xs text-[#1C1917] dark:text-[#FAFAF9]">
                               {card.rows.map((row, idx) => (
                                 <li key={idx} className="flex justify-between gap-2">
                                   <span>{row.label}</span>
-                                  <span className="font-mono text-[#6B7280] dark:text-[#94A3B8] text-right">
+                                  <span className="font-mono text-[#78716C] dark:text-[#A8A29E] text-right">
                                     {row.value}
                                     {row.sublabel ? ` · ${row.sublabel}` : ''}
                                   </span>
@@ -986,7 +986,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                             <button
                               type="button"
                               onClick={() => void undoLastAction()}
-                              className="min-h-[44px] px-3 rounded-lg bg-white dark:bg-[#161922] text-[#111827] dark:text-[#F1F5F9] font-semibold border border-[#15803D]/30 shrink-0"
+                              className="min-h-[44px] px-3 rounded-lg bg-white dark:bg-[#1C1917] text-[#1C1917] dark:text-[#FAFAF9] font-semibold border border-[#15803D]/30 shrink-0"
                             >
                               Undo
                             </button>
@@ -1005,7 +1005,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   {latencySummary && latencySummary.count > 0 && (
                     <div
                       data-testid="voice-latency-stats"
-                      className="text-[11px] font-mono tabular-nums text-[#6B7280] dark:text-[#94A3B8] text-right"
+                      className="text-[11px] font-mono tabular-nums text-[#78716C] dark:text-[#A8A29E] text-right"
                     >
                       Local voice latency ({latencySummary.count}): p50 {latencySummary.p50Ms}ms · p95 {latencySummary.p95Ms}ms
                     </div>
@@ -1017,11 +1017,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
 
           {phase === 'extracting' && (
             <div className="py-12 flex flex-col items-center justify-center text-center space-y-3">
-              <Loader2 className="w-8 h-8 text-[#2563EB] dark:text-[#3B82F6] animate-spin" />
-              <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+              <Loader2 className="w-8 h-8 text-[#0F766E] dark:text-[#14B8A6] animate-spin" />
+              <p className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                 Transcribing & extracting tasks, subjects, and deadlines…
               </p>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 Single multimodal pass · Dates resolved deterministically in {profile.timeZone}
               </p>
             </div>
@@ -1030,11 +1030,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
           {phase === 'review' && (
             <div className="space-y-4">
               {transcript && (
-                <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 space-y-1">
-                  <div className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3 space-y-1">
+                  <div className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E]">
                     Captured Transcript
                   </div>
-                  <p className="text-sm text-[#111827] dark:text-[#F1F5F9] whitespace-pre-wrap">
+                  <p className="text-sm text-[#1C1917] dark:text-[#FAFAF9] whitespace-pre-wrap">
                     {transcript}
                   </p>
                 </div>
@@ -1049,10 +1049,10 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-xl bg-white dark:bg-[#1E222E] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-3"
+                      className="rounded-xl bg-white dark:bg-[#292524] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#4B5563] dark:text-[#94A3B8]">
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#57534E] dark:text-[#A8A29E]">
                           <input
                             type="checkbox"
                             checked={item.selected}
@@ -1061,14 +1061,14 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                 prev.map((x, i) => (i === idx ? { ...x, selected: e.target.checked } : x))
                               )
                             }
-                            className="w-4 h-4 accent-[#2563EB]"
+                            className="w-4 h-4 accent-[#0F766E]"
                           />
                           <span>{item.isExam ? 'Exam' : 'Assignment'} #{idx + 1}</span>
                         </label>
                         <button
                           type="button"
                           onClick={() => setReviewItems((prev) => prev.filter((_, i) => i !== idx))}
-                          className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C]"
+                          className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#78716C] hover:text-[#B91C1C]"
                           aria-label="Remove extracted item"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1084,13 +1084,13 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                             prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x))
                           )
                         }
-                        className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9] font-medium"
+                        className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9] font-medium"
                         placeholder="Assignment title"
                       />
 
                       {/* Which class? prompt + 1-tap disambiguation buttons when ambiguous */}
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-[#4B5563] dark:text-[#94A3B8]">
+                        <label className="block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
                           {item.needsSubjectConfirmation && !item.courseId ? (
                             <span className="text-[#B45309] dark:text-[#FBBF24]">
                               {item.ambiguousCourseIds.length >= 2
@@ -1148,10 +1148,10 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                               )
                             )
                           }
-                          className={`w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border px-3 text-[#111827] dark:text-[#F1F5F9] ${
+                          className={`w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border px-3 text-[#1C1917] dark:text-[#FAFAF9] ${
                             item.needsSubjectConfirmation && !item.courseId
                               ? 'border-[#B45309] dark:border-[#FBBF24]'
-                              : 'border-[#E4E7EF] dark:border-[#262B38]'
+                              : 'border-[#E5E1D8] dark:border-[#2E2A25]'
                           }`}
                         >
                           <option value="">General / Unassigned</option>
@@ -1166,7 +1166,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                       {/* Deadline Date & Time + L7 Past-Date Rejection Warning */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <label className="block text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                          <label className="block text-xs text-[#78716C] dark:text-[#A8A29E]">
                             Due Date
                           </label>
                           <input
@@ -1185,11 +1185,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                 )
                               );
                             }}
-                            className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                            className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="block text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                          <label className="block text-xs text-[#78716C] dark:text-[#A8A29E]">
                             Due Time (leave blank for 23:59)
                           </label>
                           <input
@@ -1211,7 +1211,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                 )
                               );
                             }}
-                            className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                            className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                           />
                         </div>
                       </div>
@@ -1224,7 +1224,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                       )}
 
                       {previewUtc && !item.rejectedPastError && (
-                        <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] flex items-center gap-1.5">
+                        <div className="text-xs text-[#57534E] dark:text-[#A8A29E] flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {formatUtcForDisplay(previewUtc, profile.timeZone, { hasDueTime: item.hasDueTime })}
@@ -1236,7 +1236,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                       {!item.isExam && (
                         <div className="grid grid-cols-2 gap-2.5">
                           <div className="space-y-1">
-                            <label className="block text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                            <label className="block text-xs text-[#78716C] dark:text-[#A8A29E]">
                               Weight % (optional, 0 allowed)
                             </label>
                             <input
@@ -1250,11 +1250,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                 )
                               }
                               placeholder="e.g. 15"
-                              className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                              className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="block text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                            <label className="block text-xs text-[#78716C] dark:text-[#A8A29E]">
                               Effort
                             </label>
                             <select
@@ -1266,7 +1266,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                   )
                                 )
                               }
-                              className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                              className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                             >
                               <option value="low">Low (6 pts)</option>
                               <option value="medium">Medium (13 pts)</option>
@@ -1277,9 +1277,9 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                       )}
 
                       {/* Reminder later that day + flag-gated Cadence Google Calendar alert */}
-                      <div className="pt-1 space-y-2 border-t border-[#E4E7EF]/70 dark:border-[#262B38]">
+                      <div className="pt-1 space-y-2 border-t border-[#E5E1D8]/70 dark:border-[#2E2A25]">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                          <label className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                             Reminder later today (optional, HH:mm)
                           </label>
                           <input
@@ -1302,11 +1302,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                 )
                               );
                             }}
-                            className="min-h-[38px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2.5 text-xs text-[#111827] dark:text-[#F1F5F9]"
+                            className="min-h-[38px] rounded-lg bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-2.5 text-xs text-[#1C1917] dark:text-[#FAFAF9]"
                           />
                         </div>
                         {(item.dateLocal || item.reminderTimeLocal) && (
-                          <label className="flex items-center gap-2.5 text-xs text-[#4B5563] dark:text-[#94A3B8] cursor-pointer">
+                          <label className="flex items-center gap-2.5 text-xs text-[#57534E] dark:text-[#A8A29E] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={item.addCalendarAlert}
@@ -1318,9 +1318,9 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                                   )
                                 )
                               }
-                              className="w-4 h-4 accent-[#2563EB]"
+                              className="w-4 h-4 accent-[#0F766E]"
                             />
-                            <Calendar className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                            <Calendar className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#5EEAD4]" />
                             <span>
                               {hasGoogleToken
                                 ? item.reminderTimeLocal
@@ -1341,11 +1341,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
 
         {/* Footer */}
         {phase === 'review' && (
-          <div className="px-5 py-3.5 border-t border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] pb-safe flex items-center justify-between gap-3">
+          <div className="px-5 py-3.5 border-t border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] pb-safe flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => void handleDiscard()}
-              className="min-h-[44px] px-4 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-sm font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-white dark:hover:bg-[#1E222E]"
+              className="min-h-[44px] px-4 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-sm font-medium text-[#57534E] dark:text-[#A8A29E] hover:bg-white dark:hover:bg-[#292524]"
             >
               Discard
             </button>
@@ -1353,7 +1353,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
               type="button"
               disabled={hasPastBlockers || reviewItems.every((i) => !i.selected)}
               onClick={() => void handleSaveSelected()}
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] disabled:opacity-50 inline-flex items-center gap-2"
+              className="min-h-[44px] px-5 rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] disabled:opacity-50 inline-flex items-center gap-2"
             >
               <Check className="w-4 h-4" />
               <span>Save to Cadence</span>
@@ -1362,7 +1362,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
         )}
 
         {phase === 'capture' && !isOnline && (
-          <div className="px-5 py-3 border-t border-[#E4E7EF] dark:border-[#262B38] text-xs text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-2 pb-safe">
+          <div className="px-5 py-3 border-t border-[#E5E1D8] dark:border-[#2E2A25] text-xs text-[#78716C] dark:text-[#A8A29E] flex items-center gap-2 pb-safe">
             <UploadCloud className="w-4 h-4 shrink-0" />
             <span>Offline voice recordings queue locally and are deleted immediately once saved.</span>
           </div>

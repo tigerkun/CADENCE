@@ -599,7 +599,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
   const cellHighlight = (flagged: boolean) =>
     flagged
       ? 'border-[#B45309] dark:border-[#FBBF24] bg-[#FEF3C7]/60 dark:bg-[#451A03]/40 text-[#B45309] dark:text-[#FBBF24]'
-      : 'border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#111827] dark:text-[#F1F5F9]';
+      : 'border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] text-[#1C1917] dark:text-[#FAFAF9]';
 
   return (
     <div
@@ -608,15 +608,15 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
       aria-modal="true"
       aria-labelledby="acad-import-title"
     >
-      <div className="w-full sm:max-w-3xl max-h-[94dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
+      <div className="w-full sm:max-w-3xl max-h-[94dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden">
         {/* Header with explicit Back / Close (B8) */}
-        <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-[#E4E7EF] dark:border-[#262B38]">
+        <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-[#E5E1D8] dark:border-[#2E2A25]">
           <div className="flex items-center gap-2 min-w-0">
             {step === 'review' && (
               <button
                 type="button"
                 onClick={() => setStep('upload')}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
                 aria-label="Back to file picker"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -625,13 +625,13 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
             <div className="min-w-0">
               <h2
                 id="acad-import-title"
-                className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9] truncate"
+                className="text-base font-semibold text-[#1C1917] dark:text-[#FAFAF9] truncate"
               >
                 {step === 'upload'
                   ? 'Import Academic Calendar'
                   : `Review Academic Calendar (${events.length} events, ${overrides.length} swaps)`}
               </h2>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate">
+              <p className="text-xs text-[#78716C] dark:text-[#A8A29E] truncate">
                 {step === 'upload'
                   ? 'Photo, screenshot, PDF, or .ics · Stored as local Asia/Kolkata dates'
                   : 'Verify amber low-confidence cells before saving'}
@@ -641,7 +641,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
           <button
             type="button"
             onClick={handleClose}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
             aria-label="Close academic calendar importer"
           >
             <X className="w-5 h-5" />
@@ -670,17 +670,17 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
 
           {step === 'upload' && (
             <div className="space-y-4">
-              <p className="text-xs text-[#4B5563] dark:text-[#94A3B8] leading-relaxed">
+              <p className="text-xs text-[#57534E] dark:text-[#A8A29E] leading-relaxed">
                 Upload your college&rsquo;s official semester calendar circular. Cadence extracts term start/end dates, holidays, breaks, exam weeks, individual exams, fee/registration deadlines, college fests, and working-Saturday day-order swaps — and lets you review every cell before saving.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="min-h-[112px] rounded-2xl border-2 border-dashed border-[#CBD5E1] dark:border-[#334155] p-5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#0D0F14] transition-colors">
-                  <FileUp className="w-6 h-6 text-[#2563EB] dark:text-[#60A5FA] mb-2" />
-                  <span className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <label className="min-h-[112px] rounded-2xl border-2 border-dashed border-[#D6D3D1] dark:border-[#44403C] p-5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F5F3EE] dark:hover:bg-[#131110] transition-colors">
+                  <FileUp className="w-6 h-6 text-[#0F766E] dark:text-[#5EEAD4] mb-2" />
+                  <span className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     Upload Photo, Screenshot or PDF
                   </span>
-                  <span className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-1">
+                  <span className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-1">
                     AI OCR · Max 5 MB · PDFs max 10 pages
                   </span>
                   <input
@@ -696,12 +696,12 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                   />
                 </label>
 
-                <label className="min-h-[112px] rounded-2xl border-2 border-dashed border-[#CBD5E1] dark:border-[#334155] p-5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F6F7FA] dark:hover:bg-[#0D0F14] transition-colors">
+                <label className="min-h-[112px] rounded-2xl border-2 border-dashed border-[#D6D3D1] dark:border-[#44403C] p-5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-[#F5F3EE] dark:hover:bg-[#131110] transition-colors">
                   <Calendar className="w-6 h-6 text-[#15803D] dark:text-[#34D399] mb-2" />
-                  <span className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <span className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     Import .ics Calendar File
                   </span>
-                  <span className="text-xs text-[#6B7280] dark:text-[#94A3B8] mt-1">
+                  <span className="text-xs text-[#78716C] dark:text-[#A8A29E] mt-1">
                     Instant local RFC 5545 parser (ical.js)
                   </span>
                   <input
@@ -719,14 +719,14 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
               </div>
 
               {busy && (
-                <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-4 flex items-center gap-3 text-sm text-[#2563EB] dark:text-[#60A5FA]">
+                <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-4 flex items-center gap-3 text-sm text-[#0F766E] dark:text-[#5EEAD4]">
                   <Loader2 className="w-5 h-5 animate-spin shrink-0" />
                   <span>Reading academic calendar and flagging uncertain cells…</span>
                 </div>
               )}
 
-              <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3.5 text-xs text-[#6B7280] dark:text-[#94A3B8] space-y-1">
-                <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3.5 text-xs text-[#78716C] dark:text-[#A8A29E] space-y-1">
+                <div className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                   What gets checked automatically:
                 </div>
                 <p>• Missing or ambiguous years are never guessed — Cadence asks you in the review sheet.</p>
@@ -763,7 +763,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                       <select
                         value={yearMode}
                         onChange={(e) => setYearMode(e.target.value as 'single' | 'academic_split')}
-                        className="min-h-[44px] rounded-xl bg-white dark:bg-[#0D0F14] border border-[#B45309]/40 px-3 text-[#111827] dark:text-[#F1F5F9]"
+                        className="min-h-[44px] rounded-xl bg-white dark:bg-[#131110] border border-[#B45309]/40 px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                       >
                         <option value="single">Single calendar year (e.g. all in {selectedYear})</option>
                         <option value="academic_split">
@@ -781,7 +781,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                         max={2035}
                         value={selectedYear}
                         onChange={(e) => setSelectedYear(Number(e.target.value) || new Date().getFullYear())}
-                        className="w-28 min-h-[44px] rounded-xl bg-white dark:bg-[#0D0F14] border border-[#B45309]/40 px-3 font-mono text-[#111827] dark:text-[#F1F5F9]"
+                        className="w-28 min-h-[44px] rounded-xl bg-white dark:bg-[#131110] border border-[#B45309]/40 px-3 font-mono text-[#1C1917] dark:text-[#FAFAF9]"
                       />
                     </div>
                     <button
@@ -822,14 +822,14 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
               )}
 
               {/* D5: Idempotent Merge Diff Summary */}
-              <section className="rounded-2xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-3 text-[#4B5563] dark:text-[#94A3B8]">
-                  <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">Merge preview</span>
+              <section className="rounded-2xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-3 text-[#57534E] dark:text-[#A8A29E]">
+                  <span className="font-semibold text-[#1C1917] dark:text-[#FAFAF9]">Merge preview</span>
                   <span className="font-mono tabular-nums text-[#15803D] dark:text-[#34D399]">
                     +{mergePlan.counts.newCount} new
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+                  <span className="font-mono tabular-nums text-[#0F766E] dark:text-[#5EEAD4]">
                     {mergePlan.counts.changedCount} updated
                   </span>
                   <span aria-hidden="true">·</span>
@@ -845,54 +845,54 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                     </>
                   )}
                 </div>
-                <span className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                   Existing events not in this file are never auto-deleted.
                 </span>
               </section>
 
               {/* 1. Semester Bounds (D8: Explicit opt-in before overwriting existing term dates) */}
-              <section className="rounded-2xl border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-3">
+              <section className="rounded-2xl border border-[#E5E1D8] dark:border-[#2E2A25] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     Semester Bounds
                   </h3>
-                  <span className="text-xs font-mono tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
+                  <span className="text-xs font-mono tabular-nums text-[#78716C] dark:text-[#A8A29E]">
                     Current: {academicTerm.semesterStartDate} → {academicTerm.semesterEndDate}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <label className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                       Proposed Start Date {termStartMonthDay && !termStart ? `(detected ${termStartMonthDay})` : ''}
                     </label>
                     <input
                       type="date"
                       value={termStart}
                       onChange={(e) => setTermStart(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                      className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <label className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                       Proposed End Date {termEndMonthDay && !termEnd ? `(detected ${termEndMonthDay})` : ''}
                     </label>
                     <input
                       type="date"
                       value={termEnd}
                       onChange={(e) => setTermEnd(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-[#111827] dark:text-[#F1F5F9]"
+                      className="w-full min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-[#1C1917] dark:text-[#FAFAF9]"
                     />
                   </div>
                 </div>
                 {mergePlan.termBoundsProposal.hasProposedBounds && (
-                  <label className="flex items-start gap-2.5 rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 cursor-pointer">
+                  <label className="flex items-start gap-2.5 rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] p-3 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={confirmTermUpdate}
                       onChange={(e) => setConfirmTermUpdate(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded accent-[#2563EB]"
+                      className="mt-0.5 h-4 w-4 rounded accent-[#0F766E]"
                     />
-                    <span className="text-xs text-[#111827] dark:text-[#F1F5F9]">
+                    <span className="text-xs text-[#1C1917] dark:text-[#FAFAF9]">
                       {mergePlan.termBoundsProposal.hasChange ? (
                         <>
                           Also overwrite my semester dates from{' '}
@@ -921,7 +921,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
               {/* 2. Extracted Academic Events */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                     Academic Events ({events.length})
                   </h3>
                   <button
@@ -946,7 +946,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                         },
                       ])
                     }
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Event Row</span>
@@ -954,7 +954,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                 </div>
 
                 {events.length === 0 ? (
-                  <div className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] p-5 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  <div className="rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] p-5 text-center text-xs text-[#78716C] dark:text-[#A8A29E]">
                     No academic events extracted. You can add rows manually above.
                   </div>
                 ) : (
@@ -979,12 +979,12 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                               ? 'border-[#B91C1C] bg-[#FEE2E2]/30 dark:bg-[#450A0A]/25'
                               : needsReview
                               ? 'border-[#B45309]/60 bg-[#FEF3C7]/40 dark:bg-[#451A03]/30'
-                              : 'border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922]'
+                              : 'border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#1C1917]'
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-mono text-[#6B7280]">#{idx + 1}</span>
+                              <span className="text-xs font-mono text-[#78716C]">#{idx + 1}</span>
                               {(() => {
                                 if (!ev.title.trim() || !isValidCalendarDate(ev.startDate)) return null;
                                 const detId = buildDeterministicAcademicEventId({
@@ -996,14 +996,14 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                                 const st = rowMergeStatusById.get(detId);
                                 if (st === 'unchanged') {
                                   return (
-                                    <span className="text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                                    <span className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
                                       · Unchanged
                                     </span>
                                   );
                                 }
                                 if (st === 'changed') {
                                   return (
-                                    <span className="text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                                    <span className="text-[11px] font-medium text-[#0F766E] dark:text-[#5EEAD4]">
                                       · Updates existing
                                     </span>
                                   );
@@ -1047,7 +1047,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
 
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                             <div className="sm:col-span-4 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">Type</label>
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">Type</label>
                               <select
                                 value={ev.type}
                                 onChange={(e) =>
@@ -1066,7 +1066,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                             </div>
 
                             <div className="sm:col-span-8 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                 Title (plain text, max 200)
                               </label>
                               <input
@@ -1082,7 +1082,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                             </div>
 
                             <div className="sm:col-span-4 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                 Start Date {ev.startMonthDay && !ev.startDate ? `(${ev.startMonthDay})` : ''}
                               </label>
                               <input
@@ -1105,7 +1105,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                             </div>
 
                             <div className="sm:col-span-4 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                 End Date (inclusive)
                               </label>
                               <input
@@ -1120,7 +1120,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                             </div>
 
                             <div className="sm:col-span-4 flex items-end pb-1">
-                              <label className="min-h-[44px] w-full flex items-center gap-2 px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] cursor-pointer">
+                              <label className="min-h-[44px] w-full flex items-center gap-2 px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={ev.allDay}
@@ -1131,7 +1131,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                                       endTimeLocal: e.target.checked ? '' : ev.endTimeLocal,
                                     })
                                   }
-                                  className="w-4 h-4 accent-[#2563EB]"
+                                  className="w-4 h-4 accent-[#0F766E]"
                                 />
                                 <span>All-day event</span>
                               </label>
@@ -1140,7 +1140,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                             {!ev.allDay && (
                               <>
                                 <div className="sm:col-span-4 space-y-1">
-                                  <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                                  <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                     Start Time (required)
                                   </label>
                                   <input
@@ -1153,7 +1153,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                                   />
                                 </div>
                                 <div className="sm:col-span-4 space-y-1">
-                                  <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                                  <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                     End Time (optional)
                                   </label>
                                   <input
@@ -1166,7 +1166,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                                   />
                                 </div>
                                 <div className="sm:col-span-4 space-y-1">
-                                  <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                                  <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                     Room / Hall (max 100)
                                   </label>
                                   <input
@@ -1184,7 +1184,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                             )}
 
                             <div className="sm:col-span-12 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                 Notes (optional)
                               </label>
                               <input
@@ -1193,7 +1193,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                                 value={ev.notes}
                                 onChange={(e) => updateRow({ notes: e.target.value })}
                                 placeholder="Additional circular details"
-                                className="w-full min-h-[44px] rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] px-3 text-sm text-[#111827] dark:text-[#F1F5F9]"
+                                className="w-full min-h-[44px] rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] px-3 text-sm text-[#1C1917] dark:text-[#FAFAF9]"
                               />
                             </div>
                           </div>
@@ -1215,8 +1215,8 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
               {/* 3. Day-Order Overrides (e.g. Working Saturday follows Wednesday) */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center gap-1.5">
-                    <Repeat className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                  <h3 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9] flex items-center gap-1.5">
+                    <Repeat className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" />
                     <span>Day-Order Swaps ({overrides.length})</span>
                   </h3>
                   <button
@@ -1235,7 +1235,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                         },
                       ])
                     }
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#0F766E] dark:text-[#5EEAD4] inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Swap</span>
@@ -1243,7 +1243,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                 </div>
 
                 {overrides.length === 0 ? (
-                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                     No working-Saturday or day-order swaps detected in this document.
                   </p>
                 ) : (
@@ -1266,12 +1266,12 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                               ? 'border-[#B91C1C] bg-[#FEE2E2]/30 dark:bg-[#450A0A]/25'
                               : needsReview
                               ? 'border-[#B45309]/60 bg-[#FEF3C7]/40 dark:bg-[#451A03]/30'
-                              : 'border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922]'
+                              : 'border-[#E5E1D8] dark:border-[#2E2A25] bg-white dark:bg-[#1C1917]'
                           }`}
                         >
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                             <div className="sm:col-span-3 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                 Date {ov.monthDay && !ov.dateLocal ? `(${ov.monthDay})` : ''}
                               </label>
                               <input
@@ -1285,7 +1285,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                               />
                             </div>
                             <div className="sm:col-span-3 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                 Follows Timetable Of
                               </label>
                               <select
@@ -1305,7 +1305,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                               </select>
                             </div>
                             <div className="sm:col-span-5 space-y-1">
-                              <label className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                              <label className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                                 Label (max 100)
                               </label>
                               <input
@@ -1348,11 +1348,11 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] pb-safe flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-t border-[#E5E1D8] dark:border-[#2E2A25] bg-[#F5F3EE] dark:bg-[#131110] pb-safe flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleClose}
-            className="min-h-[44px] px-4 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-sm font-medium text-[#4B5563] dark:text-[#94A3B8]"
+            className="min-h-[44px] px-4 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-sm font-medium text-[#57534E] dark:text-[#A8A29E]"
           >
             Cancel
           </button>
@@ -1369,7 +1369,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                   !(confirmTermUpdate && mergePlan.termBoundsProposal.hasProposedBounds))
               }
               onClick={() => void handleSaveAll()}
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] disabled:opacity-50 inline-flex items-center gap-2"
+              className="min-h-[44px] px-5 rounded-xl bg-[#0F766E] text-white text-sm font-medium hover:bg-[#115E59] disabled:opacity-50 inline-flex items-center gap-2"
             >
               {saving ? (
                 <>

@@ -223,17 +223,17 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
   return (
     <div className="space-y-5">
       {/* 1. Today's Progress & Streak Summary Card */}
-      <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+      <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <div className="text-xs text-[#78716C] dark:text-[#A8A29E]">
               Daily Habit Check-In · {todayLocal}
             </div>
             <div className="flex items-baseline gap-2.5">
-              <span className="font-mono text-2xl font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+              <span className="font-mono text-2xl font-bold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
                 {summary.completedTodayCount} / {summary.totalHabits}
               </span>
-              <span className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">
+              <span className="text-xs font-medium text-[#78716C] dark:text-[#A8A29E]">
                 completed today ({summary.completionPctToday}%)
               </span>
             </div>
@@ -245,8 +245,8 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
             onClick={() => void handleToggleAllToday()}
             className={`min-h-[44px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-40 ${
               allDoneToday
-                ? 'border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]'
-                : 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]'
+                ? 'border border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]'
+                : 'bg-[#0F766E] text-white hover:bg-[#115E59]'
             }`}
           >
             {allDoneToday ? (
@@ -264,10 +264,10 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
         </div>
 
         {/* Clean Progress Bar */}
-        <div className="h-2 rounded-full bg-[#ECEFF5] dark:bg-[#0D0F14] overflow-hidden">
+        <div className="h-2 rounded-full bg-[#ECE9E2] dark:bg-[#131110] overflow-hidden">
           <div
             className={`h-full transition-all duration-300 ${
-              allDoneToday ? 'bg-[#15803D] dark:bg-[#34D399]' : 'bg-[#2563EB] dark:bg-[#60A5FA]'
+              allDoneToday ? 'bg-[#15803D] dark:bg-[#34D399]' : 'bg-[#0F766E] dark:bg-[#5EEAD4]'
             }`}
             style={{ width: `${summary.completionPctToday}%` }}
           />
@@ -275,52 +275,52 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
 
         {/* Simple Progress Streaks Strip */}
         <div className="grid grid-cols-3 gap-3 pt-1">
-          <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2.5">
-            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">All-Done Streak</div>
-            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-lg font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+          <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3.5 py-2.5">
+            <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">All-Done Streak</div>
+            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-lg font-bold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
               <Flame
                 className={`w-4 h-4 ${
                   summary.allDoneStreak > 0
                     ? 'text-[#B45309] dark:text-[#FBBF24]'
-                    : 'text-[#9CA3AF] dark:text-[#4B5563]'
+                    : 'text-[#A8A29E] dark:text-[#57534E]'
                 }`}
               />
               <span>{summary.allDoneStreak}d</span>
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2.5">
-            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">Top Active Streak</div>
-            <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+          <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3.5 py-2.5">
+            <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">Top Active Streak</div>
+            <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
               {summary.bestSingleHabitStreak}d
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2.5">
-            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">Active Days (7d)</div>
-            <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+          <div className="rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3.5 py-2.5">
+            <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">Active Days (7d)</div>
+            <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#1C1917] dark:text-[#FAFAF9]">
               {summary.activeDaysLast7} / 7
             </div>
           </div>
         </div>
 
         {/* Simple 8:00 PM Daily Habit Nudge Toggle */}
-        <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-3 border-t border-[#E5E1D8] dark:border-[#2E2A25] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 nudgeEnabled
-                  ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/35 text-[#2563EB] dark:text-[#60A5FA]'
-                  : 'bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#6B7280] dark:text-[#94A3B8]'
+                  ? 'bg-[#F0FDFA] dark:bg-[#134E4A]/35 text-[#0F766E] dark:text-[#5EEAD4]'
+                  : 'bg-[#F5F3EE] dark:bg-[#131110] text-[#78716C] dark:text-[#A8A29E]'
               }`}
             >
               {nudgeEnabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
             </div>
             <div className="min-w-0 space-y-0.5">
-              <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <div className="text-xs font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
                 8:00 PM Homework &amp; Gym In-App Banner
               </div>
-              <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                 {nudgeEnabled ? (
                   uncheckedCoreHabits.length === 0 ? (
                     <span className="text-[#15803D] dark:text-[#34D399]">
@@ -344,7 +344,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
               <button
                 type="button"
                 onClick={handlePreviewNudge}
-                className="min-h-[38px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                className="min-h-[38px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
               >
                 Test Nudge
               </button>
@@ -355,10 +355,10 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
               aria-checked={nudgeEnabled}
               aria-label="Toggle 8:00 PM daily habit nudge for Homework and Gym"
               onClick={() => void handleToggleEveningNudge()}
-              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] ${
                 nudgeEnabled
-                  ? 'bg-[#2563EB] dark:bg-[#3B82F6]'
-                  : 'bg-[#D1D5DB] dark:bg-[#334155]'
+                  ? 'bg-[#0F766E] dark:bg-[#14B8A6]'
+                  : 'bg-[#D9D4CB] dark:bg-[#44403C]'
               }`}
             >
               <span
@@ -372,8 +372,8 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
       </section>
 
       {/* 2. Category Filter + Checklist */}
-      <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-2">
+      <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E5E1D8] dark:border-[#2E2A25] flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter habits by category">
             {CATEGORY_ORDER.map((cat) => {
               const count =
@@ -388,8 +388,8 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                   onClick={() => setCategoryFilter(cat)}
                   className={`min-h-[36px] px-3 rounded-lg text-xs font-medium transition-colors ${
                     active
-                      ? 'bg-[#111827] dark:bg-[#F1F5F9] text-white dark:text-[#0D0F14]'
-                      : 'text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]'
+                      ? 'bg-[#1C1917] dark:bg-[#FAFAF9] text-white dark:text-[#131110]'
+                      : 'text-[#57534E] dark:text-[#A8A29E] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]'
                   }`}
                 >
                   {cat === 'all' ? 'All' : HABIT_CATEGORY_LABELS[cat]} ({count})
@@ -397,22 +397,22 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
               );
             })}
           </div>
-          <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+          <div className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
             Tap a habit to check off today, or tap any day in the 7-day strip
           </div>
         </div>
 
         {filteredHabits.length === 0 ? (
           <div className="p-8 text-center space-y-2">
-            <div className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9]">
+            <div className="text-sm font-medium text-[#1C1917] dark:text-[#FAFAF9]">
               No habits in this category yet
             </div>
-            <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <p className="text-xs text-[#78716C] dark:text-[#A8A29E]">
               Add a custom habit below or restore a starter habit like Homework or Gym.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+          <div className="divide-y divide-[#E5E1D8] dark:divide-[#2E2A25]">
             {filteredHabits.map((habit) => {
               const stats = computeHabitStreak(habit.completedDates, todayLocal);
               const hint = getLiveContextHint(habit);
@@ -437,7 +437,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                       className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
                         stats.completedToday
                           ? 'bg-[#15803D] border-[#15803D] text-white dark:bg-[#059669] dark:border-[#059669]'
-                          : 'bg-[#F6F7FA] dark:bg-[#0D0F14] border-[#D1D5DB] dark:border-[#334155] text-transparent hover:border-[#2563EB] dark:hover:border-[#60A5FA]'
+                          : 'bg-[#F5F3EE] dark:bg-[#131110] border-[#D9D4CB] dark:border-[#44403C] text-transparent hover:border-[#0F766E] dark:hover:border-[#5EEAD4]'
                       }`}
                     >
                       <Check className="w-5 h-5" />
@@ -449,24 +449,24 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                           className={`text-sm font-semibold ${
                             stats.completedToday
                               ? 'text-[#15803D] dark:text-[#34D399]'
-                              : 'text-[#111827] dark:text-[#F1F5F9]'
+                              : 'text-[#1C1917] dark:text-[#FAFAF9]'
                           }`}
                         >
                           {habit.title}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-[#78716C] dark:text-[#A8A29E]">
                           <CategoryIcon category={habit.category} className="w-3 h-3" />
                           <span>{HABIT_CATEGORY_LABELS[habit.category]}</span>
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                        <span className="inline-flex items-center gap-1 font-mono tabular-nums font-medium text-[#111827] dark:text-[#F1F5F9]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums font-medium text-[#1C1917] dark:text-[#FAFAF9]">
                           <Flame
                             className={`w-3.5 h-3.5 ${
                               stats.currentStreak > 0
                                 ? 'text-[#B45309] dark:text-[#FBBF24]'
-                                : 'text-[#9CA3AF] dark:text-[#4B5563]'
+                                : 'text-[#A8A29E] dark:text-[#57534E]'
                             }`}
                           />
                           {stats.currentStreak}d streak
@@ -478,7 +478,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                         {hint && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#4B5563] dark:text-[#94A3B8]">{hint}</span>
+                            <span className="text-[#57534E] dark:text-[#A8A29E]">{hint}</span>
                           </>
                         )}
                       </div>
@@ -501,8 +501,8 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                               checked
                                 ? 'bg-[#15803D] border-[#15803D] text-white dark:bg-[#059669] dark:border-[#059669]'
                                 : day.isToday
-                                ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 border-[#2563EB]/50 text-[#1D4ED8] dark:text-[#93C5FD]'
-                                : 'bg-[#F6F7FA] dark:bg-[#0D0F14] border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#CBD5E1] hover:border-[#9CA3AF]'
+                                ? 'bg-[#F0FDFA] dark:bg-[#134E4A]/30 border-[#0F766E]/50 text-[#115E59] dark:text-[#99F6E4]'
+                                : 'bg-[#F5F3EE] dark:bg-[#131110] border-[#E5E1D8] dark:border-[#2E2A25] text-[#57534E] dark:text-[#D6D3D1] hover:border-[#A8A29E]'
                             }`}
                           >
                             <span className="sr-only">
@@ -525,7 +525,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                         void deleteHabit(habit.id);
                         showToast(`Removed "${habit.title}" habit.`);
                       }}
-                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40 transition-colors"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#78716C] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40 transition-colors"
                       aria-label={`Delete ${habit.title} habit`}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -539,8 +539,8 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
       </section>
 
       {/* 3. Add Custom Habit Form + Starter Quick-Add */}
-      <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
-        <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+      <section className="rounded-2xl bg-white dark:bg-[#1C1917] border border-[#E5E1D8] dark:border-[#2E2A25] p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-[#1C1917] dark:text-[#FAFAF9]">
           Add a Daily Habit
         </h2>
         <form onSubmit={(e) => void handleAddHabit(e)} className="flex flex-col sm:flex-row gap-2.5">
@@ -552,13 +552,13 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="e.g. LeetCode 1 problem, Review notes, 10k steps"
             aria-label="New habit title"
-            className="flex-1 min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 text-sm text-[#111827] dark:text-[#F1F5F9] placeholder:text-[#9CA3AF]"
+            className="flex-1 min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3.5 text-sm text-[#1C1917] dark:text-[#FAFAF9] placeholder:text-[#A8A29E]"
           />
           <select
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value as HabitCategory)}
             aria-label="Habit category"
-            className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs font-medium text-[#111827] dark:text-[#F1F5F9]"
+            className="min-h-[44px] rounded-xl bg-[#F5F3EE] dark:bg-[#131110] border border-[#E5E1D8] dark:border-[#2E2A25] px-3 text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9]"
           >
             <option value="academic">Academic</option>
             <option value="fitness">Fitness</option>
@@ -567,7 +567,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
           </select>
           <button
             type="submit"
-            className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center justify-center gap-1.5 shrink-0"
+            className="min-h-[44px] px-5 rounded-xl bg-[#0F766E] text-white text-xs font-medium hover:bg-[#115E59] inline-flex items-center justify-center gap-1.5 shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Add Habit</span>
@@ -576,13 +576,13 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
 
         {missingStarters.length > 0 && (
           <div className="pt-1 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Quick add:</span>
+            <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">Quick add:</span>
             {missingStarters.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 onClick={() => void handleRestoreStarter(tpl)}
-                className="min-h-[36px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                className="min-h-[36px] px-3 rounded-xl border border-[#E5E1D8] dark:border-[#2E2A25] text-xs font-medium text-[#1C1917] dark:text-[#FAFAF9] hover:bg-[#ECE9E2] dark:hover:bg-[#292524]"
               >
                 + {tpl.title}
               </button>

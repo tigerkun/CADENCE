@@ -93,7 +93,7 @@ function makeBaseSnapshot(seedNowIso = '2026-08-18T03:00:00.000Z'): CadenceState
         { dayOfWeek: 4, startLocal: '11:00', endLocal: '12:00', room: 'CS-402' },
       ],
       location: 'LH-204',
-      color: '#2563EB',
+      color: '#0F766E',
       scheduleBlocksById: {
         b1: { blockId: 'b1', dayOfWeek: 2, startLocal: '09:00', endLocal: '10:00' },
         b2: { blockId: 'b2', dayOfWeek: 2, startLocal: '10:00', endLocal: '11:00' }, // back-to-back

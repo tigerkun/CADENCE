@@ -117,7 +117,7 @@ describe('buildCoursesFromVtopDraft', () => {
     id: `crs_${code}`,
     code,
     name,
-    color: '#2563EB',
+    color: '#0F766E',
     scheduleBlocksById: {},
     isSample: false,
     schemaVersion: 1,

@@ -29,20 +29,20 @@ export interface AccentPresetSpec {
 
 /**
  * WCAG 2.1 AA-verified accent presets (>= 4.5:1 button label contrast and link text contrast)
- * in both light (#FFFFFF surface) and dark (#0F172A surface) themes.
+ * in both light (#FFFFFF surface) and dark (#1C1917 surface) themes.
  */
 export const ACCENT_PRESETS: Record<AccentPresetId, AccentPresetSpec> = {
   blue: {
     id: 'blue',
     label: 'Cobalt Blue',
-    lightBg: '#1D4ED8',
-    lightHover: '#1E40AF',
+    lightBg: '#115E59',
+    lightHover: '#134E4A',
     lightOnAccent: '#FFFFFF',
-    lightTextOnWhite: '#1D4ED8',
-    darkBg: '#2563EB',
-    darkHover: '#3B82F6',
+    lightTextOnWhite: '#115E59',
+    darkBg: '#0F766E',
+    darkHover: '#14B8A6',
     darkOnAccent: '#FFFFFF',
-    darkTextOnDark: '#60A5FA',
+    darkTextOnDark: '#5EEAD4',
   },
   emerald: {
     id: 'emerald',
