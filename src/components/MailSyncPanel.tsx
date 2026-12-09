@@ -39,6 +39,10 @@ export const MailSyncPanel: React.FC = () => {
     cancelBoundedSync,
     runBoundedSync,
     refreshBoundedSyncData,
+    hasGoogleToken,
+    signInWithGoogle,
+    signInWithGoogleRedirect,
+    googleRedirectFallback,
   } = useCadence();
   const [filter, setFilter] = useState<Filter>('all');
   const [otpScan, setOtpScan] = useState<{ scanning: boolean; count: number | null; confirmed: boolean }>({
@@ -91,6 +95,15 @@ export const MailSyncPanel: React.FC = () => {
 
   const excludedCourses = classroomStats?.excludedCourses ?? [];
 
+  // Run status for the Coverage Report: a source is incomplete while its
+  // backfill has no finished cursor, a resumable pageToken, or a lastError.
+  const gmailIncomplete =
+    gmailCursor?.backfillComplete === false || Boolean(gmailCursor?.pageToken) || Boolean(gmailCursor?.lastError);
+  const classroomIncomplete =
+    classroomCursor?.backfillComplete === false || Boolean(classroomCursor?.pageToken) || Boolean(classroomCursor?.lastError);
+  const anySyncError = Boolean(gmailCursor?.lastError || classroomCursor?.lastError);
+  const showReconnect = !hasGoogleToken || anySyncError;
+
   const onOpen = async (d: MailMessageDoc) => {
     if (user && !d.openedAtUtc) {
       void markMailOpened(user.uid, d.id).then(() => void refreshBoundedSyncData());
@@ -139,6 +152,27 @@ export const MailSyncPanel: React.FC = () => {
             </p>
           </div>
           <div className="flex gap-2">
+            {showReconnect && (
+              <button
+                type="button"
+                data-testid="reconnect-google-btn"
+                onClick={() => void signInWithGoogle()}
+                className="min-h-[40px] px-3.5 rounded-xl bg-[#B45309] text-white text-xs font-medium"
+                title="Google access token missing or expired — reconnect to resume sync"
+              >
+                Reconnect Google
+              </button>
+            )}
+            {googleRedirectFallback && (
+              <button
+                type="button"
+                data-testid="redirect-signin-btn"
+                onClick={() => void signInWithGoogleRedirect()}
+                className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+              >
+                Try redirect sign-in
+              </button>
+            )}
             {fullSyncRunning ? (
               <button
                 type="button"
@@ -310,6 +344,32 @@ export const MailSyncPanel: React.FC = () => {
               <dd className="text-right font-mono">{skipReasons.nonWhitelist}</dd>
             </div>
             <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Metadata fetch failed</dt>
+              <dd className="text-right font-mono" data-testid="coverage-meta-failed">
+                {gmailStats?.metaFailed ?? 0}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Gmail run status</dt>
+              <dd className="text-right font-mono" data-testid="coverage-gmail-status">
+                {gmailCursor?.lastError
+                  ? `incomplete: ${gmailCursor.lastError.slice(0, 80)}`
+                  : gmailIncomplete
+                    ? 'incomplete: backfill pending'
+                    : 'complete'}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Classroom run status</dt>
+              <dd className="text-right font-mono" data-testid="coverage-classroom-status">
+                {classroomCursor?.lastError
+                  ? `incomplete: ${classroomCursor.lastError.slice(0, 80)}`
+                  : classroomIncomplete
+                    ? 'incomplete: backfill pending'
+                    : 'complete'}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
               <dt>Classroom posts fetched (last run)</dt>
               <dd className="text-right font-mono">{classroomStats?.fetched ?? '—'}</dd>
             </div>
@@ -365,6 +425,30 @@ export const MailSyncPanel: React.FC = () => {
             State updated {new Date(syncStateDoc.updatedAtUtc).toLocaleString()} · owner {syncStateDoc.ownerId.slice(0, 8)}…
             {gmailCursor?.pageToken ? ' · backfill paused — resumable' : ''}
           </p>
+          {showReconnect && (
+            <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="coverage-reconnect-row">
+              <span className="text-[11px] text-[#B45309] dark:text-[#FBBF24]">
+                {hasGoogleToken ? 'Last sync hit an error — reconnect Google and sync again.' : 'Google access token missing — reconnect to sync.'}
+              </span>
+              <button
+                type="button"
+                data-testid="coverage-reconnect-btn"
+                onClick={() => void signInWithGoogle()}
+                className="min-h-[32px] px-3 rounded-lg bg-[#B45309] text-white text-[11px] font-medium"
+              >
+                Reconnect Google
+              </button>
+              {googleRedirectFallback && (
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogleRedirect()}
+                  className="min-h-[32px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
+                >
+                  Try redirect sign-in
+                </button>
+              )}
+            </div>
+          )}
         </details>
       )}
 

@@ -99,7 +99,7 @@ describe('aggregateMailSkipReasons', () => {
     const mk = (over: Partial<MailMessageDoc>): MailMessageDoc => ({
       ownerId: 'u1', id: Math.random().toString(), from: 'a', subject: 's', snippet: '',
       receivedAtUtc: '2026-01-01T00:00:00Z', labelIds: [], whitelisted: false,
-      senderCategory: 'Other', classification: 'skipped',
+      senderCategory: 'College', classification: 'skipped',
       firstSeenAtUtc: '2026-01-01T00:00:00Z', updatedAtUtc: '2026-01-01T00:00:00Z', schemaVersion: 1,
       ...over,
     });

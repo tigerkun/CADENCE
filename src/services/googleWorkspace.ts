@@ -1424,7 +1424,10 @@ export async function fetchClassroomPosts(
           }
 
           if (watermark) courseWatermarks[course.id] = watermark;
-        } catch {
+        } catch (err) {
+          // Auth failures are not per-course transient errors — surface them
+          // so the sync records lastError and the UI can offer Reconnect.
+          if (err instanceof WorkspaceAuthError) throw err;
           coursesFailed += 1;
         }
       })

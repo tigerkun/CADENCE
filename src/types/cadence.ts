@@ -996,6 +996,8 @@ export interface SyncRunStats {
   skippedOtp?: number;
   skippedBulk?: number;
   skippedNonWhitelist?: number;
+  /** Listed messages whose metadata fetch failed non-fatally (deleted/invalid). */
+  metaFailed?: number;
   /** Gmail's own resultSizeEstimate for the synced window query. */
   gmailEstimate?: number;
   // classroom

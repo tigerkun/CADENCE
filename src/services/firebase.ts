@@ -2,10 +2,12 @@ import { initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   setPersistence,
   signInWithPopup,
+  signInWithRedirect,
   type User,
 } from 'firebase/auth';
 import {
@@ -16,6 +18,11 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  clearStoredGoogleToken,
+  readStoredGoogleToken,
+  writeStoredGoogleToken,
+} from '../lib/googleTokenStore';
 
 // B3 / S4 / S6b: Exact narrowest verified Workspace scopes (Gmail read-only, Drive app-created files only)
 export const WORKSPACE_SCOPES = [
@@ -141,9 +148,33 @@ for (const scope of WORKSPACE_SCOPES) {
   provider.addScope(scope);
 }
 
-// Workspace skill rule: cache access token strictly in memory (NEVER localStorage/sessionStorage)
+// Google access token: cached in memory AND persisted to localStorage with a
+// 55-minute TTL so a reload within the token's lifetime needs no popup.
+// Cleared on sign-out / expiry / Delete All Data (localStorage wipe).
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
+let cachedTokenStoredAtMs = 0;
+let pendingSignInEmail: string | null = null;
+
+const GOOGLE_TOKEN_TTL_CHECK_MS = 55 * 60 * 1000;
+
+function cacheToken(token: string, storedAtMs = Date.now(), email?: string | null): void {
+  cachedAccessToken = token;
+  cachedTokenStoredAtMs = storedAtMs;
+  writeStoredGoogleToken(token, email ?? pendingSignInEmail, undefined, storedAtMs);
+}
+
+/** Restore a persisted token into memory when it is still fresh. */
+function restorePersistedToken(expectedEmail?: string | null): string | null {
+  const stored = readStoredGoogleToken();
+  if (!stored) return null;
+  if (expectedEmail && stored.email && stored.email.toLowerCase() !== expectedEmail.toLowerCase()) {
+    return null; // token belongs to a different Google account — do not reuse
+  }
+  cachedAccessToken = stored.token;
+  cachedTokenStoredAtMs = stored.storedAtMs;
+  return stored.token;
+}
 
 export const initAuth = (
   onAuthChange: (user: User | null, token: string | null) => void
@@ -153,7 +184,9 @@ export const initAuth = (
       if (cachedAccessToken) {
         onAuthChange(user, cachedAccessToken);
       } else if (!isSigningIn) {
-        onAuthChange(user, null);
+        // Reload path: reuse the persisted token when still fresh so Sync
+        // keeps working without a fresh popup.
+        onAuthChange(user, restorePersistedToken(user.email));
       }
     } else {
       cachedAccessToken = null;
@@ -170,17 +203,70 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
     if (!credential?.accessToken) {
       throw new Error('Failed to get Google Workspace access token from sign-in.');
     }
-    cachedAccessToken = credential.accessToken;
-    return { user: result.user, accessToken: cachedAccessToken };
+    pendingSignInEmail = result.user.email ?? null;
+    cacheToken(credential.accessToken, Date.now(), pendingSignInEmail);
+    return { user: result.user, accessToken: credential.accessToken };
   } finally {
     isSigningIn = false;
   }
 };
 
-export const getAccessToken = (): string | null => cachedAccessToken;
+/** True inside an installed PWA / standalone display mode (iPhone "Add to Home Screen"). */
+export const isStandaloneDisplayMode = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.matchMedia?.('(display-mode: standalone)').matches) return true;
+    // iOS Safari legacy flag
+    return (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Full-page redirect sign-in — required in standalone mode where popups are
+ * blocked. Navigates away; completes via completeRedirectSignIn() on return.
+ */
+export const googleSignInRedirect = async (): Promise<void> => {
+  await signInWithRedirect(auth, provider);
+};
+
+/**
+ * Call once on app load. If the page just returned from a redirect sign-in,
+ * resolves the credential, caches + persists the access token, and returns
+ * the user. Returns null when there was no redirect result.
+ */
+export const completeRedirectSignIn = async (): Promise<{ user: User; accessToken: string } | null> => {
+  try {
+    const result = await getRedirectResult(auth);
+    if (!result) return null;
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) return null;
+    pendingSignInEmail = result.user.email ?? null;
+    cacheToken(credential.accessToken, Date.now(), pendingSignInEmail);
+    return { user: result.user, accessToken: credential.accessToken };
+  } catch {
+    return null;
+  }
+};
+
+export const getAccessToken = (): string | null => {
+  if (cachedAccessToken) {
+    // Drop the in-memory copy once it is past the conservative TTL — the next
+    // call falls through to storage (also expired → cleared) or null.
+    if (Date.now() - cachedTokenStoredAtMs >= GOOGLE_TOKEN_TTL_CHECK_MS) {
+      cachedAccessToken = null;
+      clearStoredGoogleToken();
+      return null;
+    }
+    return cachedAccessToken;
+  }
+  return restorePersistedToken();
+};
 
 export const clearAccessToken = (): void => {
   cachedAccessToken = null;
+  clearStoredGoogleToken();
 };
 
 export const getFirebaseIdToken = async (): Promise<string | null> => {
@@ -194,13 +280,15 @@ export const getFirebaseIdToken = async (): Promise<string | null> => {
 
 export const logout = async (): Promise<void> => {
   cachedAccessToken = null;
+  clearStoredGoogleToken();
   await auth.signOut();
 };
 
 // S7: Revoke Google OAuth grant during "Delete All My Data"
 export const revokeGoogleGrant = async (): Promise<void> => {
-  const token = cachedAccessToken;
+  const token = cachedAccessToken ?? readStoredGoogleToken()?.token ?? null;
   cachedAccessToken = null;
+  clearStoredGoogleToken();
   if (!token) return;
   try {
     await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, {

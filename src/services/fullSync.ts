@@ -115,6 +115,7 @@ export interface FullSyncResult {
     skippedBulk: number;
     skippedNonWhitelist: number;
     skippedOtp: number;
+    metaFailed?: number;
     capped: boolean;
     cancelled?: boolean;
     error?: string;
@@ -248,22 +249,50 @@ export function mailDocContentChanged(prev: MailMessageDoc, next: MailMessageDoc
   return strip(prev) !== strip(next);
 }
 
+interface MetaBatchResult {
+  metas: Array<Awaited<ReturnType<typeof fetchGmailMessageMetadata>> | null>;
+  /** Non-fatal metadata failures (deleted/invalid messages) — counted for coverage. */
+  failed: number;
+}
+
+/**
+ * Fetch message metadata in batches. Fatal errors (auth, rate-limit, 5xx)
+ * abort the run so the cursor is NOT advanced past unfetched messages —
+ * previously every rejection became `null` and a backfill could mark itself
+ * complete while silently dropping most of the window.
+ */
 async function fetchMetasBatched(
   accessToken: string,
   ids: string[],
   fetchFn: typeof fetch
-): Promise<Array<Awaited<ReturnType<typeof fetchGmailMessageMetadata>> | null>> {
-  const out: Array<Awaited<ReturnType<typeof fetchGmailMessageMetadata>> | null> = [];
+): Promise<MetaBatchResult> {
+  const metas: MetaBatchResult['metas'] = [];
+  let failed = 0;
   for (let i = 0; i < ids.length; i += META_CONCURRENCY) {
     const batch = ids.slice(i, i + META_CONCURRENCY);
     const settled = await Promise.allSettled(
       batch.map((id) => fetchGmailMessageMetadata(accessToken, id, { fetchFn }))
     );
+    let fatal: unknown = null;
     for (const s of settled) {
-      out.push(s.status === 'fulfilled' ? s.value : null);
+      if (s.status === 'fulfilled') {
+        metas.push(s.value);
+        continue;
+      }
+      const reason: unknown = s.reason;
+      const isFatal =
+        reason instanceof WorkspaceAuthError ||
+        (reason instanceof WorkspaceApiError && (reason.status === 429 || reason.status >= 500));
+      if (isFatal) {
+        fatal = fatal ?? reason;
+      } else {
+        metas.push(null);
+        failed += 1;
+      }
     }
+    if (fatal) throw fatal;
   }
-  return out;
+  return { metas, failed };
 }
 
 async function runGmailSync(
@@ -282,7 +311,7 @@ async function runGmailSync(
     return { result: { mode: 'skip', added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, skippedOtp: 0, capped: false }, capped: false };
   }
 
-  const stats = { added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, skippedOtp: 0 };
+  const stats = { added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, skippedOtp: 0, metaFailed: 0 };
   let budgetLeft = docBudget;
   let capped = false;
   let cancelled = false;
@@ -312,6 +341,7 @@ async function runGmailSync(
       skippedOtp: stats.skippedOtp,
       skippedBulk: stats.skippedBulk,
       skippedNonWhitelist: stats.skippedNonWhitelist,
+      metaFailed: stats.metaFailed,
       ...(gmailEstimate !== undefined ? { gmailEstimate } : {}),
     };
     return base;
@@ -321,7 +351,8 @@ async function runGmailSync(
     ids: string[],
     preserveExisting: boolean
   ): Promise<MailMessageDoc[]> => {
-    const metas = await fetchMetasBatched(params.accessToken, ids, fetchFn);
+    const { metas, failed } = await fetchMetasBatched(params.accessToken, ids, fetchFn);
+    stats.metaFailed += failed;
     const docs: MailMessageDoc[] = [];
     for (let j = 0; j < metas.length; j++) {
       const meta = metas[j];
@@ -577,7 +608,18 @@ async function runGmailSync(
         return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped: false, cancelled: true }, capped: false, cancelled: true };
       }
       pageToken = page.nextPageToken;
-      if (!pageToken) done = true;
+      if (!pageToken) {
+        done = true;
+      } else {
+        // Persist progress after every fully-processed page so an auth error,
+        // crash or cancel mid-backfill resumes at the next page instead of
+        // restarting the whole window.
+        cursors[key] = finishCursor({
+          pageToken,
+          phase: 'list',
+          backfillComplete: false,
+        });
+      }
     }
     if (!done) {
       // Page budget exhausted or cancelled mid-list — resume next run.
@@ -595,7 +637,12 @@ async function runGmailSync(
       };
     }
   } catch (err) {
-    cursors[key] = recordSyncFailure(prev, { error: err instanceof Error ? err.message : String(err), nowIso });
+    // Persist failure against the LATEST cursor so in-run pageToken progress
+    // is kept — the next run resumes instead of restarting the backfill.
+    cursors[key] = recordSyncFailure(cursors[key] ?? prev, {
+      error: sanitizeSyncError(err),
+      nowIso,
+    });
     return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped, error: cursors[key].lastError }, capped };
   }
 
@@ -710,6 +757,12 @@ async function runClassroomSync(
   };
 }
 
+/** Strip anything token-like before an error message is persisted to Firestore. */
+function sanitizeSyncError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  return raw.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 300);
+}
+
 export async function runFullSync(params: FullSyncParams): Promise<FullSyncResult> {
   const started = params.nowMs ?? Date.now();
   const store: FullSyncStore = { ...defaultFullSyncStore, ...(params.store ?? {}) };
@@ -731,10 +784,12 @@ export async function runFullSync(params: FullSyncParams): Promise<FullSyncResul
       if (g.cursor) cursors[cursorKey('gmail')] = g.cursor;
       if (g.capped) budgetLeft = Math.max(0, budgetLeft - (g.result?.written ?? 0));
     } catch (err) {
-      if (err instanceof WorkspaceAuthError) throw err;
+      // Auth and other failures are recorded on the cursor and syncState is
+      // still written below — an aborted run must never lose partial progress
+      // or leave the Coverage Report blank.
       const nowIso = new Date(started).toISOString();
       cursors[cursorKey('gmail')] = recordSyncFailure(cursors[cursorKey('gmail')], {
-        error: err instanceof Error ? err.message : String(err),
+        error: sanitizeSyncError(err),
         nowIso,
       });
       result.gmail = { mode: 'error', added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, skippedOtp: 0, capped: false, error: cursors[cursorKey('gmail')].lastError };
@@ -748,10 +803,9 @@ export async function runFullSync(params: FullSyncParams): Promise<FullSyncResul
       if (c.cancelled) result.cancelled = true;
       if (c.cursor) cursors[cursorKey('classroom')] = c.cursor;
     } catch (err) {
-      if (err instanceof WorkspaceAuthError) throw err;
       const nowIso = new Date(started).toISOString();
       cursors[cursorKey('classroom')] = recordSyncFailure(cursors[cursorKey('classroom')], {
-        error: err instanceof Error ? err.message : String(err),
+        error: sanitizeSyncError(err),
         nowIso,
       });
       result.classroom = { mode: 'error', fetched: 0, written: 0, coursesSynced: 0, coursesFailed: 0, capped: false, error: cursors[cursorKey('classroom')].lastError };
@@ -763,7 +817,14 @@ export async function runFullSync(params: FullSyncParams): Promise<FullSyncResul
     timeZone: params.timeZone ?? 'Asia/Kolkata',
   });
   const usage = mergeUsageEstimate(state?.usage, fsUsage, usageDate);
-  await store.writeState(params.ownerId, cursors, usage);
+  // syncState must be written even when a leg failed — it carries the cursors,
+  // lastError and run stats the Coverage Report renders. Best-effort: a
+  // failed state write must not lose the in-memory result.
+  try {
+    await store.writeState(params.ownerId, cursors, usage);
+  } catch {
+    // Cursor progress is lost for this run but doc writes already landed.
+  }
   result.cursors = cursors;
   result.durationMs = (params.nowMs ?? Date.now()) - started;
   result.ok = !result.gmail?.error && !result.classroom?.error;

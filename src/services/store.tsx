@@ -429,6 +429,10 @@ interface CadenceContextValue {
   markCommandHistoryUndone: (entryId: string) => void;
   // Auth & Workspace
   signInWithGoogle: () => Promise<void>;
+  /** Full-page redirect sign-in — used automatically in standalone mode or as popup fallback. */
+  signInWithGoogleRedirect: () => Promise<void>;
+  /** True after a popup sign-in failed in a way a redirect can fix (blocked/closed). */
+  googleRedirectFallback: boolean;
   signOutUser: () => Promise<void>;
   syncGoogleWorkspace: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -606,6 +610,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [user, setUser] = useState<User | null>(null);
   const [hasGoogleToken, setHasGoogleToken] = useState(false);
+  const [googleRedirectFallback, setGoogleRedirectFallback] = useState(false);
   const [tokenExpiredNotice, setTokenExpiredNotice] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -1037,6 +1042,15 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       void loadFirebaseRuntime()
         .then(({ fb }) => {
           if (!active) return;
+          // Completing a redirect sign-in returns the fresh user+token; the
+          // regular initAuth listener then keeps state in sync.
+          void fb.completeRedirectSignIn().then((res) => {
+            if (res) {
+              setUser(res.user);
+              setHasGoogleToken(true);
+              setGoogleRedirectFallback(false);
+            }
+          });
           unsubAuth = fb.initAuth((authUser, token) => {
             setUser(authUser);
             setHasGoogleToken(Boolean(token));
@@ -1485,7 +1499,11 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const runBoundedSync = useCallback(async (opts?: { trigger?: 'auto' | 'manual' }) => {
     const trigger = opts?.trigger ?? 'manual';
     const token = getLoadedAccessToken();
-    if (!token || !user) return;
+    if (!token || !user) {
+      // Visible state instead of a silent no-op: the panel shows Reconnect.
+      if (user && !token) setHasGoogleToken(false);
+      return;
+    }
     const nowMs = Date.now();
     if (trigger === 'auto') {
       if (nowMs - lastAutoBoundedSyncAtRef.current < BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS) return;
@@ -1878,11 +1896,19 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signInWithGoogle = useCallback(async () => {
     setIsSigningIn(true);
+    setGoogleRedirectFallback(false);
     try {
       const { fb } = await loadFirebaseRuntime();
+      // Installed PWA / standalone: popups are blocked — go straight to the
+      // full-page redirect flow (completes via completeRedirectSignIn on load).
+      if (fb.isStandaloneDisplayMode()) {
+        await fb.googleSignInRedirect();
+        return;
+      }
       const res = await fb.googleSignIn();
       setUser(res.user);
       setHasGoogleToken(true);
+      setGoogleRedirectFallback(false);
       setTokenExpiredNotice(false);
       showToast(`Connected as ${res.user.email ?? 'Google Account'}`);
       // Kick off immediate sync with fresh token
@@ -1890,17 +1916,36 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         void syncGoogleWorkspace();
       }, 150);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Google sign-in cancelled or failed.');
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setGoogleRedirectFallback(true);
+        showToast('Popup sign-in did not complete — use "Try redirect sign-in" below.');
+      } else {
+        showToast(err instanceof Error ? err.message : 'Google sign-in cancelled or failed.');
+      }
     } finally {
       setIsSigningIn(false);
     }
   }, [showToast, syncGoogleWorkspace]);
+
+  const signInWithGoogleRedirect = useCallback(async () => {
+    setIsSigningIn(true);
+    try {
+      const { fb } = await loadFirebaseRuntime();
+      await fb.googleSignInRedirect();
+      // Page navigates away; completion handled by completeRedirectSignIn on load.
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Redirect sign-in failed to start.');
+      setIsSigningIn(false);
+    }
+  }, [showToast]);
 
   const signOutUser = useCallback(async () => {
     const { fb } = await loadFirebaseRuntime();
     await fb.logout();
     setUser(null);
     setHasGoogleToken(false);
+    setGoogleRedirectFallback(false);
     setTokenExpiredNotice(false);
     setSyncStatus({
       calendar: { state: 'disconnected' },
@@ -3829,6 +3874,10 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           'splitSettlements',
           'whiteboardNotes',
           'lectureRecaps',
+          // Phase B bounded-sync collections (mail / classroomPosts / syncState)
+          'mail',
+          'classroomPosts',
+          'syncState',
         ];
         for (const colName of cols) {
           try {
@@ -4004,6 +4053,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     recordCommandHistory,
     markCommandHistoryUndone,
     signInWithGoogle,
+    signInWithGoogleRedirect,
+    googleRedirectFallback,
     signOutUser,
     syncGoogleWorkspace,
     syncNow,
