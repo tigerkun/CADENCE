@@ -124,6 +124,9 @@ export interface UserProfile {
   selectedClassroomCourseIds?: string[];
   excludedClassroomCourseIds?: string[];
   classroomSelectionConfirmed?: boolean;
+  /** Who last wrote the selection set: the user, timetable auto-preselect, or legacy migration. */
+  classroomSelectionSource?: 'user' | 'preselect' | 'migration';
+  classroomSelectionUpdatedAtUtc?: string;
   /** @deprecated Migrated into selectedClassroomCourseIds / excludedClassroomCourseIds */
   hiddenClassroomCourseIds?: string[];
   onboardingCompleted: boolean;
@@ -1006,6 +1009,8 @@ export interface SyncRunStats {
   coursesFailed?: number;
   perCourseFetched?: Record<string, number>;
   excludedCourses?: Array<{ id: string; name: string }>;
+  /** Every course courses.list returned last run, grouped client-side by state. */
+  coursesSeen?: Array<{ id: string; name: string; section?: string; state: string }>;
 }
 
 export interface SyncCursor {

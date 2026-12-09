@@ -95,6 +95,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
     personalReminders,
     syncStatus,
     signInWithGoogle,
+    signInWithGoogleRedirect,
+    googleRedirectFallback,
+    isStandalonePwa,
+    googleAuthError,
     syncGoogleWorkspace,
     syncNow,
     setAttendanceStatus,
@@ -563,16 +567,34 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 Refresh Google
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={isSigningIn}
-                onClick={() => void signInWithGoogle()}
-                className="ml-1 font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
-              >
-                Connect Google
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={isSigningIn}
+                  onClick={() => void signInWithGoogle()}
+                  className="ml-1 font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                >
+                  Connect Google
+                </button>
+                {(googleRedirectFallback || isStandalonePwa) && (
+                  <button
+                    type="button"
+                    disabled={isSigningIn}
+                    onClick={() => void signInWithGoogleRedirect()}
+                    className="ml-2 font-medium text-[#B45309] dark:text-[#FBBF24] hover:underline"
+                    data-testid="today-redirect-signin-link"
+                  >
+                    Try redirect sign-in
+                  </button>
+                )}
+              </>
             )}
           </div>
+          {googleAuthError && !user && (
+            <p className="mt-1.5 text-[11px] text-[#B91C1C] dark:text-[#FCA5A5]" data-testid="today-google-auth-error">
+              {googleAuthError}
+            </p>
+          )}
         </div>
       </section>
 

@@ -132,6 +132,8 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     signInWithGoogle,
     signInWithGoogleRedirect,
     googleRedirectFallback,
+    isStandalonePwa,
+    googleAuthError,
     syncStateDoc,
     signOutUser,
     syncGoogleWorkspace,
@@ -3282,15 +3284,30 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         <span>Sync now</span>
                       </button>
                     )}
-                    {googleRedirectFallback && (
-                      <button
-                        type="button"
-                        data-testid="settings-redirect-signin-btn"
-                        onClick={() => void signInWithGoogleRedirect()}
-                        className="min-h-[40px] px-3.5 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] font-medium"
-                      >
-                        Try redirect sign-in
-                      </button>
+                    {(googleRedirectFallback || isStandalonePwa) && (
+                      <>
+                        <button
+                          type="button"
+                          data-testid="settings-popup-signin-btn"
+                          onClick={() => void signInWithGoogle()}
+                          className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] font-medium"
+                        >
+                          Try popup sign-in
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="settings-redirect-signin-btn"
+                          onClick={() => void signInWithGoogleRedirect()}
+                          className="min-h-[40px] px-3.5 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] font-medium"
+                        >
+                          Try redirect sign-in
+                        </button>
+                      </>
+                    )}
+                    {googleAuthError && (
+                      <p className="text-[11px] text-[#B91C1C] dark:text-[#FCA5A5]" data-testid="settings-google-auth-error">
+                        {googleAuthError}
+                      </p>
                     )}
                     <button
                       type="button"
@@ -3345,15 +3362,30 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     onClick={() => void signInWithGoogle()}
                     disabled={isSigningIn}
                   />
-                  {googleRedirectFallback && (
-                    <button
-                      type="button"
-                      data-testid="settings-redirect-signin-btn-signedout"
-                      onClick={() => void signInWithGoogleRedirect()}
-                      className="min-h-[44px] px-4 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] text-sm font-medium"
-                    >
-                      Try redirect sign-in
-                    </button>
+                  {(googleRedirectFallback || isStandalonePwa) && (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="settings-popup-signin-btn-signedout"
+                        onClick={() => void signInWithGoogle()}
+                        className="min-h-[44px] px-4 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-sm font-medium"
+                      >
+                        Try popup sign-in
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="settings-redirect-signin-btn-signedout"
+                        onClick={() => void signInWithGoogleRedirect()}
+                        className="min-h-[44px] px-4 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] text-sm font-medium"
+                      >
+                        Try redirect sign-in
+                      </button>
+                    </>
+                  )}
+                  {googleAuthError && (
+                    <p className="text-xs text-[#B91C1C] dark:text-[#FCA5A5]" data-testid="settings-google-auth-error-signedout">
+                      {googleAuthError}
+                    </p>
                   )}
                 </div>
               )}
