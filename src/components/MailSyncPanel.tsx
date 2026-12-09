@@ -33,6 +33,7 @@ export const MailSyncPanel: React.FC = () => {
     mailDocs,
     classroomPostDocs,
     user,
+    profile,
     syncStateDoc,
     fullSyncRunning,
     boundedSyncProgress,
@@ -43,6 +44,8 @@ export const MailSyncPanel: React.FC = () => {
     signInWithGoogle,
     signInWithGoogleRedirect,
     googleRedirectFallback,
+    isStandalonePwa,
+    googleAuthError,
   } = useCadence();
   const [filter, setFilter] = useState<Filter>('all');
   const [otpScan, setOtpScan] = useState<{ scanning: boolean; count: number | null; confirmed: boolean }>({
@@ -94,6 +97,23 @@ export const MailSyncPanel: React.FC = () => {
   }, [classroomPostDocs]);
 
   const excludedCourses = classroomStats?.excludedCourses ?? [];
+
+  // Classroom courses seen: every course courses.list returned last run,
+  // grouped by state. Selection flags come from the stored profile.
+  const coursesSeen = classroomStats?.coursesSeen ?? [];
+  const coursesSeenByState = useMemo(() => {
+    const groups = new Map<string, typeof coursesSeen>();
+    for (const c of coursesSeen) {
+      const arr = groups.get(c.state) ?? [];
+      arr.push(c);
+      groups.set(c.state, arr);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [coursesSeen]);
+  const selectedCourseIds = useMemo(
+    () => new Set(profile?.selectedClassroomCourseIds ?? []),
+    [profile?.selectedClassroomCourseIds]
+  );
 
   // Run status for the Coverage Report: a source is incomplete while its
   // backfill has no finished cursor, a resumable pageToken, or a lastError.
@@ -163,15 +183,25 @@ export const MailSyncPanel: React.FC = () => {
                 Reconnect Google
               </button>
             )}
-            {googleRedirectFallback && (
-              <button
-                type="button"
-                data-testid="redirect-signin-btn"
-                onClick={() => void signInWithGoogleRedirect()}
-                className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
-              >
-                Try redirect sign-in
-              </button>
+            {(googleRedirectFallback || isStandalonePwa) && (
+              <>
+                <button
+                  type="button"
+                  data-testid="popup-signin-btn"
+                  onClick={() => void signInWithGoogle()}
+                  className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+                >
+                  Try popup sign-in
+                </button>
+                <button
+                  type="button"
+                  data-testid="redirect-signin-btn"
+                  onClick={() => void signInWithGoogleRedirect()}
+                  className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+                >
+                  Try redirect sign-in
+                </button>
+              </>
             )}
             {fullSyncRunning ? (
               <button
@@ -421,6 +451,50 @@ export const MailSyncPanel: React.FC = () => {
               ))}
             </ul>
           )}
+          {coursesSeen.length > 0 && (
+            <details className="mt-2" data-testid="courses-seen-section">
+              <summary className="cursor-pointer text-[11px] font-medium text-[#4B5563] dark:text-[#94A3B8]">
+                Classroom courses seen ({coursesSeen.length} total
+                {coursesSeenByState.map(([st, list]) => ` · ${st} ${list.length}`).join('')})
+              </summary>
+              <div className="mt-1.5 space-y-2">
+                {coursesSeenByState.map(([state, list]) => (
+                  <div key={state}>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#9CA3AF] dark:text-[#64748B]">
+                      {state} ({list.length})
+                    </p>
+                    <ul className="mt-0.5 space-y-0.5">
+                      {list.map((c) => (
+                        <li key={c.id} className="flex items-baseline justify-between gap-2 text-[11px]">
+                          <span className="text-[#374151] dark:text-[#D1D5DB] truncate">
+                            {c.name}
+                            {c.section ? <span className="text-[#9CA3AF]"> · {c.section}</span> : null}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10px] text-[#9CA3AF] dark:text-[#64748B]">
+                            {selectedCourseIds.has(c.id) ? 'selected' : state === 'ACTIVE' ? 'not selected' : '—'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                <p className="text-[10px] text-[#9CA3AF] dark:text-[#64748B]">
+                  Selection:{' '}
+                  {profile?.classroomSelectionSource === 'user'
+                    ? 'set by you'
+                    : profile?.classroomSelectionSource === 'migration'
+                      ? 'migrated from old hidden-classes list'
+                      : profile?.classroomSelectionSource === 'preselect'
+                        ? 'automatic timetable preselect'
+                        : 'unknown'}
+                  {profile?.classroomSelectionUpdatedAtUtc
+                    ? ` · ${new Date(profile.classroomSelectionUpdatedAtUtc).toLocaleString()}`
+                    : ''}
+                  {' '}· per-course tick history is not stored — only the last selection write.
+                </p>
+              </div>
+            </details>
+          )}
           <p className="mt-2 text-[11px] text-[#9CA3AF] dark:text-[#64748B]">
             State updated {new Date(syncStateDoc.updatedAtUtc).toLocaleString()} · owner {syncStateDoc.ownerId.slice(0, 8)}…
             {gmailCursor?.pageToken ? ' · backfill paused — resumable' : ''}
@@ -438,14 +512,30 @@ export const MailSyncPanel: React.FC = () => {
               >
                 Reconnect Google
               </button>
-              {googleRedirectFallback && (
-                <button
-                  type="button"
-                  onClick={() => void signInWithGoogleRedirect()}
-                  className="min-h-[32px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
-                >
-                  Try redirect sign-in
-                </button>
+              {(googleRedirectFallback || isStandalonePwa) && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="coverage-popup-signin-btn"
+                    onClick={() => void signInWithGoogle()}
+                    className="min-h-[32px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
+                  >
+                    Try popup sign-in
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="coverage-redirect-signin-btn"
+                    onClick={() => void signInWithGoogleRedirect()}
+                    className="min-h-[32px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
+                  >
+                    Try redirect sign-in
+                  </button>
+                </>
+              )}
+              {googleAuthError && (
+                <span className="text-[11px] text-[#B91C1C] dark:text-[#FCA5A5]" data-testid="google-auth-error">
+                  {googleAuthError}
+                </span>
               )}
             </div>
           )}

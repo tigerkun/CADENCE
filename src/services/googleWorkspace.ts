@@ -1202,6 +1202,12 @@ export interface ClassroomPostsResult {
   perCourseFetched?: Record<string, number>;
   /** ACTIVE courses excluded by selectedCourseIds/hiddenCourseIds. */
   excludedCourses?: Array<{ id: string; name: string }>;
+  /**
+   * Every course courses.list returned (all states requested explicitly),
+   * for the Coverage Report "Classroom courses seen" debug section.
+   * Sync itself still targets ACTIVE courses only.
+   */
+  coursesSeen?: Array<{ id: string; name: string; section?: string; state: string }>;
 }
 
 /**
@@ -1230,17 +1236,26 @@ export async function fetchClassroomPosts(
   const maxPages = Math.max(1, Math.min(10, opts.maxPagesPerEndpoint ?? 5));
   const sinceMs = opts.sinceIso ? Date.parse(opts.sinceIso) : NaN;
 
-  // Course list (ACTIVE only). If caller pinned courseIds, still verify they exist.
+  // Course list. Request ALL states explicitly so the Coverage Report can show
+  // every course grouped by state; sync targets still filter to ACTIVE below
+  // (ARCHIVED/PROVISIONED/DECLINED/SUSPENDED are never fetched for posts).
+  const ALL_COURSE_STATES = ['ACTIVE', 'ARCHIVED', 'PROVISIONED', 'DECLINED', 'SUSPENDED'] as const;
   const coursePages = await fetchClassroomPages<{
-    courses?: Array<{ id: string; name: string; courseState?: string; updateTime?: string }>;
+    courses?: Array<{
+      id: string;
+      name: string;
+      section?: string;
+      courseState?: string;
+      updateTime?: string;
+    }>;
     nextPageToken?: string;
   }>(
     (pageToken) => {
       const qs = new URLSearchParams({
-        courseStates: 'ACTIVE',
         pageSize: '100',
-        fields: 'courses(id,name,courseState,updateTime),nextPageToken',
+        fields: 'courses(id,name,section,courseState,updateTime),nextPageToken',
       });
+      for (const st of ALL_COURSE_STATES) qs.append('courseStates', st);
       if (pageToken) qs.set('pageToken', pageToken);
       return `https://classroom.googleapis.com/v1/courses?${qs.toString()}`;
     },
@@ -1249,9 +1264,15 @@ export async function fetchClassroomPosts(
     maxPages
   );
 
-  let courses = coursePages
-    .flatMap((p) => p.courses ?? [])
-    .filter((c) => !c.courseState || c.courseState === 'ACTIVE');
+  const allCourses = coursePages.flatMap((p) => p.courses ?? []);
+  const coursesSeen = allCourses.map((c) => ({
+    id: c.id,
+    name: c.name || c.id,
+    ...(c.section ? { section: c.section } : {}),
+    state: c.courseState || 'ACTIVE',
+  }));
+
+  let courses = allCourses.filter((c) => !c.courseState || c.courseState === 'ACTIVE');
 
   const courseIdFilter = opts.courseIds?.length
     ? new Set(opts.courseIds.map((s) => s.trim()).filter(Boolean))
@@ -1441,6 +1462,7 @@ export async function fetchClassroomPosts(
     coursesFailed,
     perCourseFetched,
     excludedCourses,
+    coursesSeen,
   };
 }
 

@@ -741,6 +741,7 @@ async function runClassroomSync(
     coursesFailed: res.coursesFailed,
     ...(res.perCourseFetched ? { perCourseFetched: res.perCourseFetched } : {}),
     ...(res.excludedCourses?.length ? { excludedCourses: res.excludedCourses } : {}),
+    ...(res.coursesSeen?.length ? { coursesSeen: res.coursesSeen } : {}),
   } satisfies SyncRunStats;
   cursors[key] = next;
   return {

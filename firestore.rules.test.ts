@@ -14,6 +14,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
+import * as firestoreApi from 'firebase/firestore';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -345,6 +346,64 @@ describe('Phase B bounded sync collections (mail / classroomPosts / syncState)',
         await assertFails(setDoc(doc(db, `users/${OWNER_UID}/${col}/${docId}`), { hacked: true }));
         await assertFails(deleteDoc(doc(db, `users/${OWNER_UID}/${col}/${docId}`)));
       }
+    }
+  });
+});
+
+describe('Delete All My Data — production deletion path (emulator)', () => {
+  it('deletes mail / classroomPosts / syncState (and every listed collection) for the owner and leaves another user untouched', async () => {
+    const { deleteAllUserCollections, DELETE_ALL_COLLECTIONS } = await import(
+      './src/services/deleteAllCollections'
+    );
+
+    // Fixture: one doc in every deleted collection for BOTH allowlisted users.
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      for (const uid of [OWNER_UID, COLLEGE_UID]) {
+        for (const col of DELETE_ALL_COLLECTIONS) {
+          await setDoc(doc(ctx.firestore(), `users/${uid}/${col}/fixture_1`), {
+            ownerId: uid,
+            id: 'fixture_1',
+            schemaVersion: 1,
+          });
+        }
+      }
+    });
+
+    const ownerDb = testEnv
+      .authenticatedContext(OWNER_UID, { email: OWNER_EMAIL, email_verified: true })
+      .firestore();
+
+    // rules-unit-testing returns the compat-typed Firestore; the modular API
+    // functions accept it at runtime — cast for the type checker only.
+    const deleted = await deleteAllUserCollections(
+      OWNER_UID,
+      ownerDb as unknown as Parameters<typeof deleteAllUserCollections>[1],
+      firestoreApi
+    );
+    // Sanity: the three Phase B collections were actually exercised.
+    assert.ok(DELETE_ALL_COLLECTIONS.includes('mail'));
+    assert.ok(DELETE_ALL_COLLECTIONS.includes('classroomPosts'));
+    assert.ok(DELETE_ALL_COLLECTIONS.includes('syncState'));
+    assert.equal(deleted.mail, 1);
+    assert.equal(deleted.classroomPosts, 1);
+    assert.equal(deleted.syncState, 1);
+    for (const col of DELETE_ALL_COLLECTIONS) {
+      assert.notEqual(deleted[col], -1, `${col} delete errored`);
+    }
+
+    // Owner: every listed collection is empty.
+    for (const col of ['mail', 'classroomPosts', 'syncState', 'tasks', 'settings'] as const) {
+      const snap = await getDocs(collection(ownerDb, `users/${OWNER_UID}/${col}`));
+      assert.equal(snap.empty, true, `owner ${col} should be empty`);
+    }
+
+    // Other allowlisted user: fixture docs untouched.
+    const collegeDb = testEnv
+      .authenticatedContext(COLLEGE_UID, { email: COLLEGE_EMAIL, email_verified: true })
+      .firestore();
+    for (const col of ['mail', 'classroomPosts', 'syncState'] as const) {
+      const snap = await getDoc(doc(collegeDb, `users/${COLLEGE_UID}/${col}/fixture_1`));
+      assert.equal(snap.exists(), true, `college ${col} must survive`);
     }
   });
 });

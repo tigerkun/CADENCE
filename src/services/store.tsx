@@ -433,6 +433,10 @@ interface CadenceContextValue {
   signInWithGoogleRedirect: () => Promise<void>;
   /** True after a popup sign-in failed in a way a redirect can fix (blocked/closed). */
   googleRedirectFallback: boolean;
+  /** True when running as an installed PWA (standalone display mode). */
+  isStandalonePwa: boolean;
+  /** Last Google sign-in failure/cancel message from a redirect return; null when clean. */
+  googleAuthError: string | null;
   signOutUser: () => Promise<void>;
   syncGoogleWorkspace: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -611,6 +615,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [user, setUser] = useState<User | null>(null);
   const [hasGoogleToken, setHasGoogleToken] = useState(false);
   const [googleRedirectFallback, setGoogleRedirectFallback] = useState(false);
+  const [isStandalonePwa, setIsStandalonePwa] = useState(false);
+  const [googleAuthError, setGoogleAuthError] = useState<string | null>(null);
   const [tokenExpiredNotice, setTokenExpiredNotice] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -1043,14 +1049,21 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         .then(({ fb }) => {
           if (!active) return;
           // Completing a redirect sign-in returns the fresh user+token; the
-          // regular initAuth listener then keeps state in sync.
+          // regular initAuth listener then keeps state in sync. Failures and
+          // cancels surface as googleAuthError on the signed-out screen.
           void fb.completeRedirectSignIn().then((res) => {
-            if (res) {
+            if (res.status === 'signed-in' && res.user) {
               setUser(res.user);
               setHasGoogleToken(true);
               setGoogleRedirectFallback(false);
+              setGoogleAuthError(null);
+            } else if (res.status === 'error') {
+              setGoogleAuthError(`Google sign-in failed: ${res.message}`);
+            } else if (res.status === 'cancelled') {
+              setGoogleAuthError('Google sign-in was cancelled or did not finish. You can try again below.');
             }
           });
+          if (fb.isStandaloneDisplayMode()) setIsStandalonePwa(true);
           unsubAuth = fb.initAuth((authUser, token) => {
             setUser(authUser);
             setHasGoogleToken(Boolean(token));
@@ -1729,6 +1742,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             selectedClassroomCourseIds: resolved.selectedIds,
             excludedClassroomCourseIds: resolved.excludedIds,
             classroomSelectionConfirmed: resolved.confirmed,
+            classroomSelectionSource: resolved.migratedFromHidden ? 'migration' : 'preselect',
+            classroomSelectionUpdatedAtUtc: new Date().toISOString(),
           });
         }
 
@@ -1899,16 +1914,15 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setGoogleRedirectFallback(false);
     try {
       const { fb } = await loadFirebaseRuntime();
-      // Installed PWA / standalone: popups are blocked — go straight to the
-      // full-page redirect flow (completes via completeRedirectSignIn on load).
-      if (fb.isStandaloneDisplayMode()) {
-        await fb.googleSignInRedirect();
-        return;
-      }
+      // Always try popup first — including standalone, where the user can then
+      // pick "Try redirect sign-in" from the visible fallback. Auto-redirecting
+      // in standalone risked an unrecoverable loop when the auth domain differs
+      // from the app domain (onrender.com vs firebaseapp.com).
       const res = await fb.googleSignIn();
       setUser(res.user);
       setHasGoogleToken(true);
       setGoogleRedirectFallback(false);
+      setGoogleAuthError(null);
       setTokenExpiredNotice(false);
       showToast(`Connected as ${res.user.email ?? 'Google Account'}`);
       // Kick off immediate sync with fresh token
@@ -1935,7 +1949,9 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await fb.googleSignInRedirect();
       // Page navigates away; completion handled by completeRedirectSignIn on load.
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Redirect sign-in failed to start.');
+      const msg = err instanceof Error ? err.message : 'Redirect sign-in failed to start.';
+      setGoogleAuthError(msg);
+      showToast(msg);
       setIsSigningIn(false);
     }
   }, [showToast]);
@@ -1946,6 +1962,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setUser(null);
     setHasGoogleToken(false);
     setGoogleRedirectFallback(false);
+    setGoogleAuthError(null);
     setTokenExpiredNotice(false);
     setSyncStatus({
       calendar: { state: 'disconnected' },
@@ -2093,6 +2110,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         excludedClassroomCourseIds: cleanExcluded,
         hiddenClassroomCourseIds: cleanExcluded,
         classroomSelectionConfirmed: confirmed,
+        classroomSelectionSource: 'user',
+        classroomSelectionUpdatedAtUtc: new Date().toISOString(),
       });
       if (getLoadedAccessToken()) {
         void runWorkspaceSync({ forceRefresh: true, selectedIdsOverride: cleanSelected });
@@ -3848,52 +3867,12 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         // Ignore offline failure
       }
 
-      // 4. Delete Firestore documents if signed in (chunked at 450 ops/batch to stay strictly under Firestore's 500 limit)
-      const FIRESTORE_BATCH_LIMIT = 450;
+      // 4. Delete Firestore documents if signed in (extracted module — emulator-tested)
       if (user && fb.isFirestoreAvailable) {
-        const cols = [
-          'settings',
-          'academicEvents',
-          'dayOrderOverrides',
-          'courses',
-          'attendanceLogs',
-          'tasks',
-          'gymDays',
-          'workoutLogs',
-          'payments',
-          'recurringDues',
-          'dailyMetrics',
-          'habits',
-          'studyBlocks',
-          'focusSessions',
-          'examPrepPlans',
-          'courseGrades',
-          'personalReminders',
-          'splitPeople',
-          'splitExpenses',
-          'splitSettlements',
-          'whiteboardNotes',
-          'lectureRecaps',
-          // Phase B bounded-sync collections (mail / classroomPosts / syncState)
-          'mail',
-          'classroomPosts',
-          'syncState',
-        ];
-        for (const colName of cols) {
-          try {
-            const snap = await fs.getDocs(fs.collection(fb.db, 'users', user.uid, colName));
-            if (!snap.empty) {
-              for (let i = 0; i < snap.docs.length; i += FIRESTORE_BATCH_LIMIT) {
-                const chunk = snap.docs.slice(i, i + FIRESTORE_BATCH_LIMIT);
-                const batch = fs.writeBatch(fb.db);
-                chunk.forEach((d) => batch.delete(d.ref));
-                await batch.commit();
-              }
-            }
-          } catch (err) {
-            fb.handleFirestoreError(err, fb.OperationType.DELETE, `users/${user.uid}/${colName}`, true);
-          }
-        }
+        const { deleteAllUserCollections } = await import('./deleteAllCollections');
+        await deleteAllUserCollections(user.uid, fb.db, fs, (colName, err) => {
+          fb.handleFirestoreError(err, fb.OperationType.DELETE, `users/${user!.uid}/${colName}`, true);
+        });
       }
 
       // 5. Revoke Google OAuth grant & sign out (S7)
@@ -4055,6 +4034,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     signInWithGoogle,
     signInWithGoogleRedirect,
     googleRedirectFallback,
+    isStandalonePwa,
+    googleAuthError,
     signOutUser,
     syncGoogleWorkspace,
     syncNow,

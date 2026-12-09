@@ -23,6 +23,12 @@ import {
   readStoredGoogleToken,
   writeStoredGoogleToken,
 } from '../lib/googleTokenStore';
+import {
+  classifyRedirectCompletion,
+  markRedirectSignInPending,
+  takeRedirectSignInPending,
+  type RedirectSignInResult,
+} from '../lib/redirectSignIn';
 
 // B3 / S4 / S6b: Exact narrowest verified Workspace scopes (Gmail read-only, Drive app-created files only)
 export const WORKSPACE_SCOPES = [
@@ -224,30 +230,55 @@ export const isStandaloneDisplayMode = (): boolean => {
 };
 
 /**
- * Full-page redirect sign-in — required in standalone mode where popups are
- * blocked. Navigates away; completes via completeRedirectSignIn() on return.
+ * Full-page redirect sign-in — the escape hatch when popups are blocked
+ * (installed PWA on iOS). Navigates away; completes via completeRedirectSignIn
+ * on return. Marks a sessionStorage flag first so a cancelled/aborted return
+ * is reported instead of looking like a normal signed-out load.
  */
 export const googleSignInRedirect = async (): Promise<void> => {
-  await signInWithRedirect(auth, provider);
+  if (typeof window !== 'undefined') {
+    markRedirectSignInPending(window.sessionStorage);
+  }
+  try {
+    await signInWithRedirect(auth, provider);
+  } catch (err) {
+    // Never navigated — clear the flag so the next load isn't misread as a cancel.
+    if (typeof window !== 'undefined') takeRedirectSignInPending(window.sessionStorage);
+    throw err;
+  }
 };
+
+export type RedirectSignInCompletion = RedirectSignInResult & { user?: User };
 
 /**
  * Call once on app load. If the page just returned from a redirect sign-in,
  * resolves the credential, caches + persists the access token, and returns
- * the user. Returns null when there was no redirect result.
+ * status 'signed-in' with the user. 'cancelled'/'error' are surfaced to the UI;
+ * 'none' means an ordinary load with no redirect in flight.
  */
-export const completeRedirectSignIn = async (): Promise<{ user: User; accessToken: string } | null> => {
+export const completeRedirectSignIn = async (): Promise<RedirectSignInCompletion> => {
+  const wasPending =
+    typeof window !== 'undefined' ? takeRedirectSignInPending(window.sessionStorage) : false;
+  let result;
   try {
-    const result = await getRedirectResult(auth);
-    if (!result) return null;
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) return null;
-    pendingSignInEmail = result.user.email ?? null;
-    cacheToken(credential.accessToken, Date.now(), pendingSignInEmail);
-    return { user: result.user, accessToken: credential.accessToken };
-  } catch {
-    return null;
+    result = await getRedirectResult(auth);
+  } catch (err) {
+    return classifyRedirectCompletion({ accessToken: null, userPresent: false, error: err, wasPending });
   }
+  if (!result) {
+    return classifyRedirectCompletion({ accessToken: null, userPresent: false, error: null, wasPending });
+  }
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  const outcome = classifyRedirectCompletion({
+    accessToken: credential?.accessToken ?? null,
+    userPresent: true,
+    error: null,
+    wasPending,
+  });
+  if (outcome.status !== 'signed-in') return outcome;
+  pendingSignInEmail = result.user.email ?? null;
+  cacheToken(outcome.accessToken, Date.now(), pendingSignInEmail);
+  return { ...outcome, user: result.user };
 };
 
 export const getAccessToken = (): string | null => {
