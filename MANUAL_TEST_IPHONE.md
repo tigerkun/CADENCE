@@ -60,3 +60,20 @@ Use this checklist on your physical iPhone (iOS 16.4+) against the **published H
 2. **Verify:**
    - Screen stays awake while Cadence is foregrounded (when Wake Lock toggle is ON).
    - If you background/lock the iPhone and return after 60s, the remaining time never drifts (end-timestamp math), noting that iOS suspends the Web Audio chime while locked.
+
+---
+
+## 9. Phase B — Bounded Google Sync (Mail + Classroom Feed)
+
+Prereq: Google connected, `feat/full-sync` build deployed. First run does a bounded backfill (soft cap 400 docs/run; repeat "Sync now" until `Coverage report` shows `incremental` for `gmail` and `classroom`).
+
+1. **Synced Mail** (`Life → Synced Mail`):
+   - Whitelisted college/professor mail appears newest-first; non-whitelisted senders show under the `skipped` filter with a "why wasn't this shown" reason.
+   - Tap a message → opens Gmail; returning shows it as read (dot clears).
+   - `actionable` badge appears once AI classification lands (max 30 docs/run).
+2. **Classroom Feed** (`Life → Classroom`): announcements + course work grouped by course; submission states show for courseWork.
+3. **Coverage Report** (expand under Synced Mail header): per-source `backfill`/`incremental`, fail counts, backoff, last errors.
+4. **Today card**: if any synced mail is AI-actionable and unopened, a "Synced Mail — N actionable" card appears → opens `Life → Synced Mail`.
+5. **Retention**: "Prune >90d" deletes synced mail older than 90 days (derived data; resyncs if needed).
+6. **Incremental check**: after first backfill completes, send yourself a whitelisted test email → "Sync now" → it appears without a full re-fetch (cursor stays `incremental`).
+7. **Offline**: airplane mode → panels show last-synced Firestore data; sync failures surface in Coverage report, not crashes.

@@ -84,6 +84,15 @@ export class WorkspaceAuthError extends Error {
   }
 }
 
+export class WorkspaceApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+    this.name = 'WorkspaceApiError';
+  }
+}
+
 export class WorkspaceWriteFlagError extends Error {
   constructor(
     message = 'Google Calendar writes are disabled (feature flag googleCalendarWritesEnabled is OFF).'
@@ -125,7 +134,10 @@ async function gFetch<T>(
   }
   if (!res.ok) {
     const errText = await res.text().catch(() => res.statusText);
-    throw new Error(`${serviceName} API error (${res.status}): ${errText.slice(0, 200)}`);
+    throw new WorkspaceApiError(
+      res.status,
+      `${serviceName} API error (${res.status}): ${errText.slice(0, 200)}`
+    );
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -1011,4 +1023,464 @@ export async function fetchSingleEmailPlainBody(
   const extracted = extractTextFromMimeParts(msg.payload);
   const rawText = extracted.plain || extracted.html || msg.snippet || '';
   return sanitizePlainText(rawText, 4000);
+}
+
+// ---------------- Phase B: bounded incremental sync fetchers ----------------
+// These feed the Firestore-backed sync engine (src/lib/syncEngine.ts). They are
+// metadata-first, page-capped, and never fetch message bodies.
+
+/** Current Gmail historyId — the anchor for incremental history.list sync. */
+export async function fetchGmailProfile(
+  accessToken: string,
+  opts?: { fetchFn?: typeof fetch }
+): Promise<{ historyId?: string; emailAddress?: string; messagesTotal?: number }> {
+  const data = await gFetch<{
+    historyId?: string;
+    emailAddress?: string;
+    messagesTotal?: number;
+    threadsTotal?: number;
+  }>(
+    'https://gmail.googleapis.com/gmail/v1/users/me/profile?fields=historyId,emailAddress,messagesTotal,threadsTotal',
+    accessToken,
+    undefined,
+    opts?.fetchFn ?? fetch,
+    'Gmail'
+  );
+  return {
+    historyId: data.historyId,
+    emailAddress: data.emailAddress,
+    messagesTotal: data.messagesTotal,
+  };
+}
+
+export interface GmailHistoryPage {
+  /** Message ids added since startHistoryId (from messagesAdded). */
+  addedMessageIds: string[];
+  /** Message ids permanently deleted since startHistoryId. */
+  deletedMessageIds: string[];
+  /** Gmail's latest historyId after this page — safe cursor to persist. */
+  historyId?: string;
+  nextPageToken?: string;
+}
+
+/**
+ * One page of users.history.list. Throws WorkspaceApiError(404) when the
+ * stored startHistoryId expired — caller must fall back to backfill.
+ */
+export async function fetchGmailHistoryPage(
+  accessToken: string,
+  params: {
+    startHistoryId: string;
+    pageToken?: string;
+    maxResults?: number;
+    historyTypes?: string[];
+    fetchFn?: typeof fetch;
+  }
+): Promise<GmailHistoryPage> {
+  const qs = new URLSearchParams({
+    startHistoryId: params.startHistoryId,
+    maxResults: String(Math.max(1, Math.min(500, params.maxResults ?? 100))),
+    fields:
+      'history(id,messagesAdded/message(id,threadId),messagesDeleted/message(id,threadId)),nextPageToken,historyId',
+  });
+  if (params.pageToken) qs.set('pageToken', params.pageToken);
+  if (params.historyTypes?.length) qs.set('historyTypes', params.historyTypes.join(','));
+
+  const data = await gFetch<{
+    history?: Array<{
+      id?: string;
+      messagesAdded?: Array<{ message?: { id?: string; threadId?: string } }>;
+      messagesDeleted?: Array<{ message?: { id?: string; threadId?: string } }>;
+    }>;
+    nextPageToken?: string;
+    historyId?: string;
+  }>(
+    `https://gmail.googleapis.com/gmail/v1/users/me/history?${qs.toString()}`,
+    accessToken,
+    undefined,
+    params.fetchFn ?? fetch,
+    'Gmail'
+  );
+
+  const added = new Set<string>();
+  const deleted = new Set<string>();
+  for (const h of data.history ?? []) {
+    for (const m of h.messagesAdded ?? []) {
+      if (m.message?.id) added.add(m.message.id);
+    }
+    for (const m of h.messagesDeleted ?? []) {
+      if (m.message?.id) deleted.add(m.message.id);
+    }
+  }
+  // A message both added-then-deleted nets out as deleted.
+  for (const id of added) {
+    if (deleted.has(id)) added.delete(id);
+  }
+  return {
+    addedMessageIds: [...added],
+    deletedMessageIds: [...deleted],
+    historyId: data.historyId,
+    nextPageToken: data.nextPageToken,
+  };
+}
+
+export interface GmailMessageMeta {
+  id: string;
+  threadId?: string;
+  labelIds: string[];
+  snippet?: string;
+  /** internalDate as epoch ms. */
+  internalDateMs?: number;
+  /** Lowercased header name → value (first occurrence wins). */
+  headers: Record<string, string>;
+}
+
+const GMAIL_META_FIELDS =
+  'id,threadId,labelIds,snippet,internalDate,payload/headers';
+
+/** Metadata-only fetch for one message (no body). Used by the sync engine. */
+export async function fetchGmailMessageMetadata(
+  accessToken: string,
+  messageId: string,
+  opts?: { fetchFn?: typeof fetch }
+): Promise<GmailMessageMeta> {
+  const meta = await gFetch<{
+    id: string;
+    threadId?: string;
+    labelIds?: string[];
+    snippet?: string;
+    internalDate?: string;
+    payload?: { headers?: Array<{ name: string; value: string }> };
+  }>(
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe&metadataHeaders=Precedence&metadataHeaders=Auto-Submitted&fields=${GMAIL_META_FIELDS}`,
+    accessToken,
+    undefined,
+    opts?.fetchFn ?? fetch,
+    'Gmail'
+  );
+  const headers: Record<string, string> = {};
+  for (const h of meta.payload?.headers ?? []) {
+    const key = (h.name || '').toLowerCase();
+    if (key && !(key in headers)) headers[key] = h.value ?? '';
+  }
+  const internalMs = meta.internalDate ? Number(meta.internalDate) : NaN;
+  return {
+    id: meta.id,
+    threadId: meta.threadId,
+    labelIds: meta.labelIds ?? [],
+    snippet: meta.snippet,
+    internalDateMs: Number.isFinite(internalMs) ? internalMs : undefined,
+    headers,
+  };
+}
+
+/** Raw Classroom post fetched for persistence (pre-ownerId/timestamps). */
+export interface ClassroomPostRaw {
+  id: string;
+  courseId: string;
+  courseName: string;
+  kind: 'announcement' | 'courseWork';
+  text: string;
+  title?: string;
+  dueDate?: string;
+  maxPoints?: number;
+  creationTime?: string;
+  updateTime: string;
+  alternateLink?: string;
+  topicId?: string;
+  materials?: ClassroomMaterial[];
+  submissionState?: ClassroomSubmissionState;
+}
+
+export interface ClassroomPostsResult {
+  posts: ClassroomPostRaw[];
+  /** Per-course newest updateTime seen — becomes the course watermark. */
+  courseWatermarks: Record<string, string>;
+  coursesSynced: number;
+  coursesFailed: number;
+  /** Posts kept per course (after watermark filtering) — Coverage Report. */
+  perCourseFetched?: Record<string, number>;
+  /** ACTIVE courses excluded by selectedCourseIds/hiddenCourseIds. */
+  excludedCourses?: Array<{ id: string; name: string }>;
+}
+
+/**
+ * Fetch announcements + courseWork for target ACTIVE courses, optionally only
+ * items newer than `sinceIso` (client-side watermark — Classroom has no
+ * updateTime filter param). Bounded: maxPagesPerEndpoint pages per endpoint,
+ * courses processed in batches of 6 like fetchClassroomSync.
+ */
+export async function fetchClassroomPosts(
+  accessToken: string,
+  opts: {
+    selectedCourseIds?: string[];
+    hiddenCourseIds?: string[];
+    sinceIso?: string;
+    /** Per-course watermark override (courseId → ISO); falls back to sinceIso. */
+    sinceIsoByCourse?: Record<string, string>;
+    courseIds?: string[];
+    maxPagesPerEndpoint?: number;
+    maxCourses?: number;
+    fetchFn?: typeof fetch;
+    nowMs?: number;
+  } = {}
+): Promise<ClassroomPostsResult> {
+  const fetchFn = opts.fetchFn ?? fetch;
+  const nowMs = opts.nowMs ?? Date.now();
+  const maxPages = Math.max(1, Math.min(10, opts.maxPagesPerEndpoint ?? 5));
+  const sinceMs = opts.sinceIso ? Date.parse(opts.sinceIso) : NaN;
+
+  // Course list (ACTIVE only). If caller pinned courseIds, still verify they exist.
+  const coursePages = await fetchClassroomPages<{
+    courses?: Array<{ id: string; name: string; courseState?: string; updateTime?: string }>;
+    nextPageToken?: string;
+  }>(
+    (pageToken) => {
+      const qs = new URLSearchParams({
+        courseStates: 'ACTIVE',
+        pageSize: '100',
+        fields: 'courses(id,name,courseState,updateTime),nextPageToken',
+      });
+      if (pageToken) qs.set('pageToken', pageToken);
+      return `https://classroom.googleapis.com/v1/courses?${qs.toString()}`;
+    },
+    accessToken,
+    fetchFn,
+    maxPages
+  );
+
+  let courses = coursePages
+    .flatMap((p) => p.courses ?? [])
+    .filter((c) => !c.courseState || c.courseState === 'ACTIVE');
+
+  const courseIdFilter = opts.courseIds?.length
+    ? new Set(opts.courseIds.map((s) => s.trim()).filter(Boolean))
+    : null;
+  if (courseIdFilter) courses = courses.filter((c) => courseIdFilter.has(c.id));
+
+  const selectedSet = Array.isArray(opts.selectedCourseIds)
+    ? new Set(opts.selectedCourseIds.map((s) => s.trim()).filter(Boolean))
+    : null;
+  const hiddenSet = new Set((opts.hiddenCourseIds ?? []).map((s) => s.trim()).filter(Boolean));
+  let target = selectedSet
+    ? courses.filter((c) => selectedSet.has(c.id))
+    : courses.filter((c) => !hiddenSet.has(c.id));
+  const maxCourses = opts.maxCourses ?? 40;
+  const syncedCandidateIds = new Set(target.map((c) => c.id));
+  target = target.slice(0, Math.max(1, maxCourses));
+  // ACTIVE courses the user excluded via selection/hidden lists (Coverage Report).
+  const excludedCourses = courses
+    .filter((c) => !syncedCandidateIds.has(c.id))
+    .map((c) => ({ id: c.id, name: c.name || c.id }));
+
+  const posts: ClassroomPostRaw[] = [];
+  const courseWatermarks: Record<string, string> = {};
+  const perCourseFetched: Record<string, number> = {};
+  const bumpFetched = (courseId: string) => {
+    perCourseFetched[courseId] = (perCourseFetched[courseId] ?? 0) + 1;
+  };
+  let coursesFailed = 0;
+
+  const isNewer = (iso: string | undefined, courseSinceMs: number): boolean => {
+    if (!iso) return true;
+    if (!Number.isFinite(courseSinceMs)) return true;
+    const t = Date.parse(iso);
+    return !Number.isFinite(t) || t > courseSinceMs;
+  };
+
+  for (let i = 0; i < target.length; i += 6) {
+    const batch = target.slice(i, i + 6);
+    await Promise.all(
+      batch.map(async (course) => {
+        const courseEncoded = encodeURIComponent(course.id);
+        const courseName = course.name || course.id;
+        let watermark = course.updateTime ?? '';
+        const courseSinceIso = opts.sinceIsoByCourse?.[course.id] ?? opts.sinceIso;
+        const courseSinceMs = courseSinceIso ? Date.parse(courseSinceIso) : NaN;
+        const bump = (iso?: string) => {
+          if (iso && (!watermark || iso > watermark)) watermark = iso;
+        };
+        try {
+          const [annPages, cwPages, subPages] = await Promise.all([
+            fetchClassroomPages<{
+              announcements?: Array<{
+                id: string; text?: string; creationTime?: string; updateTime?: string;
+                alternateLink?: string; materials?: RawClassroomMaterial[];
+              }>;
+              nextPageToken?: string;
+            }>(
+              (pageToken) => {
+                const qs = new URLSearchParams({
+                  pageSize: '100',
+                  fields: 'announcements(id,text,creationTime,updateTime,alternateLink,materials),nextPageToken',
+                });
+                if (pageToken) qs.set('pageToken', pageToken);
+                return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/announcements?${qs.toString()}`;
+              },
+              accessToken,
+              fetchFn,
+              maxPages
+            ),
+            fetchClassroomPages<{
+              courseWork?: Array<{
+                id: string; title?: string; description?: string;
+                dueDate?: { year?: number; month?: number; day?: number };
+                dueTime?: { hours?: number; minutes?: number };
+                maxPoints?: number; topicId?: string; alternateLink?: string;
+                updateTime?: string; materials?: RawClassroomMaterial[];
+              }>;
+              nextPageToken?: string;
+            }>(
+              (pageToken) => {
+                const qs = new URLSearchParams({
+                  pageSize: '100',
+                  fields:
+                    'courseWork(id,title,description,dueDate,dueTime,maxPoints,topicId,alternateLink,updateTime,materials),nextPageToken',
+                });
+                if (pageToken) qs.set('pageToken', pageToken);
+                return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/courseWork?${qs.toString()}`;
+              },
+              accessToken,
+              fetchFn,
+              maxPages
+            ),
+            fetchClassroomPages<{
+              studentSubmissions?: Array<{
+                courseWorkId: string; state?: ClassroomSubmissionState;
+              }>;
+              nextPageToken?: string;
+            }>(
+              (pageToken) => {
+                const qs = new URLSearchParams({
+                  userId: 'me',
+                  pageSize: '100',
+                  fields: 'studentSubmissions(courseWorkId,state),nextPageToken',
+                });
+                if (pageToken) qs.set('pageToken', pageToken);
+                return `https://classroom.googleapis.com/v1/courses/${courseEncoded}/courseWork/-/studentSubmissions?${qs.toString()}`;
+              },
+              accessToken,
+              fetchFn,
+              maxPages
+            ),
+          ]);
+
+          const subByCwId = new Map<string, ClassroomSubmissionState | undefined>();
+          for (const page of subPages) {
+            for (const s of page.studentSubmissions ?? []) {
+              subByCwId.set(s.courseWorkId, s.state);
+            }
+          }
+
+          for (const page of annPages) {
+            for (const ann of page.announcements ?? []) {
+              bump(ann.updateTime ?? ann.creationTime);
+              const updateTime = ann.updateTime || ann.creationTime || new Date(nowMs).toISOString();
+              if (!isNewer(updateTime, courseSinceMs)) continue;
+              const materials = extractClassroomMaterials(ann.materials);
+              if (!ann.text && !materials?.length) continue;
+              posts.push({
+                id: `${course.id}:ann:${ann.id}`,
+                courseId: course.id,
+                courseName,
+                kind: 'announcement',
+                text: (ann.text || '').slice(0, 2400),
+                creationTime: ann.creationTime,
+                updateTime,
+                alternateLink: ann.alternateLink,
+                materials,
+              });
+              bumpFetched(course.id);
+            }
+          }
+
+          for (const page of cwPages) {
+            for (const cw of page.courseWork ?? []) {
+              bump(cw.updateTime);
+              const updateTime = cw.updateTime || new Date(nowMs).toISOString();
+              if (!isNewer(updateTime, courseSinceMs)) continue;
+              const { dueAtUtc } = convertClassroomDueDate(
+                { dueDate: cw.dueDate, dueTime: cw.dueTime },
+                DEFAULT_TIMEZONE
+              );
+              const materials = extractClassroomMaterials(cw.materials);
+              posts.push({
+                id: `${course.id}:cw:${cw.id}`,
+                courseId: course.id,
+                courseName,
+                kind: 'courseWork',
+                text: (cw.description || cw.title || '').slice(0, 2400),
+                title: cw.title,
+                dueDate: dueAtUtc ?? undefined,
+                maxPoints: cw.maxPoints,
+                updateTime,
+                alternateLink: cw.alternateLink,
+                topicId: cw.topicId,
+                materials,
+                submissionState: subByCwId.get(cw.id),
+              });
+              bumpFetched(course.id);
+            }
+          }
+
+          if (watermark) courseWatermarks[course.id] = watermark;
+        } catch {
+          coursesFailed += 1;
+        }
+      })
+    );
+  }
+
+  return {
+    posts,
+    courseWatermarks,
+    coursesSynced: target.length - coursesFailed,
+    coursesFailed,
+    perCourseFetched,
+    excludedCourses,
+  };
+}
+
+export interface GmailMessageListPage {
+  messageIds: string[];
+  nextPageToken?: string;
+  resultSizeEstimate?: number;
+}
+
+/**
+ * One page of users.messages.list for the bounded backfill. `query` is the
+ * same digest query used by fetchGmailDigestHeaders. Page token is persisted
+ * in the sync cursor so a capped run resumes mid-list.
+ */
+export async function fetchGmailMessageListPage(
+  accessToken: string,
+  params: {
+    query: string;
+    pageToken?: string;
+    maxResults?: number;
+    fetchFn?: typeof fetch;
+  }
+): Promise<GmailMessageListPage> {
+  const qs = new URLSearchParams({
+    q: params.query,
+    maxResults: String(Math.max(1, Math.min(500, params.maxResults ?? 100))),
+    fields: 'messages(id),nextPageToken,resultSizeEstimate',
+  });
+  if (params.pageToken) qs.set('pageToken', params.pageToken);
+  const data = await gFetch<{
+    messages?: Array<{ id: string }>;
+    nextPageToken?: string;
+    resultSizeEstimate?: number;
+  }>(
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages?${qs.toString()}`,
+    accessToken,
+    undefined,
+    params.fetchFn ?? fetch,
+    'Gmail'
+  );
+  return {
+    messageIds: (data.messages ?? []).map((m) => m.id),
+    nextPageToken: data.nextPageToken,
+    resultSizeEstimate: data.resultSizeEstimate,
+  };
 }

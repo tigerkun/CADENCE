@@ -47,6 +47,7 @@ import {
   type CadenceBackupPayload,
   type CalendarLayerPrefs,
   type ClassroomAnnouncement,
+  type ClassroomPostDoc,
   type CollegeEmailDigestItem,
   type CommandHistoryEntry,
   type Course,
@@ -64,6 +65,7 @@ import {
   type GymDay,
   type HubTab,
   type LectureRecap,
+  type MailMessageDoc,
   type MealType,
   type MessSchedule,
   type PaymentItem,
@@ -76,6 +78,7 @@ import {
   type SplitSettlement,
   type StudyBlock,
   type SourceAuthState,
+  type SyncStateDoc,
   type SyncStatusMap,
   type TaskItem,
   type UiPrefs,
@@ -379,6 +382,15 @@ interface CadenceContextValue {
   isScanningBankAlerts: boolean;
   classroomCourses: ClassroomCourseSummary[];
   classroomAnnouncements: ClassroomAnnouncement[];
+  // Phase B bounded Firestore sync (mail / classroomPosts / syncState)
+  mailDocs: MailMessageDoc[];
+  classroomPostDocs: ClassroomPostDoc[];
+  syncStateDoc: SyncStateDoc | null;
+  fullSyncRunning: boolean;
+  boundedSyncProgress: { source: 'gmail' | 'classroom'; phase: string; processed: number; written: number } | null;
+  cancelBoundedSync: () => void;
+  runBoundedSync: (opts?: { trigger?: 'auto' | 'manual' }) => Promise<void>;
+  refreshBoundedSyncData: () => Promise<void>;
   pendingShortcutExtracts: PendingShortcutExtract[];
   // S6a collections
   studyBlocks: StudyBlock[];
@@ -648,6 +660,11 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [classroomAnnouncements, setClassroomAnnouncements] = useState<ClassroomAnnouncement[]>(
     initial.classroomAnnouncements ?? []
   );
+  // Phase B bounded sync collections (loaded lazily — not part of cold-open budget)
+  const [mailDocs, setMailDocs] = useState<MailMessageDoc[]>([]);
+  const [classroomPostDocs, setClassroomPostDocs] = useState<ClassroomPostDoc[]>([]);
+  const [syncStateDoc, setSyncStateDoc] = useState<SyncStateDoc | null>(null);
+  const [fullSyncRunning, setFullSyncRunning] = useState(false);
   const [pendingShortcutExtracts, setPendingShortcutExtracts] = useState<PendingShortcutExtract[]>([]);
   const [studyBlocks, setStudyBlocks] = useState<StudyBlock[]>(initial.studyBlocks ?? []);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>(initial.focusSessions ?? []);
@@ -1424,6 +1441,167 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updateProfileRef = useRef<((patch: Partial<UserProfile>) => Promise<void>) | null>(null);
 
+  // Phase B: bounded persistent Google sync → Firestore (mail/classroomPosts/syncState).
+  // Lazy readers keep these collections out of the cold-open listener budget.
+  const refreshBoundedSyncData = useCallback(async () => {
+    if (!user) {
+      setMailDocs([]);
+      setClassroomPostDocs([]);
+      setSyncStateDoc(null);
+      return;
+    }
+    const uid = user.uid;
+    const sf = await import('./syncFirestore');
+    const [mail, posts, state] = await Promise.all([
+      sf.readRecentMail(uid),
+      sf.readRecentClassroomPosts(uid),
+      sf.readSyncState(uid),
+    ]);
+    setMailDocs(mail);
+    setClassroomPostDocs(posts);
+    setSyncStateDoc(state);
+  }, [user]);
+
+  // Auto-triggered bounded syncs are capped at one attempt per 15 minutes per
+  // app session; manual "Sync now" is unrestricted. Cursor-level minInterval
+  // (passed to runFullSync) enforces the same gate across reloads.
+  const lastAutoBoundedSyncAtRef = useRef(0);
+  const lastAutoClassifyAtRef = useRef(0);
+  const boundedSyncCancelRef = useRef<{ cancelled: boolean } | null>(null);
+  const [boundedSyncProgress, setBoundedSyncProgress] = useState<{
+    source: 'gmail' | 'classroom';
+    phase: string;
+    processed: number;
+    written: number;
+  } | null>(null);
+  const BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS = 15 * 60 * 1000;
+  /** Auto (background) classification may use at most 40% of the daily AI cap. */
+  const AUTO_CLASSIFY_BUDGET_RATIO = 0.4;
+
+  const cancelBoundedSync = useCallback(() => {
+    if (boundedSyncCancelRef.current) boundedSyncCancelRef.current.cancelled = true;
+  }, []);
+
+  const runBoundedSync = useCallback(async (opts?: { trigger?: 'auto' | 'manual' }) => {
+    const trigger = opts?.trigger ?? 'manual';
+    const token = getLoadedAccessToken();
+    if (!token || !user) return;
+    const nowMs = Date.now();
+    if (trigger === 'auto') {
+      if (nowMs - lastAutoBoundedSyncAtRef.current < BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS) return;
+      lastAutoBoundedSyncAtRef.current = nowMs;
+    }
+    if (boundedSyncCancelRef.current) return; // already running
+    const cancelState = { cancelled: false };
+    boundedSyncCancelRef.current = cancelState;
+    setBoundedSyncProgress(null);
+    setFullSyncRunning(true);
+    try {
+      const whitelistInfo = ensureDefaultCollegeWhitelist(
+        profile.collegeSenderWhitelist,
+        profile.whitelistSeedVersion
+      );
+      const { runFullSync } = await import('./fullSync');
+      const effectiveSelectedIds = Array.isArray(profile.selectedClassroomCourseIds)
+        ? profile.selectedClassroomCourseIds
+        : undefined;
+      await runFullSync({
+        accessToken: token,
+        ownerId: user.uid,
+        whitelist: whitelistInfo.whitelist,
+        courses,
+        daysWindow: profile.emailDigestDays ?? 30,
+        includeBankAlerts: profile.bankAlertEnabled,
+        bankSenders: profile.bankSenderWhitelist,
+        includeUpdates: profile.emailIncludeUpdates ?? true,
+        includePromotions: profile.emailIncludePromotions ?? false,
+        includeSocial: profile.emailIncludeSocial ?? false,
+        includeSent: profile.emailIncludeSent ?? false,
+        classroom: {
+          selectedCourseIds: effectiveSelectedIds,
+          hiddenCourseIds: profile.hiddenClassroomCourseIds ?? [],
+        },
+        minIntervalMs: trigger === 'auto' ? BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS : 0,
+        timeZone: profile.timeZone,
+        isCancelled: () => cancelState.cancelled,
+        onProgress: (p) => setBoundedSyncProgress(p),
+      });
+
+      // B3: rules-passed mail gets a bounded AI classification pass. Manual
+      // syncs always classify; auto syncs classify at most once per 15 min AND
+      // may consume at most 40% of the daily AI cap, leaving headroom for
+      // manual syncs and voice features.
+      const canClassify =
+        trigger === 'manual' ||
+        nowMs - lastAutoClassifyAtRef.current >= BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS;
+      if (canClassify && !cancelState.cancelled) {
+        if (trigger === 'auto') lastAutoClassifyAtRef.current = nowMs;
+        try {
+          const { classifyPendingMailDocs } = await import('./mailClassifier');
+          const { writeDocsBatch } = await import('./syncFirestore');
+          let maxBatches: number | undefined;
+          if (trigger === 'auto') {
+            try {
+              const headers = await getServerAuthHeaders();
+              const statusRes = await fetch('/api/ai/status', { headers });
+              if (statusRes.ok) {
+                const st = (await statusRes.json()) as { usedToday?: number; dailyCap?: number };
+                const cap = typeof st.dailyCap === 'number' && st.dailyCap > 0 ? st.dailyCap : 150;
+                const used = typeof st.usedToday === 'number' ? st.usedToday : 0;
+                maxBatches = Math.max(0, Math.floor(cap * AUTO_CLASSIFY_BUDGET_RATIO) - used);
+              }
+            } catch {
+              maxBatches = 0; // can't verify budget → don't spend auto AI calls
+            }
+          }
+          if (trigger === 'manual' || (maxBatches ?? 0) > 0) {
+            await classifyPendingMailDocs({
+              ownerId: user.uid,
+              timeZone: profile.timeZone,
+              courses,
+              maxBatches,
+              deps: {
+                getAuthHeaders: getServerAuthHeaders,
+                writeDocs: (uid, docs) => writeDocsBatch(uid, 'mail', docs),
+              },
+            });
+          }
+        } catch {
+          // Classification is best-effort; docs stay 'rule' and retry next run.
+        }
+      }
+    } catch {
+      // Sync failures are captured in syncState cursors; UI surfaces them via syncStateDoc.
+    } finally {
+      boundedSyncCancelRef.current = null;
+      setBoundedSyncProgress(null);
+      setFullSyncRunning(false);
+      void refreshBoundedSyncData();
+    }
+  }, [
+    courses,
+    getServerAuthHeaders,
+    profile.bankAlertEnabled,
+    profile.bankSenderWhitelist,
+    profile.collegeSenderWhitelist,
+    profile.emailDigestDays,
+    profile.emailIncludePromotions,
+    profile.emailIncludeSent,
+    profile.emailIncludeSocial,
+    profile.emailIncludeUpdates,
+    profile.hiddenClassroomCourseIds,
+    profile.selectedClassroomCourseIds,
+    profile.timeZone,
+    profile.whitelistSeedVersion,
+    refreshBoundedSyncData,
+    user,
+  ]);
+
+  // Hydrate bounded sync collections whenever the signed-in user changes.
+  useEffect(() => {
+    void refreshBoundedSyncData();
+  }, [refreshBoundedSyncData]);
+
   // Browser-direct Google Workspace Sync (S3, P4, P5, Phase A)
   const runWorkspaceSync = useCallback(
     async (opts?: { forceRefresh?: boolean; hiddenIdsOverride?: string[]; selectedIdsOverride?: string[] }) => {
@@ -1645,6 +1823,12 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }));
       }
 
+      // Phase B: kick the bounded persistent sync after a successful workspace pull.
+      // Engine self-throttles via syncState cursors (min interval + backoff).
+      if (gmailRes.status === 'fulfilled' || clsRes.status === 'fulfilled') {
+        void runBoundedSync({ trigger: 'auto' });
+      }
+
       if (anyAuthExpired) {
         const { fb } = await loadFirebaseRuntime();
         fb.clearAccessToken();
@@ -1673,6 +1857,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       profile.selectedClassroomCourseIds,
       profile.timeZone,
       profile.whitelistSeedVersion,
+      runBoundedSync,
       tasks,
       user,
       writeFirestoreDoc,
@@ -3777,6 +3962,14 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     isScanningBankAlerts,
     classroomCourses,
     classroomAnnouncements,
+    mailDocs,
+    classroomPostDocs,
+    syncStateDoc,
+    fullSyncRunning,
+    boundedSyncProgress,
+    cancelBoundedSync,
+    runBoundedSync,
+    refreshBoundedSyncData,
     pendingShortcutExtracts,
     studyBlocks,
     focusSessions,

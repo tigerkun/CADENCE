@@ -90,6 +90,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     calendarEvents,
     emailDigest,
     emailReviewQueue,
+    mailDocs,
     studyBlocks,
     personalReminders,
     syncStatus,
@@ -1353,6 +1354,43 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </button>
           )}
 
+          {/* Phase B: actionable synced-mail card */}
+          {(() => {
+            const actionableUnread = mailDocs.filter((d) => d.aiActionable && !d.openedAtUtc && !d.removedAtUtc);
+            if (actionableUnread.length === 0) return null;
+            return (
+              <section
+                data-testid="today-synced-mail-card"
+                className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    Synced Mail — {actionableUnread.length} actionable
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('life', 'mail')}
+                    className="min-h-[36px] px-2 text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                  >
+                    Open Mail
+                  </button>
+                </div>
+                {actionableUnread.slice(0, 3).map((d) => (
+                  <a
+                    key={d.id}
+                    href={buildGmailMessageUrl(d.id, user?.email ?? undefined)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-xs text-[#4B5563] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9] truncate"
+                  >
+                    <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">{d.subject}</span>
+                    {' · '}{d.from}
+                  </a>
+                ))}
+              </section>
+            );
+          })()}
+
           {/* College Email Digest Card (S5a: pending review count, New badges, Open in Gmail) */}
           {isCardVisible('email_digest') && (
           <section
@@ -1407,7 +1445,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         {item.dateLocal ? `${item.dateLocal}${item.timeLocal ? ` · ${item.timeLocal}` : ''}` : item.from}
                       </span>
                       <a
-                        href={buildGmailMessageUrl(item.messageId)}
+                        href={buildGmailMessageUrl(item.messageId, user?.email ?? undefined)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-0.5 shrink-0"
@@ -1438,7 +1476,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">New</span>
                         )}
                         <a
-                          href={buildGmailMessageUrl(em.id)}
+                          href={buildGmailMessageUrl(em.id, user?.email ?? undefined)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline"
