@@ -39,11 +39,21 @@ function makeMeta(id: string, m: { from: string; subject: string; extraHeaders?:
   };
 }
 
-function mockFetch(gmail: MockGmail, classroom?: { courseId?: string; announcements?: unknown[]; courseWork?: unknown[] }): typeof fetch {
+function mockFetch(
+  gmail: MockGmail,
+  classroom?: {
+    courseId?: string;
+    courses?: Array<{ id: string; name: string; courseState?: string; updateTime?: string }>;
+    announcements?: unknown[];
+    courseWork?: unknown[];
+  },
+  recordedUrls?: string[]
+): typeof fetch {
   let listCall = 0;
   let historyCall = 0;
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
+    recordedUrls?.push(url);
     if (url.includes('/profile')) {
       return jsonResponse({ historyId: gmail.profileHistoryId ?? 'h100', emailAddress: 'me@vitbhopal.ac.in' });
     }
@@ -91,9 +101,11 @@ function mockFetch(gmail: MockGmail, classroom?: { courseId?: string; announceme
     }
     if (url.includes('/courses?')) {
       return jsonResponse({
-        courses: [
-          { id: classroom?.courseId ?? 'c1', name: 'CS101', courseState: 'ACTIVE', updateTime: '2026-01-01T00:00:00Z' },
-        ],
+        courses:
+          classroom?.courses ??
+          [
+            { id: classroom?.courseId ?? 'c1', name: 'CS101', courseState: 'ACTIVE', updateTime: '2026-01-01T00:00:00Z' },
+          ],
       });
     }
     return jsonResponse({ error: { message: `unmocked ${url}` } }, 500);
@@ -297,5 +309,59 @@ describe('runFullSync — classroom', () => {
     const r2 = await runFullSync({ ...baseParams, fetchFn, store, gmail: { enabled: false } });
     assert.equal(r2.classroom?.fetched, 0);
     assert.equal(posts.size, 2);
+  });
+
+  it('never fetches or stores posts for ARCHIVED or hidden/excluded courses', async () => {
+    const { store, posts } = makeStore();
+    const recordedUrls: string[] = [];
+    const classroom = {
+      courses: [
+        { id: 'c1', name: 'CS101', courseState: 'ACTIVE', updateTime: '2026-01-01T00:00:00Z' },
+        { id: 'c2', name: 'Old Class', courseState: 'ARCHIVED', updateTime: '2026-01-01T00:00:00Z' },
+        { id: 'c3', name: 'Hidden Class', courseState: 'ACTIVE', updateTime: '2026-01-01T00:00:00Z' },
+      ],
+      announcements: [
+        { id: 'a1', text: 'Only from c1', creationTime: '2026-01-20T00:00:00Z', updateTime: '2026-01-20T00:00:00Z' },
+      ],
+      courseWork: [],
+    };
+    const fetchFn = mockFetch({ profileHistoryId: 'h1', listPages: [{ ids: [] }] }, classroom, recordedUrls);
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn,
+      store,
+      gmail: { enabled: false },
+      classroom: { hiddenCourseIds: ['c3'] },
+    });
+    assert.equal(res.classroom?.coursesSynced, 1);
+    assert.ok(recordedUrls.some((u) => u.includes('/courses/c1/')));
+    assert.equal(recordedUrls.some((u) => u.includes('/courses/c2/')), false, 'ARCHIVED course endpoints must never be fetched');
+    assert.equal(recordedUrls.some((u) => u.includes('/courses/c3/')), false, 'hidden course endpoints must never be fetched');
+    for (const p of posts.values() as Iterable<{ courseId: string }>) {
+      assert.equal(p.courseId, 'c1');
+    }
+  });
+
+  it('with selectedCourseIds, only those ACTIVE courses are fetched', async () => {
+    const { store } = makeStore();
+    const recordedUrls: string[] = [];
+    const classroom = {
+      courses: [
+        { id: 'c1', name: 'CS101', courseState: 'ACTIVE', updateTime: '2026-01-01T00:00:00Z' },
+        { id: 'c9', name: 'Other', courseState: 'ACTIVE', updateTime: '2026-01-01T00:00:00Z' },
+      ],
+      announcements: [],
+      courseWork: [],
+    };
+    const fetchFn = mockFetch({ profileHistoryId: 'h1', listPages: [{ ids: [] }] }, classroom, recordedUrls);
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn,
+      store,
+      gmail: { enabled: false },
+      classroom: { selectedCourseIds: ['c1'] },
+    });
+    assert.equal(res.classroom?.coursesSynced, 1);
+    assert.equal(recordedUrls.some((u) => u.includes('/courses/c9/')), false);
   });
 });

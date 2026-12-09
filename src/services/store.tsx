@@ -387,7 +387,7 @@ interface CadenceContextValue {
   classroomPostDocs: ClassroomPostDoc[];
   syncStateDoc: SyncStateDoc | null;
   fullSyncRunning: boolean;
-  runBoundedSync: () => Promise<void>;
+  runBoundedSync: (opts?: { trigger?: 'auto' | 'manual' }) => Promise<void>;
   refreshBoundedSyncData: () => Promise<void>;
   pendingShortcutExtracts: PendingShortcutExtract[];
   // S6a collections
@@ -1460,9 +1460,22 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setSyncStateDoc(state);
   }, [user]);
 
-  const runBoundedSync = useCallback(async () => {
+  // Auto-triggered bounded syncs are capped at one attempt per 15 minutes per
+  // app session; manual "Sync now" is unrestricted. Cursor-level minInterval
+  // (passed to runFullSync) enforces the same gate across reloads.
+  const lastAutoBoundedSyncAtRef = useRef(0);
+  const lastAutoClassifyAtRef = useRef(0);
+  const BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS = 15 * 60 * 1000;
+
+  const runBoundedSync = useCallback(async (opts?: { trigger?: 'auto' | 'manual' }) => {
+    const trigger = opts?.trigger ?? 'manual';
     const token = getLoadedAccessToken();
     if (!token || !user) return;
+    const nowMs = Date.now();
+    if (trigger === 'auto') {
+      if (nowMs - lastAutoBoundedSyncAtRef.current < BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS) return;
+      lastAutoBoundedSyncAtRef.current = nowMs;
+    }
     setFullSyncRunning(true);
     try {
       const whitelistInfo = ensureDefaultCollegeWhitelist(
@@ -1489,23 +1502,31 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           selectedCourseIds: effectiveSelectedIds,
           hiddenCourseIds: profile.hiddenClassroomCourseIds ?? [],
         },
+        minIntervalMs: trigger === 'auto' ? BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS : 0,
       });
 
-      // B3: rules-passed mail gets a bounded AI classification pass.
-      try {
-        const { classifyPendingMailDocs } = await import('./mailClassifier');
-        const { writeDocsBatch } = await import('./syncFirestore');
-        await classifyPendingMailDocs({
-          ownerId: user.uid,
-          timeZone: profile.timeZone,
-          courses,
-          deps: {
-            getAuthHeaders: getServerAuthHeaders,
-            writeDocs: (uid, docs) => writeDocsBatch(uid, 'mail', docs),
-          },
-        });
-      } catch {
-        // Classification is best-effort; docs stay 'rule' and retry next run.
+      // B3: rules-passed mail gets a bounded AI classification pass. Manual
+      // syncs always classify; auto syncs classify at most once per 15 min.
+      const canClassify =
+        trigger === 'manual' ||
+        nowMs - lastAutoClassifyAtRef.current >= BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS;
+      if (canClassify) {
+        if (trigger === 'auto') lastAutoClassifyAtRef.current = nowMs;
+        try {
+          const { classifyPendingMailDocs } = await import('./mailClassifier');
+          const { writeDocsBatch } = await import('./syncFirestore');
+          await classifyPendingMailDocs({
+            ownerId: user.uid,
+            timeZone: profile.timeZone,
+            courses,
+            deps: {
+              getAuthHeaders: getServerAuthHeaders,
+              writeDocs: (uid, docs) => writeDocsBatch(uid, 'mail', docs),
+            },
+          });
+        } catch {
+          // Classification is best-effort; docs stay 'rule' and retry next run.
+        }
       }
     } catch {
       // Sync failures are captured in syncState cursors; UI surfaces them via syncStateDoc.
@@ -1761,7 +1782,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // Phase B: kick the bounded persistent sync after a successful workspace pull.
       // Engine self-throttles via syncState cursors (min interval + backoff).
       if (gmailRes.status === 'fulfilled' || clsRes.status === 'fulfilled') {
-        void runBoundedSync();
+        void runBoundedSync({ trigger: 'auto' });
       }
 
       if (anyAuthExpired) {

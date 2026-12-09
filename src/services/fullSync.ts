@@ -89,6 +89,8 @@ export interface FullSyncParams {
   };
   gmail?: { enabled?: boolean };
   maxDocsPerRun?: number;
+  /** Min ms between completions per cursor; 0 = unrestricted (manual sync). */
+  minIntervalMs?: number;
   fetchFn?: typeof fetch;
   nowMs?: number;
   store?: Partial<FullSyncStore>;
@@ -228,7 +230,7 @@ async function runGmailSync(
   const fetchFn = params.fetchFn ?? fetch;
   const key = cursorKey('gmail');
   const prev = cursors[key];
-  const plan = planSyncRun(prev, { nowMs: params.nowMs });
+  const plan = planSyncRun(prev, { nowMs: params.nowMs, minIntervalMs: params.minIntervalMs });
   if (plan.mode === 'skip') {
     return { result: { mode: 'skip', added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, capped: false }, capped: false };
   }
@@ -518,7 +520,7 @@ async function runClassroomSync(
   const fetchFn = params.fetchFn ?? fetch;
   const key = cursorKey('classroom');
   const prev = cursors[key];
-  const plan = planSyncRun(prev, { nowMs: params.nowMs });
+  const plan = planSyncRun(prev, { nowMs: params.nowMs, minIntervalMs: params.minIntervalMs });
   if (plan.mode === 'skip') {
     return { result: { mode: 'skip', fetched: 0, written: 0, coursesSynced: 0, coursesFailed: 0, capped: false }, capped: false };
   }

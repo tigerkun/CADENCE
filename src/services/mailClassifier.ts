@@ -18,8 +18,31 @@ import type { Course, MailMessageDoc } from '../types/cadence';
  * the AI still gets enough signal for category/actionable classification.
  */
 
-export const MAIL_AI_MAX_DOCS_PER_RUN = 30;
+export const MAIL_AI_MAX_DOCS_PER_RUN = 50;
+export const MAIL_AI_MAX_BATCHES_PER_RUN = 5;
 export const MAIL_AI_BATCH_SIZE = MAX_EMAIL_BATCH_SIZE;
+
+/**
+ * Rules-first gate: AI only sees whitelisted mail that looks important or
+ * ambiguous. High-signal sender categories, course-professor senders and
+ * action-keyword subjects/snippets qualify; everything else is stamped
+ * low-signal so it never re-enters the queue.
+ */
+const HIGH_SIGNAL_CATEGORIES = new Set(['Professor', 'Exam Cell', 'Placement', 'Bank/UPI']);
+const ACTIONABLE_SUBJECT_RE =
+  /\b(deadline|due|submit|submission|last date|exam|test|quiz|mid[- ]?sem|end[- ]?sem|viva|grade|result|marks|fee|payment|scholarship|placement|internship|shortlist|offer letter|urgent|action required|assignment|homework|project|lab (submission|report|file)|attendance|counseling|admission|hall ticket)\b/i;
+
+export function looksImportantOrAmbiguous(d: MailMessageDoc, courses: Course[] = []): boolean {
+  if (HIGH_SIGNAL_CATEGORIES.has(d.senderCategory)) return true;
+  const fromEmail = (d.fromEmail ?? '').trim().toLowerCase();
+  if (
+    fromEmail &&
+    courses.some((c) => c.professorEmail?.trim().toLowerCase() === fromEmail)
+  ) {
+    return true;
+  }
+  return ACTIONABLE_SUBJECT_RE.test(`${d.subject} ${d.snippet}`);
+}
 
 export interface MailClassifierDeps {
   getAuthHeaders: () => Promise<Record<string, string>>;
@@ -33,20 +56,25 @@ export interface MailClassifyResult {
   classified: number;
   actionable: number;
   batches: number;
+  /** Whitelisted docs stamped low-signal without an AI call. */
+  skippedLowSignal?: number;
   error?: string;
 }
 
 export function selectDocsForAiClassification(
   docs: MailMessageDoc[],
-  maxDocs = MAIL_AI_MAX_DOCS_PER_RUN
+  opts: { maxDocs?: number; courses?: Course[] } | number = {}
 ): MailMessageDoc[] {
+  const maxDocs = typeof opts === 'number' ? opts : (opts.maxDocs ?? MAIL_AI_MAX_DOCS_PER_RUN);
+  const courses = typeof opts === 'number' ? [] : (opts.courses ?? []);
   return docs
     .filter(
       (d) =>
         !d.removedAtUtc &&
         d.whitelisted &&
         d.classification === 'rule' &&
-        !d.aiClassifiedAtUtc
+        !d.aiClassifiedAtUtc &&
+        looksImportantOrAmbiguous(d, courses)
     )
     .sort((a, b) => Date.parse(b.receivedAtUtc) - Date.parse(a.receivedAtUtc))
     .slice(0, maxDocs);
@@ -66,11 +94,40 @@ export async function classifyPendingMailDocs(params: {
   const fetchFn = deps.fetchFn ?? fetch;
 
   const docs = params.docs ?? (await loadDocs(ownerId));
-  const pending = selectDocsForAiClassification(docs);
-  if (pending.length === 0) return { classified: 0, actionable: 0, batches: 0 };
+  const pending = selectDocsForAiClassification(docs, {
+    maxDocs: MAIL_AI_MAX_DOCS_PER_RUN,
+    courses: params.courses,
+  });
+
+  // Low-signal whitelisted docs are stamped once so they never re-enter the
+  // AI queue; only important/ambiguous mail consumes AI calls.
+  const lowSignal = docs.filter(
+    (d) =>
+      !d.removedAtUtc &&
+      d.whitelisted &&
+      d.classification === 'rule' &&
+      !d.aiClassifiedAtUtc &&
+      !looksImportantOrAmbiguous(d, params.courses ?? [])
+  );
+  const stampedLowSignal: MailMessageDoc[] = lowSignal.map((d) => ({
+    ...d,
+    classificationReason: 'low_signal_rules',
+    aiClassifiedAtUtc: nowIso,
+    updatedAtUtc: nowIso,
+    aiCategory: 'general',
+    aiActionable: false,
+  }));
+
+  if (pending.length === 0) {
+    if (stampedLowSignal.length > 0) await writeDocs(ownerId, stampedLowSignal);
+    return { classified: 0, actionable: 0, batches: 0, skippedLowSignal: stampedLowSignal.length };
+  }
 
   const authHeaders = await deps.getAuthHeaders();
-  const batches = chunkEmailsForBatch(pending, MAIL_AI_BATCH_SIZE);
+  const batches = chunkEmailsForBatch(pending, MAIL_AI_BATCH_SIZE).slice(
+    0,
+    MAIL_AI_MAX_BATCHES_PER_RUN
+  );
   const byId = new Map(pending.map((d) => [d.id, d]));
   const failedIds = new Set<string>();
   const updated: MailMessageDoc[] = [];
@@ -145,8 +202,14 @@ export async function classifyPendingMailDocs(params: {
     });
   }
 
-  if (updated.length > 0) {
-    await writeDocs(ownerId, updated);
+  const allWrites = [...updated, ...stampedLowSignal];
+  if (allWrites.length > 0) {
+    await writeDocs(ownerId, allWrites);
   }
-  return { classified: updated.length, actionable, batches: batchesDone };
+  return {
+    classified: updated.length,
+    actionable,
+    batches: batchesDone,
+    skippedLowSignal: stampedLowSignal.length,
+  };
 }

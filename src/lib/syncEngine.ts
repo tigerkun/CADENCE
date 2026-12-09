@@ -27,15 +27,19 @@ export function nextBackoffMs(failCount: number): number {
 }
 
 /** A cursor is due when backoff has elapsed and the min interval since last completion passed. */
-export function isSyncDue(cursor: SyncCursor | undefined, nowMs: number): boolean {
+export function isSyncDue(
+  cursor: SyncCursor | undefined,
+  nowMs: number,
+  minIntervalMs = SYNC_MIN_INTERVAL_MS
+): boolean {
   if (!cursor) return true;
   if (cursor.backoffUntilUtc) {
     const until = Date.parse(cursor.backoffUntilUtc);
     if (Number.isFinite(until) && until > nowMs) return false;
   }
-  if (cursor.lastSyncCompletedAtUtc) {
+  if (cursor.lastSyncCompletedAtUtc && minIntervalMs > 0) {
     const done = Date.parse(cursor.lastSyncCompletedAtUtc);
-    if (Number.isFinite(done) && nowMs - done < SYNC_MIN_INTERVAL_MS) return false;
+    if (Number.isFinite(done) && nowMs - done < minIntervalMs) return false;
   }
   return true;
 }
@@ -81,11 +85,18 @@ export function recordSyncSuccess(
  */
 export function planSyncRun(
   cursor: SyncCursor | undefined,
-  opts: { historyExpired?: boolean; nowMs?: number } = {}
+  opts: { historyExpired?: boolean; nowMs?: number; minIntervalMs?: number } = {}
 ): { mode: SyncRunMode; reason?: string } | { mode: 'skip'; reason: string } {
   const nowMs = opts.nowMs ?? Date.now();
-  if (cursor?.pageToken) return { mode: 'resume', reason: 'resumable page cursor' };
-  if (!isSyncDue(cursor, nowMs)) return { mode: 'skip', reason: 'backoff or min-interval' };
+  // When the caller supplies an explicit minIntervalMs (auto-sync gate), due
+  // checks run BEFORE resume so backfill resumes are throttled too. Otherwise
+  // (manual / default) a persisted pageToken always resumes immediately.
+  const gated = opts.minIntervalMs !== undefined;
+  if (!gated && cursor?.pageToken) return { mode: 'resume', reason: 'resumable page cursor' };
+  if (!isSyncDue(cursor, nowMs, opts.minIntervalMs ?? SYNC_MIN_INTERVAL_MS)) {
+    return { mode: 'skip', reason: 'backoff or min-interval' };
+  }
+  if (gated && cursor?.pageToken) return { mode: 'resume', reason: 'resumable page cursor' };
   if (opts.historyExpired) return { mode: 'backfill', reason: 'history id expired' };
   const hasWatermark = Boolean(cursor?.historyId || cursor?.watermarkIso);
   if (cursor?.backfillComplete && hasWatermark) return { mode: 'incremental' };

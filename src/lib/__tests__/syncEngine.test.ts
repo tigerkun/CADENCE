@@ -98,6 +98,16 @@ describe('planSyncRun', () => {
     const c: SyncCursor = { failCount: 0, pageToken: 'tok', lastSyncCompletedAtUtc: iso(NOW - 1000) };
     assert.deepEqual(planSyncRun(c, { nowMs: NOW }), { mode: 'resume', reason: 'resumable page cursor' });
   });
+  it('explicit minIntervalMs gates resume-mode runs too (auto-sync throttle)', () => {
+    const c: SyncCursor = { failCount: 0, pageToken: 'tok', lastSyncCompletedAtUtc: iso(NOW - 1000) };
+    // Ungated callers (manual sync) still resume immediately.
+    assert.equal(planSyncRun(c, { nowMs: NOW, minIntervalMs: 0 }).mode, 'resume');
+    // Auto gate (15 min): a run completed 1s ago → skip, even with a pageToken.
+    assert.equal(planSyncRun(c, { nowMs: NOW, minIntervalMs: 15 * 60 * 1000 }).mode, 'skip');
+    // Past the gate → resume proceeds.
+    const older: SyncCursor = { ...c, lastSyncCompletedAtUtc: iso(NOW - 16 * 60 * 1000) };
+    assert.equal(planSyncRun(older, { nowMs: NOW, minIntervalMs: 15 * 60 * 1000 }).mode, 'resume');
+  });
   it('backfillComplete + watermark → incremental', () => {
     assert.equal(planSyncRun(dueCursor({ backfillComplete: true, historyId: '99' }), { nowMs: NOW }).mode, 'incremental');
     assert.equal(

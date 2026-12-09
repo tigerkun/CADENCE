@@ -43,6 +43,23 @@ describe('selectDocsForAiClassification', () => {
       ['new']
     );
   });
+
+  it('excludes low-signal whitelisted mail; keeps important/ambiguous', () => {
+    const docs = [
+      doc({ id: 'prof', senderCategory: 'Professor' }),
+      doc({ id: 'exam', senderCategory: 'Exam Cell' }),
+      doc({ id: 'action-subject', senderCategory: 'College', subject: 'Assignment deadline Friday' }),
+      doc({ id: 'prof-sender', senderCategory: 'College', fromEmail: 'dr@x.edu', subject: 'Hi' }),
+      doc({ id: 'low-signal', senderCategory: 'College', subject: 'Convocation notice', snippet: 'generic update' }),
+      doc({ id: 'low-signal2', senderCategory: 'College', subject: 'Newsletter', snippet: 'weekly digest' }),
+    ];
+    const courses = [{ id: 'c1', code: 'CS101', name: 'CS', professorEmail: 'dr@x.edu' } as never];
+    const sel = selectDocsForAiClassification(docs, { courses });
+    assert.deepEqual(
+      sel.map((d) => d.id).sort(),
+      ['action-subject', 'exam', 'prof', 'prof-sender']
+    );
+  });
 });
 
 describe('classifyPendingMailDocs', () => {
@@ -93,6 +110,59 @@ describe('classifyPendingMailDocs', () => {
     // No verdict returned → stamped non-actionable general so it doesn't loop.
     assert.equal(b.aiActionable, false);
     assert.equal(b.aiCategory, 'general');
+  });
+
+  it('stamps low-signal docs without any AI call', async () => {
+    const docs = [
+      doc({ id: 'hi', senderCategory: 'Professor' }),
+      doc({ id: 'low', senderCategory: 'College', subject: 'Convocation notice', snippet: 'generic' }),
+    ];
+    let calls = 0;
+    const fetchFn = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }) as typeof fetch;
+    const written: MailMessageDoc[][] = [];
+    const res = await classifyPendingMailDocs({
+      ownerId: 'u1',
+      docs,
+      deps: {
+        getAuthHeaders: auth,
+        fetchFn,
+        writeDocs: async (_uid, d) => {
+          written.push(d);
+          return d.length;
+        },
+      },
+    });
+    assert.equal(calls, 1, 'only the important doc reaches the AI');
+    assert.equal(res.skippedLowSignal, 1);
+    const low = written.flat().find((d) => d.id === 'low')!;
+    assert.equal(low.aiActionable, false);
+    assert.equal(low.classificationReason, 'low_signal_rules');
+    assert.ok(low.aiClassifiedAtUtc);
+  });
+
+  it('caps AI calls at 5 batches per run', async () => {
+    const docs = Array.from({ length: 60 }, (_, i) =>
+      doc({ id: `m${i}`, senderCategory: 'Professor', receivedAtUtc: `2026-01-${String((i % 28) + 1).padStart(2, '0')}T00:00:00Z` })
+    );
+    let calls = 0;
+    const fetchFn = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }) as typeof fetch;
+    const res = await classifyPendingMailDocs({
+      ownerId: 'u1',
+      docs,
+      deps: {
+        getAuthHeaders: auth,
+        fetchFn,
+        writeDocs: async (_uid, d) => d.length,
+      },
+    });
+    assert.equal(calls, 5, 'at most 5 AI calls per sync run');
+    assert.equal(res.batches, 5);
   });
 
   it('failed batch leaves docs pending (no writes)', async () => {
