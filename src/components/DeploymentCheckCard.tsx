@@ -36,16 +36,45 @@ const ENV_ROWS: Array<{
   },
 ];
 
+interface TestAiAttempt {
+  model: string;
+  ok: boolean;
+  httpStatus: number | null;
+  error: string | null;
+}
+
+interface TestAiSkippedDead {
+  model: string;
+  markedAtUtc: string | null;
+  reason: string;
+}
+
+interface TestAiRoleResult {
+  role: string;
+  model: string | null;
+  ok: boolean;
+  reason: string | null;
+  attempts?: TestAiAttempt[];
+  skippedDead?: TestAiSkippedDead[];
+}
+
+interface AvailableModelEntry {
+  name: string;
+  displayName: string | null;
+  methods: string[];
+  chainRoles: string[];
+}
+
 export const DeploymentCheckCard: React.FC = () => {
   const [data, setData] = useState<DeploymentCheckResponse | null>(null);
   const [clientFirestoreAvailable, setClientFirestoreAvailable] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testAiBusy, setTestAiBusy] = useState(false);
-  const [testAiResults, setTestAiResults] = useState<
-    Array<{ role: string; model: string | null; ok: boolean; reason: string | null }> | null
-  >(null);
+  const [testAiResults, setTestAiResults] = useState<TestAiRoleResult[] | null>(null);
   const [testAiError, setTestAiError] = useState<string | null>(null);
+  const [availableModels, setAvailableModels] = useState<AvailableModelEntry[] | null>(null);
+  const [availableModelsError, setAvailableModelsError] = useState<string | null>(null);
 
   const runTestAi = useCallback(async () => {
     setTestAiBusy(true);
@@ -59,7 +88,7 @@ export const DeploymentCheckCard: React.FC = () => {
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
-        results?: Array<{ role: string; model: string | null; ok: boolean; reason: string | null }>;
+        results?: TestAiRoleResult[];
       };
       if (!res.ok) {
         setTestAiError(json.error || `Test AI returned HTTP ${res.status}`);
@@ -99,6 +128,24 @@ export const DeploymentCheckCard: React.FC = () => {
       }
       const json = (await res.json()) as DeploymentCheckResponse;
       setData(json);
+      // Owner-auth ListModels metadata (not cap-counted; failure is non-fatal).
+      try {
+        const token = await getFirebaseIdToken();
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const mres = await fetch('/api/ai/models', { headers, cache: 'no-store' });
+        if (mres.ok) {
+          const mj = (await mres.json()) as { models?: AvailableModelEntry[] };
+          setAvailableModels(mj.models ?? []);
+          setAvailableModelsError(null);
+        } else {
+          setAvailableModels(null);
+          setAvailableModelsError(`Model list returned HTTP ${mres.status}`);
+        }
+      } catch {
+        setAvailableModels(null);
+        setAvailableModelsError(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not reach server deployment check.');
     } finally {
@@ -320,32 +367,92 @@ export const DeploymentCheckCard: React.FC = () => {
                   className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-lg border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden"
                 >
                   {testAiResults.map((r) => (
-                    <div key={r.role} className="px-2.5 py-2 flex items-start justify-between gap-2 bg-white dark:bg-[#161922]">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] capitalize">
-                          {r.role}
-                          {r.model && (
-                            <span className="font-mono font-normal text-[#6B7280] dark:text-[#94A3B8]">
-                              {' '}· {r.model}
+                    <div key={r.role} className="px-2.5 py-2 bg-white dark:bg-[#161922]">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[#111827] dark:text-[#F1F5F9] capitalize">
+                            {r.role}
+                            {r.model && (
+                              <span className="font-mono font-normal text-[#6B7280] dark:text-[#94A3B8]">
+                                {' '}· {r.model}
+                              </span>
+                            )}
+                          </div>
+                          {!r.ok && r.reason && (
+                            <div className="text-[#B91C1C] dark:text-[#F87171] break-words">{r.reason}</div>
+                          )}
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 font-semibold shrink-0 ${
+                            r.ok
+                              ? 'text-[#15803D] dark:text-[#34D399]'
+                              : 'text-[#B91C1C] dark:text-[#F87171]'
+                          }`}
+                        >
+                          {r.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                          <span>{r.ok ? 'OK' : 'Failed'}</span>
+                        </span>
+                      </div>
+                      {(r.skippedDead ?? []).map((s) => (
+                        <div
+                          key={`skip-${s.model}`}
+                          className="mt-1 text-[11px] text-[#6B7280] dark:text-[#94A3B8] break-words"
+                        >
+                          skipped: {s.model} — marked dead earlier in this process
+                          {s.markedAtUtc ? ` at ${s.markedAtUtc}` : ''} because {s.reason}
+                        </div>
+                      ))}
+                      {(r.attempts ?? [])
+                        .filter((a) => !a.ok)
+                        .map((a) => (
+                          <div
+                            key={`att-${a.model}`}
+                            className="mt-1 text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8] break-words"
+                          >
+                            {a.model}
+                            {a.httpStatus != null ? ` · HTTP ${a.httpStatus}` : ''}
+                            {a.error ? ` — ${a.error}` : ''}
+                          </div>
+                        ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Models visible to this API key (ListModels metadata, owner-auth) */}
+              {(availableModels !== null || availableModelsError) && (
+                <div
+                  data-testid="deployment-available-models"
+                  className="rounded-lg border border-[#E4E7EF] dark:border-[#262B38] p-2.5 space-y-1.5"
+                >
+                  <div className="text-[11px] font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    Models available to this key{availableModels ? ` (${availableModels.length})` : ''}
+                  </div>
+                  {availableModelsError && (
+                    <div className="text-[11px] text-[#B45309] dark:text-[#FBBF24]">{availableModelsError}</div>
+                  )}
+                  {availableModels && (
+                    <div className="max-h-48 overflow-y-auto divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+                      {availableModels.map((m) => (
+                        <div key={m.name} className="py-1 flex items-start justify-between gap-2 text-[11px]">
+                          <div className="min-w-0">
+                            <span className="font-mono text-[#111827] dark:text-[#F1F5F9]">{m.name}</span>
+                            {m.displayName && m.displayName !== m.name && (
+                              <span className="text-[#6B7280] dark:text-[#94A3B8]"> · {m.displayName}</span>
+                            )}
+                            <div className="text-[#6B7280] dark:text-[#94A3B8] break-all">
+                              {(m.methods ?? []).join(', ') || 'no generation methods'}
+                            </div>
+                          </div>
+                          {m.chainRoles.length > 0 && (
+                            <span className="shrink-0 font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                              {m.chainRoles.join('+')}
                             </span>
                           )}
                         </div>
-                        {!r.ok && r.reason && (
-                          <div className="text-[#B91C1C] dark:text-[#F87171] break-words">{r.reason}</div>
-                        )}
-                      </div>
-                      <span
-                        className={`inline-flex items-center gap-1 font-semibold shrink-0 ${
-                          r.ok
-                            ? 'text-[#15803D] dark:text-[#34D399]'
-                            : 'text-[#B91C1C] dark:text-[#F87171]'
-                        }`}
-                      >
-                        {r.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                        <span>{r.ok ? 'OK' : 'Failed'}</span>
-                      </span>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>

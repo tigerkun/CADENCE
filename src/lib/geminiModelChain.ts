@@ -106,6 +106,98 @@ export function summarizeModelError(err: unknown, maxLen = 180): string {
   return msg.replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+/** Best-effort HTTP status extraction from SDK/Google API error shapes. */
+export function extractHttpStatus(err: unknown): number | null {
+  const e = (err ?? {}) as Record<string, unknown>;
+  const nested = (e.error ?? {}) as Record<string, unknown>;
+  const response = (e.response ?? {}) as Record<string, unknown>;
+  for (const c of [e.status, e.statusCode, e.code, nested.code, response.status]) {
+    const n = typeof c === 'number' ? c : typeof c === 'string' ? Number(c) : Number.NaN;
+    if (Number.isInteger(n) && n >= 100 && n <= 599) return n;
+  }
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  const jsonCode = msg.match(/"code"\s*:\s*(\d{3})/);
+  if (jsonCode) {
+    const n = Number(jsonCode[1]);
+    if (n >= 100 && n <= 599) return n;
+  }
+  const httpMatch = msg.match(/\b(?:HTTP|status(?: code)?)\s*[:=]?\s*([45]\d{2})\b/i);
+  if (httpMatch) return Number(httpMatch[1]);
+  return null;
+}
+
+/** Why and when a model entered the process-lifetime dead set. */
+export interface DeadModelRecord {
+  reason: string;
+  markedAtUtc: string;
+}
+
+/** One generateContent attempt recorded during a chain run (diagnostics). */
+export interface ModelChainAttempt {
+  model: string;
+  ok: boolean;
+  httpStatus: number | null;
+  error: string | null;
+}
+
+export interface AvailableModelInfo {
+  /** Model id without the `models/` prefix. */
+  name: string;
+  displayName: string | null;
+  /** supportedGenerationMethods from the ListModels API (e.g. generateContent). */
+  methods: string[];
+}
+
+const LIST_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+const LIST_MODELS_MAX_PAGES = 5;
+
+/**
+ * Lists models visible to this API key via the public ListModels REST endpoint.
+ * Server-side only — the key travels in the x-goog-api-key header and is never
+ * returned. This is a metadata call, not a generation, so it does not consume
+ * the daily AI call cap.
+ */
+export async function listAvailableModels(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<AvailableModelInfo[]> {
+  const out: AvailableModelInfo[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < LIST_MODELS_MAX_PAGES; page += 1) {
+    const url = new URL(LIST_MODELS_URL);
+    url.searchParams.set('pageSize', '200');
+    if (pageToken) url.searchParams.set('pageToken', pageToken);
+    const res = await fetchImpl(url.toString(), {
+      headers: { 'x-goog-api-key': apiKey },
+    });
+    if (!res.ok) {
+      throw new Error(`ListModels request failed with HTTP ${res.status}`);
+    }
+    const json = (await res.json()) as {
+      models?: Array<{
+        name?: string;
+        displayName?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+      nextPageToken?: string;
+    };
+    for (const m of json.models ?? []) {
+      const name = (m.name ?? '').replace(/^models\//, '');
+      if (!name) continue;
+      out.push({
+        name,
+        displayName: m.displayName ?? null,
+        methods: Array.isArray(m.supportedGenerationMethods)
+          ? m.supportedGenerationMethods.filter((x): x is string => typeof x === 'string')
+          : [],
+      });
+    }
+    pageToken = json.nextPageToken;
+    if (!pageToken) break;
+  }
+  return out;
+}
+
 let cachedSilentWav: string | null = null;
 
 /**
@@ -162,6 +254,13 @@ export interface ModelChainRunOptions<R, P> {
   models: string[];
   /** Process-lifetime set of models already proven permanently unavailable. */
   deadModels?: Set<string>;
+  /**
+   * Optional parallel record of why/when each model entered `deadModels`.
+   * Populated by runModelChain at the same moment it adds to `deadModels`.
+   */
+  deadModelDetails?: Map<string, DeadModelRecord>;
+  /** Optional per-attempt observer for diagnostics (never receives secrets). */
+  onAttempt?: (attempt: ModelChainAttempt) => void;
   /** Calls the provider for one model; must reject on failure. */
   generate: (model: string, params: P) => Promise<R>;
   params: P;
@@ -202,7 +301,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
 export async function runModelChain<R, P>(
   opts: ModelChainRunOptions<R, P>
 ): Promise<ModelChainRunResult<R>> {
-  const { models, deadModels, generate, params, timeoutMs, label } = opts;
+  const { models, deadModels, deadModelDetails, onAttempt, generate, params, timeoutMs, label } = opts;
   const retryDelayMs = opts.retryDelayMs ?? 250;
   const candidates = models.filter((m) => !deadModels?.has(m));
 
@@ -225,16 +324,25 @@ export async function runModelChain<R, P>(
         timeoutMs,
         `${label} "${model}"`
       );
+      onAttempt?.({ model, ok: true, httpStatus: null, error: null });
       return { response, model };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
+      const reason = summarizeModelError(err);
+      const httpStatus = extractHttpStatus(err);
+      onAttempt?.({ model, ok: false, httpStatus, error: reason });
       if (isPermanentModelError(msg)) {
         deadModels?.add(model);
+        deadModelDetails?.set(model, {
+          reason,
+          markedAtUtc: new Date().toISOString(),
+        });
         skipped.push(`${model} (retired/unavailable)`);
-        console.warn?.(`[ai] ${label} model "${model}" permanently unavailable, skipping: ${summarizeModelError(err)}`);
+        console.warn?.(`[ai] ${label} model "${model}" permanently unavailable, skipping: ${reason}`);
+        lastReason = reason;
         continue;
       }
-      lastReason = summarizeModelError(err);
+      lastReason = reason;
       if (i === candidates.length - 1) break;
       console.warn?.(
         `[ai] ${label} "${model}" failed transiently (${lastReason.slice(0, 120)}), trying next model`
