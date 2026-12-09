@@ -48,6 +48,7 @@ import {
   requestHasInlineMedia,
   runModelChain,
   summarizeModelError,
+  tinySilentWavBase64,
 } from './src/lib/geminiModelChain';
 import { WhiteboardExtractResponseSchema } from './src/lib/whiteboardNotes';
 import crypto from 'node:crypto';
@@ -573,11 +574,25 @@ async function startServer() {
         continue;
       }
       try {
+        // Transcribe models may be audio-input-only: probe them with a tiny
+        // silent WAV (same shape as the real voice fallback) instead of a
+        // text prompt, which they can reject as an unsupported input.
+        const probeParams: GenerateParams =
+          role === 'transcribe'
+            ? {
+                contents: {
+                  parts: [
+                    { inlineData: { mimeType: 'audio/wav', data: tinySilentWavBase64() } },
+                    { text: 'Transcribe this audio.' },
+                  ],
+                },
+              }
+            : { contents: 'Reply with exactly: OK' };
         await runModelChain({
           models: [model],
           deadModels: deadGeminiModels,
           generate: (m, p: GenerateParams) => ai.models.generateContent({ model: m, ...p }),
-          params: { contents: 'Reply with exactly: OK' },
+          params: probeParams,
           timeoutMs: AI_REQUEST_TIMEOUT_MS,
           label: `${role} probe`,
           retryDelayMs: 0,
