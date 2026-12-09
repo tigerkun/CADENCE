@@ -251,16 +251,24 @@ export function postProcessVtopTimetable(raw: VtopTimetableRaw): VtopTimetableDr
   }
   for (const [day, arr] of byDay) {
     const sorted = [...arr].sort((a, b) => toMinutes(a.startLocal) - toMinutes(b.startLocal));
-    for (let i = 1; i < sorted.length; i++) {
-      const prev = sorted[i - 1];
-      const cur = sorted[i];
-      if (
-        cur.courseCode !== prev.courseCode &&
-        toMinutes(cur.startLocal) < toMinutes(prev.endLocal)
-      ) {
+    // Track the latest end seen so far — a block can overlap an earlier
+    // long block even when it doesn't overlap its immediate predecessor.
+    let maxEnd = -1;
+    let maxEndCourse = '';
+    let maxEndStart = '';
+    let maxEndEnd = '';
+    for (const cur of sorted) {
+      if (toMinutes(cur.startLocal) < maxEnd && cur.courseCode !== maxEndCourse) {
         warnings.push(
-          `Day ${day}: ${cur.courseCode} (${cur.startLocal}–${cur.endLocal}) overlaps ${prev.courseCode} (${prev.startLocal}–${prev.endLocal}).`
+          `Day ${day}: ${cur.courseCode} (${cur.startLocal}–${cur.endLocal}) overlaps ${maxEndCourse} (${maxEndStart}–${maxEndEnd}).`
         );
+      }
+      const curEnd = toMinutes(cur.endLocal);
+      if (curEnd > maxEnd) {
+        maxEnd = curEnd;
+        maxEndCourse = cur.courseCode;
+        maxEndStart = cur.startLocal;
+        maxEndEnd = cur.endLocal;
       }
     }
   }
@@ -288,8 +296,10 @@ export function deterministicBlockId(b: {
   startLocal: string;
   endLocal: string;
   blockType?: string;
+  venue?: string;
+  slot?: string;
 }): string {
-  const raw = `${normalizeCode(b.courseCode)}_${b.dayOfWeek}_${b.startLocal}_${b.endLocal}_${b.blockType ?? ''}`;
+  const raw = `${normalizeCode(b.courseCode)}_${b.dayOfWeek}_${b.startLocal}_${b.endLocal}_${b.blockType ?? ''}_${(b.venue ?? '').toLowerCase()}_${b.slot ?? ''}`;
   return `blk_${raw.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
 }
 

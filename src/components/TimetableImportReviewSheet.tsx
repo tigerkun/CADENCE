@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, X } from 'lucide-react';
 import {
   buildCoursesFromVtopDraft,
@@ -52,6 +52,20 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
   );
   const [saving, setSaving] = useState(false);
 
+  // A new draft (second import without unmount) must reset all edit state.
+  useEffect(() => {
+    setBlocks(draft.blocks.map((b) => ({ ...b, lowConfidenceFields: [...b.lowConfidenceFields] })));
+    setWarnings([...draft.warnings]);
+    setTitles(Object.fromEntries(draft.courses.map((c) => [c.code, c.title])));
+    setSaving(false);
+    const sug = suggestClassroomPreselect({
+      importedCourses: draft.courses.map((c) => ({ code: c.code, name: c.title })),
+      classroomCourses,
+    });
+    setPickedClassroom(new Set(sug.map((s) => s.classroomCourseId)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
+
   const suggestions = useMemo(() => {
     const imported = draft.courses.map((c) => ({
       code: c.code,
@@ -73,11 +87,15 @@ export const TimetableImportReviewSheet: React.FC<TimetableImportReviewSheetProp
   const handleConfirm = async () => {
     // Re-validate edited times before building courses.
     const cleaned = blocks.filter((b) => TIME_RE.test(b.startLocal) && TIME_RE.test(b.endLocal));
+    const dropped = blocks.length - cleaned.length;
     const editedDraft: VtopTimetableDraft = {
       ...draft,
       courses: draft.courses.map((c) => ({ ...c, title: (titles[c.code] ?? c.title).trim() || c.code })),
       blocks: cleaned,
-      warnings,
+      warnings:
+        dropped > 0
+          ? [...warnings, `${dropped} block(s) had invalid times and were not imported.`]
+          : warnings,
     };
     const built = buildCoursesFromVtopDraft({
       draft: editedDraft,

@@ -30,8 +30,11 @@ import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
 import { formatTimeWithPref } from '../lib/uiPrefs';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
 import {
+  hashVtopContent,
   parseVtopPastedText,
   postProcessVtopTimetable,
+  readVtopPastedCache,
+  writeVtopPastedCache,
   type VtopClassBlock,
   type VtopCourseInfo,
   type VtopTimetableDraft,
@@ -418,14 +421,21 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       showToast('Paste the VTOP course list and/or slot grid text first.');
       return;
     }
-    const { draft, parseNotes } = parseVtopPastedText(text);
-    if (draft.courses.length === 0 && draft.blocks.length === 0) {
-      showToast('Could not find course codes or class cells in the pasted text.');
-      return;
-    }
-    setImportDraft({ ...draft, warnings: [...draft.warnings, ...parseNotes] });
-    setShowPasteBox(false);
-    setPasteText('');
+    void (async () => {
+      const hash = await hashVtopContent(text);
+      const cached = readVtopPastedCache(hash);
+      const { draft, parseNotes } = cached
+        ? { draft: cached, parseNotes: ['Loaded from cache (same content as a previous paste).'] }
+        : parseVtopPastedText(text);
+      if (!cached) writeVtopPastedCache(hash, draft);
+      if (draft.courses.length === 0 && draft.blocks.length === 0) {
+        showToast('Could not find course codes or class cells in the pasted text.');
+        return;
+      }
+      setImportDraft({ ...draft, warnings: [...draft.warnings, ...parseNotes] });
+      setShowPasteBox(false);
+      setPasteText('');
+    })();
   };
 
   const handleConfirmImport = async (args: {
