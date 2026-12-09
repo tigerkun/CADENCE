@@ -3,6 +3,7 @@ import {
   type BackgroundAlertsHealth,
   type ServerFirestoreAuthMode,
 } from './backgroundAlertsTypes';
+import { buildModelChains, type GeminiModelChains } from './geminiModelChain';
 
 export interface DeploymentEnvFlags {
   GEMINI_API_KEY: boolean;
@@ -33,6 +34,8 @@ export interface DeploymentCheckResponse {
     summary: string;
   };
   backgroundAlerts: BackgroundAlertsHealth;
+  /** Active Gemini model chains (names only — never keys or secrets). */
+  models: GeminiModelChains;
   checkedAtUtc: string;
 }
 
@@ -135,6 +138,7 @@ export function buildDeploymentCheckPayload(
       schedulerAppearsActive,
       activeSubscriptionCount: Math.max(0, Number(bgProbe?.activeSubscriptionCount ?? 0) || 0),
     },
+    models: buildModelChains(env),
     checkedAtUtc: now.toISOString(),
   };
 }
