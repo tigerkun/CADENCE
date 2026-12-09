@@ -559,7 +559,10 @@ async function startServer() {
             : { contents: 'Reply with exactly: OK' };
         await runModelChain({
           models: [model],
-          deadModels: deadGeminiModels,
+          // Probe uses a throwaway dead-set: a probe verdict must never mark a
+          // model dead for real traffic (only real calls populate
+          // deadGeminiModels via callModelWithFallback).
+          deadModels: new Set<string>(),
           generate: (m, p: GenerateParams) => ai.models.generateContent({ model: m, ...p }),
           params: probeParams,
           timeoutMs: AI_REQUEST_TIMEOUT_MS,

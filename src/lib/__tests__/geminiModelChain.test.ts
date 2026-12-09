@@ -118,6 +118,48 @@ describe('runModelChain', () => {
     assert.deepEqual(calls, ['m1', 'm2']);
   });
 
+  it('treats a bare "unknown error" as transient: falls back and does NOT mark the model dead', async () => {
+    const dead = new Set<string>();
+    const calls: string[] = [];
+    const generate = async (model: string) => {
+      calls.push(model);
+      if (model === 'mystery-model') throw new Error('unknown error');
+      return okResponse;
+    };
+    const result = await runModelChain({
+      models: ['mystery-model', 'good-model'],
+      deadModels: dead,
+      generate,
+      params: {},
+      timeoutMs: 5000,
+      label: 'test',
+      retryDelayMs: 0,
+    });
+    assert.equal(result.model, 'good-model');
+    assert.deepEqual(calls, ['mystery-model', 'good-model']);
+    assert.ok(!dead.has('mystery-model'), 'transient failure must not enter the dead set');
+  });
+
+  it('still marks a genuine HTTP 404 / NOT_FOUND payload as permanently dead', async () => {
+    const dead = new Set<string>();
+    const generate = async () => {
+      throw new Error('{"error":{"code":404,"status":"NOT_FOUND","message":"model is not found"}}');
+    };
+    await assert.rejects(() =>
+      runModelChain({
+        models: ['gone-model', 'also-gone'],
+        deadModels: dead,
+        generate,
+        params: {},
+        timeoutMs: 5000,
+        label: 'test',
+        retryDelayMs: 0,
+      })
+    );
+    assert.ok(dead.has('gone-model'));
+    assert.ok(dead.has('also-gone'));
+  });
+
   it('throws a plain-language error when every model fails', async () => {
     const generate = async () => {
       throw new Error('{"error":{"code":503,"message":"high demand"}}');
