@@ -8,7 +8,7 @@ import type {
 import { SCHEMA_VERSION } from '../types/cadence';
 
 export const EXERCISE_LIBRARY_META = {
-  count: 50,
+  count: 51,
   source: 'Original hand-written dataset authored for Cadence',
   license: 'Project-owned (MIT / personal use — zero third-party dataset dependency)',
 } as const;
@@ -32,7 +32,7 @@ export const VALID_EQUIPMENT_CATEGORIES: readonly GymEquipmentType[] = [
 ] as const;
 
 /**
- * W8 / S4a: 50 original hand-written curated exercises.
+ * W8 / S4a: 51 original hand-written curated exercises.
  * Works 100% offline; Gemini /api/ai/workout-suggest may ONLY select and order
  * from this vetted list by exerciseId (zero free-text exercise inventions).
  */
@@ -388,7 +388,7 @@ export const CURATED_EXERCISES: CuratedExercise[] = [
     substitutions: ['ex_cable_lateral_raise', 'ex_lateral_raise_db', 'ex_face_pull'],
   },
 
-  // LEGS (10)
+  // LEGS (11)
   {
     id: 'ex_back_squat',
     name: 'Barbell Back Squat',
@@ -538,6 +538,21 @@ export const CURATED_EXERCISES: CuratedExercise[] = [
     defaultRestSeconds: 90,
     level: 'beginner',
     substitutions: ['ex_bulgarian_split_squat', 'ex_leg_press', 'ex_back_squat'],
+  },
+  {
+    id: 'ex_deadlift',
+    name: 'Conventional Barbell Deadlift',
+    muscleGroup: 'Legs',
+    primaryMuscles: ['Hamstrings', 'Glutes', 'Lower Back'],
+    secondaryMuscles: ['Upper Back', 'Forearms', 'Traps'],
+    equipment: 'Barbell',
+    equipmentCategory: 'barbell',
+    formCue: 'Push the floor away with your legs while keeping the bar close to your shins. Lock out tall by squeezing glutes without leaning back.',
+    defaultSets: 3,
+    defaultReps: '3-5',
+    defaultRestSeconds: 180,
+    level: 'intermediate',
+    substitutions: ['ex_rdl_barbell', 'ex_back_squat', 'ex_barbell_row'],
   },
 
   // ARMS (8)
@@ -831,6 +846,131 @@ export function createGymSplitPreset(
   ownerId: string
 ): GymDay[] {
   const now = new Date().toISOString();
+
+  // Personal 6-day PPL routine: Sun rest, Mon–Sat 18:30–19:30.
+  // Every session: 5 min warm-up, main lifts, 8–10 min abs/treadmill finisher.
+  if (preset === 'ppl6') {
+    const warmup = () => makeSlot('ex_mobility_flow', 1, '5 min', 0, 0);
+    return [
+      {
+        ownerId,
+        dayOfWeek: 1, // Mon — Push
+        focusTitle: 'Push',
+        startLocal: '18:30',
+        endLocal: '19:30',
+        exercises: [
+          warmup(),
+          makeSlot('ex_bench_barbell', 4, '6-8', 0, 150),
+          makeSlot('ex_incline_db_press', 3, '8-10', 0, 120),
+          makeSlot('ex_seated_db_ohp', 3, '8-10', 0, 120),
+          makeSlot('ex_cable_lateral_raise', 3, '12-15', 0, 60),
+          makeSlot('ex_tricep_pushdown', 3, '10-12', 0, 75),
+          makeSlot('ex_hanging_leg_raise', 3, '12-15', 0, 60),
+        ],
+        updatedAtUtc: now,
+        schemaVersion: SCHEMA_VERSION,
+      },
+      {
+        ownerId,
+        dayOfWeek: 2, // Tue — Pull
+        focusTitle: 'Pull',
+        startLocal: '18:30',
+        endLocal: '19:30',
+        exercises: [
+          warmup(),
+          makeSlot('ex_pullups', 4, '6-10', 0, 150),
+          makeSlot('ex_barbell_row', 3, '8-10', 0, 120),
+          makeSlot('ex_seated_cable_row', 3, '10-12', 0, 90),
+          makeSlot('ex_face_pull', 3, '12-15', 0, 60),
+          makeSlot('ex_incline_db_curl', 3, '10-12', 0, 75),
+          makeSlot('ex_cable_crunch', 3, '15', 0, 60),
+        ],
+        updatedAtUtc: now,
+        schemaVersion: SCHEMA_VERSION,
+      },
+      {
+        ownerId,
+        dayOfWeek: 3, // Wed — Light Legs + Core
+        focusTitle: 'Light Legs + Core',
+        startLocal: '18:30',
+        endLocal: '19:30',
+        exercises: [
+          warmup(),
+          makeSlot('ex_rdl_barbell', 3, '8-10', 0, 150),
+          makeSlot('ex_leg_press', 3, '12', 0, 120),
+          makeSlot('ex_walking_lunges', 3, '10/leg', 0, 90),
+          makeSlot('ex_lying_leg_curl', 3, '12', 0, 75),
+          makeSlot('ex_incline_walk', 1, '12 min', 0, 0),
+        ],
+        updatedAtUtc: now,
+        schemaVersion: SCHEMA_VERSION,
+      },
+      {
+        ownerId,
+        dayOfWeek: 4, // Thu — Push (heavier)
+        focusTitle: 'Push (Heavy)',
+        startLocal: '18:30',
+        endLocal: '19:30',
+        exercises: [
+          warmup(),
+          makeSlot('ex_flat_db_press', 4, '8-10', 0, 120),
+          makeSlot('ex_ohp_barbell', 3, '6-8', 0, 150),
+          makeSlot('ex_cable_fly_mid', 3, '12', 0, 60),
+          makeSlot('ex_lateral_raise_db', 3, '15', 0, 60),
+          makeSlot('ex_overhead_tricep_ext', 3, '10-12', 0, 75),
+          makeSlot('ex_cable_crunch', 3, '12', 0, 60),
+        ],
+        updatedAtUtc: now,
+        schemaVersion: SCHEMA_VERSION,
+      },
+      {
+        ownerId,
+        dayOfWeek: 5, // Fri — Pull
+        focusTitle: 'Pull',
+        startLocal: '18:30',
+        endLocal: '19:30',
+        exercises: [
+          warmup(),
+          makeSlot('ex_deadlift', 3, '5', 0, 180),
+          makeSlot('ex_lat_pulldown', 3, '8-10', 0, 90),
+          makeSlot('ex_single_arm_db_row', 3, '10', 0, 75),
+          makeSlot('ex_rear_delt_fly', 3, '12-15', 0, 60),
+          makeSlot('ex_hammer_curl', 3, '10-12', 0, 75),
+          makeSlot('ex_hanging_leg_raise', 3, '15', 0, 60),
+        ],
+        updatedAtUtc: now,
+        schemaVersion: SCHEMA_VERSION,
+      },
+      {
+        ownerId,
+        dayOfWeek: 6, // Sat — Heavy Legs
+        focusTitle: 'Heavy Legs',
+        startLocal: '18:30',
+        endLocal: '19:30',
+        exercises: [
+          warmup(),
+          makeSlot('ex_back_squat', 4, '6-8', 0, 180),
+          makeSlot('ex_leg_press', 3, '10-12', 0, 120),
+          makeSlot('ex_rdl_barbell', 3, '8-10', 0, 150),
+          makeSlot('ex_bulgarian_split_squat', 3, '8-10/leg', 0, 120),
+          makeSlot('ex_standing_calf_raise', 4, '12-15', 0, 60),
+          makeSlot('ex_incline_walk', 1, '10 min', 0, 0),
+        ],
+        updatedAtUtc: now,
+        schemaVersion: SCHEMA_VERSION,
+      },
+      {
+        ownerId,
+        dayOfWeek: 0, // Sun — Rest
+        focusTitle: 'Rest',
+        startLocal: '08:00',
+        endLocal: '08:10',
+        exercises: [makeSlot('ex_mobility_flow', 1, '10 min', 0, 0)],
+        updatedAtUtc: now,
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ];
+  }
 
   if (preset === 'upper_lower') {
     return [

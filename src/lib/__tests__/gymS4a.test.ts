@@ -36,7 +36,7 @@ describe('S4a — Curated Exercise Library Integrity', () => {
       CURATED_EXERCISES.length >= 40 && CURATED_EXERCISES.length <= 60,
       `Expected 40-60 curated exercises, got ${CURATED_EXERCISES.length}`
     );
-    assert.equal(CURATED_EXERCISES.length, 50);
+    assert.equal(CURATED_EXERCISES.length, 51);
     assert.equal(EXERCISE_LIBRARY_META.count, CURATED_EXERCISES.length);
     assert.ok(EXERCISE_LIBRARY_META.license.length > 0);
 
@@ -66,7 +66,7 @@ describe('S4a — Curated Exercise Library Integrity', () => {
   });
 
   it('generates valid 7-day weekly split presets referencing only curated exercise IDs', () => {
-    const presets = ['ppl', 'upper_lower', 'bro', 'full_body'] as const;
+    const presets = ['ppl', 'ppl6', 'upper_lower', 'bro', 'full_body'] as const;
     for (const preset of presets) {
       const days = createGymSplitPreset(preset, 'u_test');
       assert.equal(days.length, 7, `Preset ${preset} should produce 7 days`);
