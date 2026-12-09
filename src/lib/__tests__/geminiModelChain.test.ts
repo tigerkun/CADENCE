@@ -6,6 +6,7 @@ import {
   requestHasInlineMedia,
   runModelChain,
   summarizeModelError,
+  tinySilentWavBase64,
 } from '../geminiModelChain';
 
 const okResponse = { text: 'OK' };
@@ -150,6 +151,27 @@ describe('runModelChain', () => {
         }),
       /All configured Gemini test models are unavailable/
     );
+  });
+});
+
+describe('tinySilentWavBase64', () => {
+  it('produces a valid RIFF/WAVE header decodable as 8kHz mono 16-bit PCM', () => {
+    const b64 = tinySilentWavBase64();
+    assert.equal(tinySilentWavBase64(), b64, 'should be cached/stable');
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    assert.ok(bytes.length > 44);
+    const ascii = (off: number, len: number) =>
+      String.fromCharCode(...bytes.subarray(off, off + len));
+    assert.equal(ascii(0, 4), 'RIFF');
+    assert.equal(ascii(8, 4), 'WAVE');
+    assert.equal(ascii(12, 4), 'fmt ');
+    assert.equal(ascii(36, 4), 'data');
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    assert.equal(dv.getUint16(22, true), 1, 'mono');
+    assert.equal(dv.getUint32(24, true), 8000, 'sample rate');
+    assert.equal(dv.getUint16(34, true), 16, 'bits per sample');
+    const dataSize = dv.getUint32(40, true);
+    assert.equal(bytes.length, 44 + dataSize);
   });
 });
 
