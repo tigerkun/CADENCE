@@ -192,14 +192,46 @@ function buildMailDocFromMeta(
     whitelisted,
     senderCategory,
     bulkSkippedReason: bulk.skip ? bulk.reason : whitelisted ? undefined : 'non_whitelisted',
-    classification: whitelisted ? 'rule' : 'skipped',
+    classification: prev?.aiClassifiedAtUtc
+      ? 'ai'
+      : whitelisted
+        ? 'rule'
+        : 'skipped',
     classificationReason: whitelisted ? 'whitelist_match' : bulk.skip ? bulk.reason : 'non_whitelisted',
     openedAtUtc: prev?.openedAtUtc,
+    // Carry AI verdicts forward: a re-fetched message must not lose its
+    // classification or re-enter the AI queue.
+    aiCategory: prev?.aiCategory,
+    aiActionable: prev?.aiActionable,
+    aiConfidence: prev?.aiConfidence,
+    aiClassifiedAtUtc: prev?.aiClassifiedAtUtc,
     firstSeenAtUtc: prev?.firstSeenAtUtc ?? params.nowIso,
     updatedAtUtc: params.nowIso,
     schemaVersion: SCHEMA_VERSION,
   };
   return { doc, whitelisted, bulkSkippedReason: doc.bulkSkippedReason };
+}
+
+/** Stable stringify for change detection (sorted keys, undefined dropped). */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`;
+}
+
+/**
+ * True when the rebuilt doc differs from the stored one in any field except
+ * the volatile updatedAtUtc stamp. Used to skip rewriting unchanged docs.
+ */
+export function mailDocContentChanged(prev: MailMessageDoc, next: MailMessageDoc): boolean {
+  const strip = (d: MailMessageDoc) => {
+    const { updatedAtUtc: _u, ...rest } = d;
+    return stableStringify(rest);
+  };
+  return strip(prev) !== strip(next);
 }
 
 async function fetchMetasBatched(
@@ -275,6 +307,10 @@ async function runGmailSync(
         if (built.bulkSkippedReason && built.bulkSkippedReason !== 'non_whitelisted') stats.skippedBulk += 1;
         else stats.skippedNonWhitelist += 1;
       }
+      // Skip rewriting docs whose content is unchanged (saves Firestore writes
+      // on incremental re-fetches). Backfill passes preserveExisting=false so
+      // every listed message is written once.
+      if (previous && !mailDocContentChanged(previous, built.doc)) continue;
       docs.push(built.doc);
     }
     return docs;

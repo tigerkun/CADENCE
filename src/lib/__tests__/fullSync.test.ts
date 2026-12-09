@@ -285,6 +285,52 @@ describe('runFullSync — gmail incremental', () => {
     assert.equal(state.cursors['gmail']?.historyId, 'h200');
     assert.equal(state.cursors['gmail']?.backfillComplete, true);
   });
+
+  it('skips rewriting unchanged docs and preserves AI verdicts on re-fetch', async () => {
+    const { store, state, mail } = seededStore();
+    // Stored doc identical to what the builder will produce for m1, plus an
+    // AI verdict and opened stamp that must survive the re-fetch.
+    mail.set('m1', {
+      ownerId: OWNER,
+      id: 'm1',
+      threadId: 't_m1',
+      from: 'Prof <p@vitbhopal.ac.in>',
+      fromEmail: 'p@vitbhopal.ac.in',
+      fromDomain: 'vitbhopal.ac.in',
+      subject: 'HW',
+      snippet: 'snippet m1',
+      receivedAtUtc: '2026-01-15T10:00:00.000Z',
+      labelIds: ['INBOX'],
+      whitelisted: true,
+      senderCategory: 'Professor',
+      classification: 'ai',
+      classificationReason: 'whitelist_match',
+      aiCategory: 'assignment',
+      aiActionable: true,
+      aiClassifiedAtUtc: '2026-01-20T00:00:00Z',
+      openedAtUtc: '2026-01-21T00:00:00Z',
+      firstSeenAtUtc: '2026-01-15T10:00:00Z',
+      updatedAtUtc: '2026-01-15T10:00:00Z',
+      schemaVersion: 1,
+    });
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h60',
+        historyPages: [{ added: ['m1'], historyId: 'h60' }],
+        meta: { m1: { from: 'Prof <p@vitbhopal.ac.in>', subject: 'HW' } },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.gmail?.mode, 'incremental');
+    assert.equal(res.gmail?.written, 0, 'unchanged doc must not be rewritten');
+    const after = mail.get('m1')!;
+    assert.equal(after.aiClassifiedAtUtc, '2026-01-20T00:00:00Z');
+    assert.equal(after.aiActionable, true);
+    assert.equal(after.classification, 'ai');
+    assert.equal(after.openedAtUtc, '2026-01-21T00:00:00Z');
+  });
 });
 
 describe('runFullSync — classroom', () => {
