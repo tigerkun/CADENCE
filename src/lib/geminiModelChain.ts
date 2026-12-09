@@ -106,6 +106,45 @@ export function summarizeModelError(err: unknown, maxLen = 180): string {
   return msg.replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+let cachedSilentWav: string | null = null;
+
+/**
+ * Minimal valid 8kHz/16-bit/mono WAV (~0.1s of silence). Used to probe
+ * transcribe/audio-only models: a text-only prompt can be rejected by models
+ * that only accept audio input, producing a false "unavailable" verdict.
+ */
+export function tinySilentWavBase64(): string {
+  if (cachedSilentWav) return cachedSilentWav;
+  const sampleRate = 8000;
+  const sampleCount = 800; // 0.1s
+  const dataSize = sampleCount * 2; // 16-bit mono
+  const buf = new Uint8Array(44 + dataSize);
+  const dv = new DataView(buf.buffer);
+  const writeStr = (off: number, s: string) => {
+    for (let i = 0; i < s.length; i += 1) buf[off + i] = s.charCodeAt(i);
+  };
+  writeStr(0, 'RIFF');
+  dv.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  dv.setUint32(16, 16, true); // PCM fmt chunk size
+  dv.setUint16(20, 1, true); // PCM
+  dv.setUint16(22, 1, true); // mono
+  dv.setUint32(24, sampleRate, true);
+  dv.setUint32(28, sampleRate * 2, true); // byte rate
+  dv.setUint16(32, 2, true); // block align
+  dv.setUint16(34, 16, true); // bits per sample
+  writeStr(36, 'data');
+  dv.setUint32(40, dataSize, true);
+  // Sample bytes stay zero = silence.
+  let bin = '';
+  for (let i = 0; i < buf.length; i += 8192) {
+    bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+  }
+  cachedSilentWav = btoa(bin);
+  return cachedSilentWav;
+}
+
 /** Detects whether a generateContent `contents` payload carries inline media. */
 export function requestHasInlineMedia(contents: unknown): boolean {
   if (!contents || typeof contents !== 'object') return false;

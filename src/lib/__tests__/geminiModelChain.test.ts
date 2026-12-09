@@ -6,6 +6,7 @@ import {
   requestHasInlineMedia,
   runModelChain,
   summarizeModelError,
+  tinySilentWavBase64,
 } from '../geminiModelChain';
 
 const okResponse = { text: 'OK' };
@@ -117,6 +118,48 @@ describe('runModelChain', () => {
     assert.deepEqual(calls, ['m1', 'm2']);
   });
 
+  it('treats a bare "unknown error" as transient: falls back and does NOT mark the model dead', async () => {
+    const dead = new Set<string>();
+    const calls: string[] = [];
+    const generate = async (model: string) => {
+      calls.push(model);
+      if (model === 'mystery-model') throw new Error('unknown error');
+      return okResponse;
+    };
+    const result = await runModelChain({
+      models: ['mystery-model', 'good-model'],
+      deadModels: dead,
+      generate,
+      params: {},
+      timeoutMs: 5000,
+      label: 'test',
+      retryDelayMs: 0,
+    });
+    assert.equal(result.model, 'good-model');
+    assert.deepEqual(calls, ['mystery-model', 'good-model']);
+    assert.ok(!dead.has('mystery-model'), 'transient failure must not enter the dead set');
+  });
+
+  it('still marks a genuine HTTP 404 / NOT_FOUND payload as permanently dead', async () => {
+    const dead = new Set<string>();
+    const generate = async () => {
+      throw new Error('{"error":{"code":404,"status":"NOT_FOUND","message":"model is not found"}}');
+    };
+    await assert.rejects(() =>
+      runModelChain({
+        models: ['gone-model', 'also-gone'],
+        deadModels: dead,
+        generate,
+        params: {},
+        timeoutMs: 5000,
+        label: 'test',
+        retryDelayMs: 0,
+      })
+    );
+    assert.ok(dead.has('gone-model'));
+    assert.ok(dead.has('also-gone'));
+  });
+
   it('throws a plain-language error when every model fails', async () => {
     const generate = async () => {
       throw new Error('{"error":{"code":503,"message":"high demand"}}');
@@ -150,6 +193,27 @@ describe('runModelChain', () => {
         }),
       /All configured Gemini test models are unavailable/
     );
+  });
+});
+
+describe('tinySilentWavBase64', () => {
+  it('produces a valid RIFF/WAVE header decodable as 8kHz mono 16-bit PCM', () => {
+    const b64 = tinySilentWavBase64();
+    assert.equal(tinySilentWavBase64(), b64, 'should be cached/stable');
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    assert.ok(bytes.length > 44);
+    const ascii = (off: number, len: number) =>
+      String.fromCharCode(...bytes.subarray(off, off + len));
+    assert.equal(ascii(0, 4), 'RIFF');
+    assert.equal(ascii(8, 4), 'WAVE');
+    assert.equal(ascii(12, 4), 'fmt ');
+    assert.equal(ascii(36, 4), 'data');
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    assert.equal(dv.getUint16(22, true), 1, 'mono');
+    assert.equal(dv.getUint32(24, true), 8000, 'sample rate');
+    assert.equal(dv.getUint16(34, true), 16, 'bits per sample');
+    const dataSize = dv.getUint32(40, true);
+    assert.equal(bytes.length, 44 + dataSize);
   });
 });
 
