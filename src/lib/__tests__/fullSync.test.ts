@@ -21,6 +21,10 @@ interface MockGmail {
     | { status: number }
   >;
   meta?: Record<string, { from: string; subject: string; extraHeaders?: Record<string, string> }>;
+  /** Per-message-id HTTP status override for the metadata endpoint (e.g. 401, 404, 429). */
+  metaStatus?: Record<string, number>;
+  /** Force every Classroom endpoint to return this status (e.g. 401 auth error). */
+  classroomStatus?: number;
 }
 
 function makeMeta(id: string, m: { from: string; subject: string; extraHeaders?: Record<string, string> }) {
@@ -76,6 +80,8 @@ function mockFetch(
     }
     if (/\/messages\/[^/?]+\?/.test(url)) {
       const id = decodeURIComponent(url.split('/messages/')[1].split('?')[0]);
+      const forced = gmail.metaStatus?.[id];
+      if (forced) return jsonResponse({ error: { message: `forced ${forced}` } }, forced);
       const m = gmail.meta?.[id];
       if (!m) return jsonResponse({ error: { message: 'not found' } }, 404);
       return jsonResponse(makeMeta(id, m));
@@ -90,6 +96,9 @@ function mockFetch(
       });
     }
     // Classroom
+    if (gmail.classroomStatus) {
+      return jsonResponse({ error: { message: 'classroom failure', errors: [{ reason: 'authError' }] } }, gmail.classroomStatus);
+    }
     if (url.includes('/announcements')) {
       return jsonResponse({ announcements: classroom?.announcements ?? [] });
     }
@@ -507,5 +516,176 @@ describe('runFullSync — classroom', () => {
     });
     assert.equal(res.classroom?.coursesSynced, 1);
     assert.equal(recordedUrls.some((u) => u.includes('/courses/c9/')), false);
+  });
+});
+
+describe('runFullSync — auth failure resilience (Bug B)', () => {
+  it('classroom auth error still writes syncState with lastError and partial gmail progress', async () => {
+    const { store, state, mail } = makeStore();
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch(
+        {
+          profileHistoryId: 'h1',
+          listPages: [{ ids: ['g1'] }],
+          meta: { g1: { from: 'a@vitbhopal.ac.in', subject: 's' } },
+          classroomStatus: 401,
+        },
+        undefined
+      ),
+      store,
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.classroom?.mode, 'error');
+    assert.ok(res.classroom?.error);
+    // syncState MUST exist even though the classroom leg auth-failed.
+    const cur = state.cursors['classroom'];
+    assert.ok(cur, 'classroom cursor persisted');
+    assert.equal(cur?.failCount, 1);
+    assert.ok(cur?.lastError);
+    assert.equal(state.cursors['gmail']?.backfillComplete, true);
+    assert.equal(mail.size, 1, 'gmail docs written before classroom failure are kept');
+  });
+
+  it('gmail metadata 401 aborts the run: backfill NOT marked complete, error persisted, state written', async () => {
+    const { store, state, mail } = makeStore();
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h1',
+        listPages: [{ ids: ['ok1', 'bad1', 'ok2'] }],
+        meta: {
+          ok1: { from: 'a@vitbhopal.ac.in', subject: 'one' },
+          ok2: { from: 'b@vitbhopal.ac.in', subject: 'two' },
+        },
+        metaStatus: { bad1: 401 },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.ok, false);
+    assert.ok(res.gmail?.error, 'gmail leg reports the auth error');
+    const cur = state.cursors['gmail'];
+    assert.ok(cur, 'gmail cursor persisted despite auth failure');
+    assert.notEqual(cur?.backfillComplete, true, 'backfill must not complete with unfetched messages');
+    assert.ok(cur?.lastError);
+    assert.ok(cur?.failCount && cur.failCount >= 1);
+  });
+
+  it('gmail profile auth error still persists syncState (previously threw before writeState)', async () => {
+    const { store, state } = makeStore();
+    const fetchFn = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/profile')) {
+        return jsonResponse({ error: { message: 'unauthorized' } }, 401);
+      }
+      return jsonResponse({ error: { message: 'unmocked' } }, 500);
+    }) as typeof fetch;
+    const res = await runFullSync({ ...baseParams, fetchFn, store, classroom: { enabled: false } });
+    assert.equal(res.ok, false);
+    assert.equal(res.gmail?.mode, 'error');
+    assert.ok(state.cursors['gmail']?.lastError, 'lastError recorded on cursor');
+  });
+
+  it('non-fatal metadata failures (404 deleted messages) are counted as metaFailed, run completes', async () => {
+    const { store, state } = makeStore();
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h1',
+        listPages: [{ ids: ['live1', 'gone1'] }],
+        meta: { live1: { from: 'a@vitbhopal.ac.in', subject: 's' } },
+        // gone1 has no meta entry → 404 → non-fatal skip
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.gmail?.metaFailed, 1);
+    assert.equal(state.cursors['gmail']?.lastRunStats?.metaFailed, 1);
+    assert.equal(state.cursors['gmail']?.backfillComplete, true);
+  });
+});
+
+describe('runFullSync — large-window coverage (mail hole regression)', () => {
+  it('stores all docs for a ~224-message window (204 whitelisted + 20 skipped)', async () => {
+    const { store, state, mail } = makeStore();
+    // 3 list pages of ~100 ids → 224 total, matching a real 30-day window.
+    const ids: string[] = [];
+    const meta: MockGmail['meta'] = {};
+    for (let i = 0; i < 204; i++) {
+      const id = `w${i}`;
+      ids.push(id);
+      meta![id] = { from: `Sender ${i} <s${i}@vitbhopal.ac.in>`, subject: `Notice ${i}` };
+    }
+    for (let i = 0; i < 20; i++) {
+      const id = `n${i}`;
+      ids.push(id);
+      meta![id] = {
+        from: `News <news${i}@bulk.example>`,
+        subject: `Digest ${i}`,
+        extraHeaders: { 'List-Unsubscribe': '<mailto:x@bulk.example>' },
+      };
+    }
+    const gmail: MockGmail = {
+      profileHistoryId: 'h300',
+      listPages: [
+        { ids: ids.slice(0, 100), nextPageToken: 'p2' },
+        { ids: ids.slice(100, 200), nextPageToken: 'p3' },
+        { ids: ids.slice(200) },
+      ],
+      meta,
+    };
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch(gmail),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.gmail?.mode, 'backfill');
+    assert.equal(mail.size, 224, 'every listed message must produce a stored doc');
+    const whitelisted = [...mail.values()].filter((d) => d.whitelisted).length;
+    assert.equal(whitelisted, 204);
+    assert.equal(res.gmail?.added, 224, 'every listed id counted');
+    assert.equal(state.cursors['gmail']?.backfillComplete, true);
+    assert.equal(typeof state.cursors['gmail']?.lastRunStats?.gmailEstimate, 'number');
+  });
+
+  it('interrupted backfill resumes from cursor and completes without duplicates', async () => {
+    const { store, state, mail } = makeStore();
+    const ids: string[] = [];
+    const meta: MockGmail['meta'] = {};
+    for (let i = 0; i < 50; i++) {
+      const id = `r${i}`;
+      ids.push(id);
+      meta![id] = { from: 'a@vitbhopal.ac.in', subject: `HW ${i}` };
+    }
+    const gmail: MockGmail = {
+      profileHistoryId: 'h400',
+      listPages: [
+        { ids: ids.slice(0, 30), nextPageToken: 'p2' },
+        { ids: ids.slice(30) },
+      ],
+      meta,
+    };
+    // Run 1: metadata 401 on page-2 ids → abort, cursor keeps page-1 progress.
+    const page2Ids = new Set(ids.slice(30));
+    const metaStatus: Record<string, number> = {};
+    for (const id of page2Ids) metaStatus[id] = 401;
+    gmail.metaStatus = metaStatus;
+    const fetchFn1 = mockFetch(gmail);
+    const r1 = await runFullSync({ ...baseParams, fetchFn: fetchFn1, store, classroom: { enabled: false } });
+    assert.equal(r1.ok, false);
+    assert.equal(state.cursors['gmail']?.backfillComplete, false);
+    const afterFail = mail.size;
+    assert.ok(afterFail > 0 && afterFail < 50, `partial progress kept (${afterFail}/50)`);
+
+    // Run 2: healthy fetch resumes and finishes the remaining ids.
+    delete gmail.metaStatus;
+    const r2 = await runFullSync({ ...baseParams, fetchFn: mockFetch(gmail), store, classroom: { enabled: false } });
+    assert.equal(r2.ok, true);
+    assert.equal(state.cursors['gmail']?.backfillComplete, true);
+    assert.equal(mail.size, 50, 'resume completes the window exactly once');
   });
 });

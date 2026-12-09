@@ -130,6 +130,9 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
     isPullingEmails,
     isScanningBankAlerts,
     signInWithGoogle,
+    signInWithGoogleRedirect,
+    googleRedirectFallback,
+    syncStateDoc,
     signOutUser,
     syncGoogleWorkspace,
     syncNow,
@@ -3279,6 +3282,16 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         <span>Sync now</span>
                       </button>
                     )}
+                    {googleRedirectFallback && (
+                      <button
+                        type="button"
+                        data-testid="settings-redirect-signin-btn"
+                        onClick={() => void signInWithGoogleRedirect()}
+                        className="min-h-[40px] px-3.5 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] font-medium"
+                      >
+                        Try redirect sign-in
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void signOutUser()}
@@ -3303,21 +3316,46 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         ? formatUtcForDisplay(syncStatus.calendar.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
                         : 'never'}{' '}
                       · Classroom:{' '}
-                      {syncStatus.classroom.lastSyncedAtUtc
-                        ? formatUtcForDisplay(syncStatus.classroom.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
-                        : 'never'}{' '}
+                      {syncStateDoc?.cursors?.['classroom']?.lastSyncCompletedAtUtc
+                        ? formatUtcForDisplay(syncStateDoc.cursors['classroom'].lastSyncCompletedAtUtc!, profile.timeZone, { hasDueTime: true })
+                        : syncStatus.classroom.lastSyncedAtUtc
+                          ? formatUtcForDisplay(syncStatus.classroom.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
+                          : 'never'}{' '}
                       · Gmail:{' '}
-                      {syncStatus.gmail.lastSyncedAtUtc
-                        ? formatUtcForDisplay(syncStatus.gmail.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
-                        : 'never'}
+                      {syncStateDoc?.cursors?.['gmail']?.lastSyncCompletedAtUtc
+                        ? formatUtcForDisplay(syncStateDoc.cursors['gmail'].lastSyncCompletedAtUtc!, profile.timeZone, { hasDueTime: true })
+                        : syncStatus.gmail.lastSyncedAtUtc
+                          ? formatUtcForDisplay(syncStatus.gmail.lastSyncedAtUtc, profile.timeZone, { hasDueTime: true })
+                          : 'never'}
                     </div>
+                    {(syncStateDoc?.cursors?.['gmail']?.lastError ||
+                      syncStateDoc?.cursors?.['classroom']?.lastError) && (
+                      <div className="text-[#B45309] dark:text-[#FBBF24]" data-testid="settings-sync-error">
+                        Sync issue:{' '}
+                        {(syncStateDoc?.cursors?.['gmail']?.lastError ??
+                          syncStateDoc?.cursors?.['classroom']?.lastError ?? '')
+                          .slice(0, 120)}
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
-                <GoogleSignInButton
-                  onClick={() => void signInWithGoogle()}
-                  disabled={isSigningIn}
-                />
+                <div className="space-y-2">
+                  <GoogleSignInButton
+                    onClick={() => void signInWithGoogle()}
+                    disabled={isSigningIn}
+                  />
+                  {googleRedirectFallback && (
+                    <button
+                      type="button"
+                      data-testid="settings-redirect-signin-btn-signedout"
+                      onClick={() => void signInWithGoogleRedirect()}
+                      className="min-h-[44px] px-4 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] text-sm font-medium"
+                    >
+                      Try redirect sign-in
+                    </button>
+                  )}
+                </div>
               )}
               <p
                 data-testid="gmail-account-scope-note-settings"
