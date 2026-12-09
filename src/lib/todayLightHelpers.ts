@@ -33,8 +33,14 @@ function daysBetweenLocalDates(fromLocal: string, toLocal: string): number {
   return Math.round((toMs - fromMs) / 86_400_000);
 }
 
-export function buildGmailMessageUrl(messageId: string): string {
+export function buildGmailMessageUrl(messageId: string, authUserEmail?: string | null): string {
   const clean = encodeURIComponent((messageId || '').trim());
+  const cleanEmail = (authUserEmail || '').trim();
+  if (cleanEmail) {
+    return clean
+      ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(cleanEmail)}#all/${clean}`
+      : `https://mail.google.com/mail/?authuser=${encodeURIComponent(cleanEmail)}#inbox`;
+  }
   return clean ? `https://mail.google.com/mail/u/0/#all/${clean}` : 'https://mail.google.com/mail/u/0/#inbox';
 }
 

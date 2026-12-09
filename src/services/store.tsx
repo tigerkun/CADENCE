@@ -387,6 +387,8 @@ interface CadenceContextValue {
   classroomPostDocs: ClassroomPostDoc[];
   syncStateDoc: SyncStateDoc | null;
   fullSyncRunning: boolean;
+  boundedSyncProgress: { source: 'gmail' | 'classroom'; phase: string; processed: number; written: number } | null;
+  cancelBoundedSync: () => void;
   runBoundedSync: (opts?: { trigger?: 'auto' | 'manual' }) => Promise<void>;
   refreshBoundedSyncData: () => Promise<void>;
   pendingShortcutExtracts: PendingShortcutExtract[];
@@ -1465,7 +1467,20 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // (passed to runFullSync) enforces the same gate across reloads.
   const lastAutoBoundedSyncAtRef = useRef(0);
   const lastAutoClassifyAtRef = useRef(0);
+  const boundedSyncCancelRef = useRef<{ cancelled: boolean } | null>(null);
+  const [boundedSyncProgress, setBoundedSyncProgress] = useState<{
+    source: 'gmail' | 'classroom';
+    phase: string;
+    processed: number;
+    written: number;
+  } | null>(null);
   const BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS = 15 * 60 * 1000;
+  /** Auto (background) classification may use at most 40% of the daily AI cap. */
+  const AUTO_CLASSIFY_BUDGET_RATIO = 0.4;
+
+  const cancelBoundedSync = useCallback(() => {
+    if (boundedSyncCancelRef.current) boundedSyncCancelRef.current.cancelled = true;
+  }, []);
 
   const runBoundedSync = useCallback(async (opts?: { trigger?: 'auto' | 'manual' }) => {
     const trigger = opts?.trigger ?? 'manual';
@@ -1476,6 +1491,10 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (nowMs - lastAutoBoundedSyncAtRef.current < BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS) return;
       lastAutoBoundedSyncAtRef.current = nowMs;
     }
+    if (boundedSyncCancelRef.current) return; // already running
+    const cancelState = { cancelled: false };
+    boundedSyncCancelRef.current = cancelState;
+    setBoundedSyncProgress(null);
     setFullSyncRunning(true);
     try {
       const whitelistInfo = ensureDefaultCollegeWhitelist(
@@ -1503,27 +1522,50 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           hiddenCourseIds: profile.hiddenClassroomCourseIds ?? [],
         },
         minIntervalMs: trigger === 'auto' ? BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS : 0,
+        timeZone: profile.timeZone,
+        isCancelled: () => cancelState.cancelled,
+        onProgress: (p) => setBoundedSyncProgress(p),
       });
 
       // B3: rules-passed mail gets a bounded AI classification pass. Manual
-      // syncs always classify; auto syncs classify at most once per 15 min.
+      // syncs always classify; auto syncs classify at most once per 15 min AND
+      // may consume at most 40% of the daily AI cap, leaving headroom for
+      // manual syncs and voice features.
       const canClassify =
         trigger === 'manual' ||
         nowMs - lastAutoClassifyAtRef.current >= BOUNDED_SYNC_AUTO_MIN_INTERVAL_MS;
-      if (canClassify) {
+      if (canClassify && !cancelState.cancelled) {
         if (trigger === 'auto') lastAutoClassifyAtRef.current = nowMs;
         try {
           const { classifyPendingMailDocs } = await import('./mailClassifier');
           const { writeDocsBatch } = await import('./syncFirestore');
-          await classifyPendingMailDocs({
-            ownerId: user.uid,
-            timeZone: profile.timeZone,
-            courses,
-            deps: {
-              getAuthHeaders: getServerAuthHeaders,
-              writeDocs: (uid, docs) => writeDocsBatch(uid, 'mail', docs),
-            },
-          });
+          let maxBatches: number | undefined;
+          if (trigger === 'auto') {
+            try {
+              const headers = await getServerAuthHeaders();
+              const statusRes = await fetch('/api/ai/status', { headers });
+              if (statusRes.ok) {
+                const st = (await statusRes.json()) as { usedToday?: number; dailyCap?: number };
+                const cap = typeof st.dailyCap === 'number' && st.dailyCap > 0 ? st.dailyCap : 150;
+                const used = typeof st.usedToday === 'number' ? st.usedToday : 0;
+                maxBatches = Math.max(0, Math.floor(cap * AUTO_CLASSIFY_BUDGET_RATIO) - used);
+              }
+            } catch {
+              maxBatches = 0; // can't verify budget → don't spend auto AI calls
+            }
+          }
+          if (trigger === 'manual' || (maxBatches ?? 0) > 0) {
+            await classifyPendingMailDocs({
+              ownerId: user.uid,
+              timeZone: profile.timeZone,
+              courses,
+              maxBatches,
+              deps: {
+                getAuthHeaders: getServerAuthHeaders,
+                writeDocs: (uid, docs) => writeDocsBatch(uid, 'mail', docs),
+              },
+            });
+          }
         } catch {
           // Classification is best-effort; docs stay 'rule' and retry next run.
         }
@@ -1531,6 +1573,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch {
       // Sync failures are captured in syncState cursors; UI surfaces them via syncStateDoc.
     } finally {
+      boundedSyncCancelRef.current = null;
+      setBoundedSyncProgress(null);
       setFullSyncRunning(false);
       void refreshBoundedSyncData();
     }
@@ -3922,6 +3966,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     classroomPostDocs,
     syncStateDoc,
     fullSyncRunning,
+    boundedSyncProgress,
+    cancelBoundedSync,
     runBoundedSync,
     refreshBoundedSyncData,
     pendingShortcutExtracts,

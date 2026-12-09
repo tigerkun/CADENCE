@@ -75,6 +75,7 @@ import {
 import { DailyHabitsPanel } from './DailyHabitsPanel';
 import { ClassroomFeedPanel } from './ClassroomFeedPanel';
 import { MailSyncPanel } from './MailSyncPanel';
+import { SyncUsageCard } from './SyncUsageCard';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { PWAInstallButton } from './PWAHelpers';
 
@@ -2409,6 +2410,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
       {subtab === 'settings' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 space-y-4">
+            <SyncUsageCard />
             {/* Appearance, Timezone & Attendance Settings */}
             <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
               <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">

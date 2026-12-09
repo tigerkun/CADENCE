@@ -85,6 +85,8 @@ export async function classifyPendingMailDocs(params: {
   timeZone?: string;
   courses?: Course[];
   docs?: MailMessageDoc[];
+  /** Cap on AI batch calls this run (each batch = 1 AI call). */
+  maxBatches?: number;
   deps: MailClassifierDeps;
 }): Promise<MailClassifyResult> {
   const { ownerId, deps } = params;
@@ -124,10 +126,11 @@ export async function classifyPendingMailDocs(params: {
   }
 
   const authHeaders = await deps.getAuthHeaders();
-  const batches = chunkEmailsForBatch(pending, MAIL_AI_BATCH_SIZE).slice(
+  const maxBatches = Math.max(
     0,
-    MAIL_AI_MAX_BATCHES_PER_RUN
+    Math.min(MAIL_AI_MAX_BATCHES_PER_RUN, params.maxBatches ?? MAIL_AI_MAX_BATCHES_PER_RUN)
   );
+  const batches = chunkEmailsForBatch(pending, MAIL_AI_BATCH_SIZE).slice(0, maxBatches);
   const byId = new Map(pending.map((d) => [d.id, d]));
   const failedIds = new Set<string>();
   const updated: MailMessageDoc[] = [];

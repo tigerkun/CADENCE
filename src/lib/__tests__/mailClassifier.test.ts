@@ -165,6 +165,50 @@ describe('classifyPendingMailDocs', () => {
     assert.equal(res.batches, 5);
   });
 
+  it('honours maxBatches override (auto-sync 40% budget)', async () => {
+    const docs = Array.from({ length: 60 }, (_, i) =>
+      doc({ id: `m${i}`, senderCategory: 'Professor', receivedAtUtc: `2026-01-${String((i % 28) + 1).padStart(2, '0')}T00:00:00Z` })
+    );
+    let calls = 0;
+    const fetchFn = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }) as typeof fetch;
+    const res = await classifyPendingMailDocs({
+      ownerId: 'u1',
+      docs,
+      maxBatches: 2,
+      deps: {
+        getAuthHeaders: auth,
+        fetchFn,
+        writeDocs: async (_uid, d) => d.length,
+      },
+    });
+    assert.equal(calls, 2, 'auto budget limits AI calls below the 5-batch ceiling');
+    assert.equal(res.batches, 2);
+  });
+
+  it('maxBatches 0 makes no AI calls', async () => {
+    const docs = [doc({ id: 'a' })];
+    let calls = 0;
+    const fetchFn = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }) as typeof fetch;
+    const res = await classifyPendingMailDocs({
+      ownerId: 'u1',
+      docs,
+      maxBatches: 0,
+      deps: {
+        getAuthHeaders: auth,
+        fetchFn,
+        writeDocs: async (_uid, d) => d.length,
+      },
+    });
+    assert.equal(calls, 0);
+    assert.equal(res.batches, 0);
+  });
+
   it('failed batch leaves docs pending (no writes)', async () => {
     const docs = [doc({ id: 'a' })];
     let writes = 0;

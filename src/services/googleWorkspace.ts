@@ -1198,6 +1198,10 @@ export interface ClassroomPostsResult {
   courseWatermarks: Record<string, string>;
   coursesSynced: number;
   coursesFailed: number;
+  /** Posts kept per course (after watermark filtering) — Coverage Report. */
+  perCourseFetched?: Record<string, number>;
+  /** ACTIVE courses excluded by selectedCourseIds/hiddenCourseIds. */
+  excludedCourses?: Array<{ id: string; name: string }>;
 }
 
 /**
@@ -1262,10 +1266,19 @@ export async function fetchClassroomPosts(
     ? courses.filter((c) => selectedSet.has(c.id))
     : courses.filter((c) => !hiddenSet.has(c.id));
   const maxCourses = opts.maxCourses ?? 40;
+  const syncedCandidateIds = new Set(target.map((c) => c.id));
   target = target.slice(0, Math.max(1, maxCourses));
+  // ACTIVE courses the user excluded via selection/hidden lists (Coverage Report).
+  const excludedCourses = courses
+    .filter((c) => !syncedCandidateIds.has(c.id))
+    .map((c) => ({ id: c.id, name: c.name || c.id }));
 
   const posts: ClassroomPostRaw[] = [];
   const courseWatermarks: Record<string, string> = {};
+  const perCourseFetched: Record<string, number> = {};
+  const bumpFetched = (courseId: string) => {
+    perCourseFetched[courseId] = (perCourseFetched[courseId] ?? 0) + 1;
+  };
   let coursesFailed = 0;
 
   const isNewer = (iso: string | undefined, courseSinceMs: number): boolean => {
@@ -1377,6 +1390,7 @@ export async function fetchClassroomPosts(
                 alternateLink: ann.alternateLink,
                 materials,
               });
+              bumpFetched(course.id);
             }
           }
 
@@ -1405,6 +1419,7 @@ export async function fetchClassroomPosts(
                 materials,
                 submissionState: subByCwId.get(cw.id),
               });
+              bumpFetched(course.id);
             }
           }
 
@@ -1416,7 +1431,14 @@ export async function fetchClassroomPosts(
     );
   }
 
-  return { posts, courseWatermarks, coursesSynced: target.length - coursesFailed, coursesFailed };
+  return {
+    posts,
+    courseWatermarks,
+    coursesSynced: target.length - coursesFailed,
+    coursesFailed,
+    perCourseFetched,
+    excludedCourses,
+  };
 }
 
 export interface GmailMessageListPage {

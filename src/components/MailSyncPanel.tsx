@@ -1,8 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Mail, RefreshCw } from 'lucide-react';
+import { Mail, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { useCadence } from '../services/store';
-import { markMailOpened, pruneOldDocs } from '../services/syncFirestore';
+import {
+  deleteMailDocsByIds,
+  markMailOpened,
+  pruneOldDocs,
+  readMailDocsForScan,
+} from '../services/syncFirestore';
 import { buildGmailMessageUrl } from '../lib/emailDigest';
+import { aggregateMailSkipReasons, looksLikeOtpDoc } from '../lib/mailSyncExtras';
 import type { MailMessageDoc } from '../types/cadence';
 
 /** B4: bounded synced-mail screen — list, open tracking, "why wasn't this shown". */
@@ -23,9 +29,24 @@ function whyNotShown(d: MailMessageDoc): string {
 }
 
 export const MailSyncPanel: React.FC = () => {
-  const { mailDocs, user, syncStateDoc, fullSyncRunning, runBoundedSync, refreshBoundedSyncData } =
-    useCadence();
+  const {
+    mailDocs,
+    classroomPostDocs,
+    user,
+    syncStateDoc,
+    fullSyncRunning,
+    boundedSyncProgress,
+    cancelBoundedSync,
+    runBoundedSync,
+    refreshBoundedSyncData,
+  } = useCadence();
   const [filter, setFilter] = useState<Filter>('all');
+  const [otpScan, setOtpScan] = useState<{ scanning: boolean; count: number | null; confirmed: boolean }>({
+    scanning: false,
+    count: null,
+    confirmed: false,
+  });
+  const [excludedOpen, setExcludedOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const live = mailDocs.filter((d) => !d.removedAtUtc);
@@ -42,7 +63,12 @@ export const MailSyncPanel: React.FC = () => {
   }, [mailDocs, filter]);
 
   const gmailCursor = syncStateDoc?.cursors?.['gmail'];
+  const classroomCursor = syncStateDoc?.cursors?.['classroom'];
   const lastSync = gmailCursor?.lastSyncCompletedAtUtc;
+  const gmailStats = gmailCursor?.lastRunStats;
+  const classroomStats = classroomCursor?.lastRunStats;
+  const backfillIncomplete = Boolean(gmailCursor?.pageToken || gmailCursor?.backfillComplete === false);
+
   const coverage = useMemo(() => {
     const total = mailDocs.length;
     const whitelisted = mailDocs.filter((d) => d.whitelisted).length;
@@ -50,6 +76,20 @@ export const MailSyncPanel: React.FC = () => {
     const skipped = total - whitelisted;
     return { total, whitelisted, actionable, skipped };
   }, [mailDocs]);
+
+  const skipReasons = useMemo(() => aggregateMailSkipReasons(mailDocs), [mailDocs]);
+
+  // Per-course stored counts for the Coverage Report.
+  const storedByCourse = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of classroomPostDocs) {
+      if (p.removedAtUtc) continue;
+      m.set(p.courseId, (m.get(p.courseId) ?? 0) + 1);
+    }
+    return m;
+  }, [classroomPostDocs]);
+
+  const excludedCourses = classroomStats?.excludedCourses ?? [];
 
   const onOpen = async (d: MailMessageDoc) => {
     if (user && !d.openedAtUtc) {
@@ -61,6 +101,26 @@ export const MailSyncPanel: React.FC = () => {
     if (!user) return;
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
     await pruneOldDocs(user.uid, 'mail', 'receivedAtUtc', cutoff);
+    await refreshBoundedSyncData();
+  };
+
+  const scanOtp = async () => {
+    if (!user || otpScan.scanning) return;
+    setOtpScan({ scanning: true, count: null, confirmed: false });
+    try {
+      const docs = await readMailDocsForScan(user.uid, 500);
+      setOtpScan({ scanning: false, count: docs.filter(looksLikeOtpDoc).length, confirmed: false });
+    } catch {
+      setOtpScan({ scanning: false, count: null, confirmed: false });
+    }
+  };
+
+  const deleteOtp = async () => {
+    if (!user || otpScan.count === null) return;
+    const docs = await readMailDocsForScan(user.uid, 500);
+    const ids = docs.filter(looksLikeOtpDoc).map((d) => d.id);
+    await deleteMailDocsByIds(user.uid, ids);
+    setOtpScan({ scanning: false, count: null, confirmed: false });
     await refreshBoundedSyncData();
   };
 
@@ -79,16 +139,36 @@ export const MailSyncPanel: React.FC = () => {
             </p>
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
-              data-testid="run-bounded-sync-btn"
-              disabled={fullSyncRunning}
-              onClick={() => void runBoundedSync()}
-              className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${fullSyncRunning ? 'animate-spin' : ''}`} />
-              {fullSyncRunning ? 'Syncing…' : 'Sync now'}
-            </button>
+            {fullSyncRunning ? (
+              <button
+                type="button"
+                data-testid="cancel-bounded-sync-btn"
+                onClick={cancelBoundedSync}
+                className="min-h-[40px] px-3.5 rounded-xl border border-[#FCA5A5] text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
+              >
+                Cancel sync
+              </button>
+            ) : backfillIncomplete ? (
+              <button
+                type="button"
+                data-testid="resume-bounded-sync-btn"
+                onClick={() => void runBoundedSync()}
+                className="min-h-[40px] px-3.5 rounded-xl bg-[#111827] text-white dark:bg-white dark:text-[#111827] text-xs font-medium"
+              >
+                Resume backfill
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="run-bounded-sync-btn"
+                disabled={fullSyncRunning}
+                onClick={() => void runBoundedSync()}
+                className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Sync now
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void runRetention()}
@@ -99,6 +179,30 @@ export const MailSyncPanel: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {fullSyncRunning && boundedSyncProgress && (
+          <div className="mt-3" data-testid="sync-progress">
+            <div className="flex justify-between text-[11px] text-[#6B7280] dark:text-[#94A3B8] mb-1">
+              <span>
+                {boundedSyncProgress.source === 'gmail' ? 'Gmail' : 'Classroom'} · {boundedSyncProgress.phase}
+              </span>
+              <span>
+                {boundedSyncProgress.processed} found · {boundedSyncProgress.written} stored
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-[#E4E7EF] dark:bg-[#262B38] overflow-hidden">
+              <div
+                className="h-full bg-[#2563EB] transition-all"
+                style={{
+                  width: gmailStats?.gmailEstimate
+                    ? `${Math.min(100, Math.round((boundedSyncProgress.processed / gmailStats.gmailEstimate) * 100))}%`
+                    : '35%',
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="flex gap-2 mt-3">
           {(['all', 'unread', 'actionable', 'skipped'] as Filter[]).map((f) => (
             <button
@@ -118,7 +222,62 @@ export const MailSyncPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Coverage Report: per-source cursor state */}
+      {/* OTP / security-code cleanup (one-time, confirm-gated) */}
+      <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-2">
+            <ShieldAlert className="w-3.5 h-3.5" />
+            OTP &amp; security-code mail is never stored by sync. Old docs synced before this rule can be removed here.
+          </p>
+          {otpScan.count === null ? (
+            <button
+              type="button"
+              data-testid="otp-scan-btn"
+              disabled={otpScan.scanning || !user}
+              onClick={() => void scanOtp()}
+              className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium disabled:opacity-50"
+            >
+              {otpScan.scanning ? 'Scanning…' : 'Check for OTP mail'}
+            </button>
+          ) : otpScan.confirmed ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="otp-delete-confirm"
+                onClick={() => void deleteOtp()}
+                className="min-h-[36px] px-3 rounded-lg bg-[#B91C1C] text-white text-xs font-medium inline-flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete {otpScan.count} OTP docs
+              </button>
+              <button
+                type="button"
+                onClick={() => setOtpScan({ scanning: false, count: null, confirmed: false })}
+                className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#B45309] dark:text-[#FBBF24]" data-testid="otp-scan-result">
+                {otpScan.count === 0 ? 'No OTP-looking docs stored.' : `${otpScan.count} stored doc(s) look like OTP mail.`}
+              </span>
+              {otpScan.count > 0 && (
+                <button
+                  type="button"
+                  data-testid="otp-delete-armed"
+                  onClick={() => setOtpScan({ ...otpScan, confirmed: true })}
+                  className="min-h-[36px] px-3 rounded-lg border border-[#FCA5A5] text-[#B91C1C] dark:text-[#FCA5A5] text-xs font-medium"
+                >
+                  Delete…
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Coverage Report: Gmail's own count vs stored, per-class, skip reasons */}
       {syncStateDoc && (
         <details
           data-testid="sync-coverage-report"
@@ -128,20 +287,83 @@ export const MailSyncPanel: React.FC = () => {
             Coverage report
           </summary>
           <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-[#6B7280] dark:text-[#94A3B8]">
-            {Object.entries(syncStateDoc.cursors).map(([key, c]) => (
-              <div key={key} className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
-                <dt className="font-mono">{key}</dt>
-                <dd className="text-right">
-                  {c.backfillComplete ? 'incremental' : 'backfill'}
-                  {c.failCount > 0 ? ` · ${c.failCount} fail` : ''}
-                  {c.backoffUntilUtc ? ` · backoff until ${new Date(c.backoffUntilUtc).toLocaleTimeString()}` : ''}
-                  {c.lastError ? ` · ${c.lastError.slice(0, 60)}` : ''}
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Gmail messages in window (est.)</dt>
+              <dd className="text-right font-mono">{gmailStats?.gmailEstimate ?? '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Mail docs stored</dt>
+              <dd className="text-right font-mono">{coverage.total}</dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Skipped: OTP / security codes</dt>
+              <dd className="text-right font-mono" data-testid="coverage-skipped-otp">
+                {gmailStats?.skippedOtp ?? 0}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Skipped: bulk / newsletter</dt>
+              <dd className="text-right font-mono">{skipReasons.bulk + (gmailStats?.skippedBulk ?? 0)}</dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Skipped: not whitelisted</dt>
+              <dd className="text-right font-mono">{skipReasons.nonWhitelist}</dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Classroom posts fetched (last run)</dt>
+              <dd className="text-right font-mono">{classroomStats?.fetched ?? '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Classroom posts stored</dt>
+              <dd className="text-right font-mono">{classroomPostDocs.filter((p) => !p.removedAtUtc).length}</dd>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+              <dt>Classes excluded from sync</dt>
+              <dd className="text-right font-mono">
+                <button
+                  type="button"
+                  data-testid="coverage-excluded-classes"
+                  onClick={() => setExcludedOpen((v) => !v)}
+                  className="underline decoration-dotted"
+                >
+                  {excludedCourses.length}
+                </button>
+              </dd>
+            </div>
+            {Object.entries(classroomStats?.perCourseFetched ?? {}).map(([courseId, n]) => (
+              <div key={courseId} className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+                <dt className="font-mono truncate">class {courseId.slice(0, 10)}</dt>
+                <dd className="text-right font-mono">
+                  {n} fetched · {storedByCourse.get(courseId) ?? 0} stored
                 </dd>
               </div>
             ))}
+            {Object.entries(syncStateDoc.cursors)
+              .filter(([key]) => key !== 'gmail' && key !== 'classroom')
+              .map(([key, c]) => (
+                <div key={key} className="flex justify-between gap-3 border-b border-[#F3F4F6] dark:border-[#1F2430] py-1">
+                  <dt className="font-mono">{key}</dt>
+                  <dd className="text-right">
+                    {c.backfillComplete ? 'incremental' : 'backfill'}
+                    {c.failCount > 0 ? ` · ${c.failCount} fail` : ''}
+                    {c.backoffUntilUtc ? ` · backoff until ${new Date(c.backoffUntilUtc).toLocaleTimeString()}` : ''}
+                    {c.lastError ? ` · ${c.lastError.slice(0, 60)}` : ''}
+                  </dd>
+                </div>
+              ))}
           </dl>
+          {excludedOpen && excludedCourses.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-[#6B7280] dark:text-[#94A3B8]" data-testid="coverage-excluded-list">
+              {excludedCourses.map((c) => (
+                <li key={c.id} className="font-mono">
+                  {c.name} ({c.id})
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="mt-2 text-[11px] text-[#9CA3AF] dark:text-[#64748B]">
             State updated {new Date(syncStateDoc.updatedAtUtc).toLocaleString()} · owner {syncStateDoc.ownerId.slice(0, 8)}…
+            {gmailCursor?.pageToken ? ' · backfill paused — resumable' : ''}
           </p>
         </details>
       )}
@@ -159,7 +381,7 @@ export const MailSyncPanel: React.FC = () => {
             return (
               <li key={d.id}>
                 <a
-                  href={buildGmailMessageUrl(d.id)}
+                  href={buildGmailMessageUrl(d.id, user?.email ?? undefined)}
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => void onOpen(d)}

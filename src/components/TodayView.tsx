@@ -1378,7 +1378,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 {actionableUnread.slice(0, 3).map((d) => (
                   <a
                     key={d.id}
-                    href={buildGmailMessageUrl(d.id)}
+                    href={buildGmailMessageUrl(d.id, user?.email ?? undefined)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block text-xs text-[#4B5563] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9] truncate"
@@ -1445,7 +1445,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         {item.dateLocal ? `${item.dateLocal}${item.timeLocal ? ` · ${item.timeLocal}` : ''}` : item.from}
                       </span>
                       <a
-                        href={buildGmailMessageUrl(item.messageId)}
+                        href={buildGmailMessageUrl(item.messageId, user?.email ?? undefined)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-0.5 shrink-0"
@@ -1476,7 +1476,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">New</span>
                         )}
                         <a
-                          href={buildGmailMessageUrl(em.id)}
+                          href={buildGmailMessageUrl(em.id, user?.email ?? undefined)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-[11px] text-[#2563EB] dark:text-[#60A5FA] hover:underline"

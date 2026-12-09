@@ -126,8 +126,9 @@ function makeStore(initial?: Partial<SyncStateDoc>) {
       updatedAtUtc: '2026-01-01T00:00:00Z',
       schemaVersion: 1,
     }),
-    writeState: async (_uid, cursors) => {
+    writeState: async (_uid, cursors, usage) => {
       state.cursors = cursors;
+      (state as { usage?: unknown }).usage = usage;
     },
     writeMail: async (_uid, docs) => {
       for (const d of docs) mail.set(d.id, d);
@@ -206,6 +207,103 @@ describe('runFullSync — gmail backfill', () => {
     const doc = mail.get('n1');
     assert.equal(doc?.whitelisted, false);
     assert.ok(doc?.bulkSkippedReason);
+  });
+
+  it('never stores OTP/security-code mail; counts it as skippedOtp', async () => {
+    const { store, mail, state } = makeStore();
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h1',
+        listPages: [{ ids: ['otp1', 'keep1'] }],
+        meta: {
+          otp1: {
+            from: 'Bank Alerts <alerts@bank.example>',
+            subject: 'Your OTP is 483920',
+            extraHeaders: {},
+          },
+          keep1: { from: 'Prof Rao <rao@vitbhopal.ac.in>', subject: 'Assignment 3 due' },
+        },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    assert.equal(res.ok, true);
+    assert.equal(mail.has('otp1'), false, 'OTP mail must not be stored');
+    assert.equal(mail.has('keep1'), true);
+    assert.equal(res.gmail?.skippedOtp, 1);
+    const cur = state.cursors['gmail'];
+    assert.equal(cur?.lastRunStats?.skippedOtp, 1);
+    assert.equal(cur?.lastRunStats?.gmailEstimate !== undefined, true);
+  });
+
+  it('keeps professor mail that mentions OTP without a digit code', async () => {
+    const { store, mail } = makeStore();
+    await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h1',
+        listPages: [{ ids: ['p1'] }],
+        meta: {
+          p1: {
+            from: 'Prof Rao <rao@vitbhopal.ac.in>',
+            subject: 'Never share your OTP with anyone',
+            extraHeaders: {},
+          },
+        },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    const doc = mail.get('p1');
+    assert.ok(doc, 'professor mail stored');
+  });
+
+  it('records estimated Firestore usage on syncState', async () => {
+    const { store, state } = makeStore();
+    await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h1',
+        listPages: [{ ids: ['m1'] }],
+        meta: { m1: { from: 'a@vitbhopal.ac.in', subject: 's' } },
+      }),
+      store,
+      classroom: { enabled: false },
+    });
+    const usage = (state as { usage?: { reads: number; writes: number; date: string } }).usage;
+    assert.ok(usage, 'usage estimate persisted');
+    assert.ok(usage!.reads >= 1);
+    assert.ok(usage!.writes >= 2, 'state write + doc write counted');
+  });
+
+  it('cancel mid-backfill keeps a resumable cursor', async () => {
+    const { store, state, mail } = makeStore();
+    const ids = Array.from({ length: 8 }, (_, i) => `c${i}`);
+    const meta: MockGmail['meta'] = {};
+    for (const id of ids) meta![id] = { from: 'p@vitbhopal.ac.in', subject: 'HW' };
+    let cancelled = false;
+    const res = await runFullSync({
+      ...baseParams,
+      fetchFn: mockFetch({
+        profileHistoryId: 'h9',
+        listPages: [
+          { ids: ids.slice(0, 4), nextPageToken: 'p2' },
+          { ids: ids.slice(4) },
+        ],
+        meta,
+      }),
+      store,
+      classroom: { enabled: false },
+      isCancelled: () => {
+        if (!cancelled && mail.size >= 4) cancelled = true;
+        return cancelled;
+      },
+    });
+    assert.equal(res.cancelled, true);
+    const cur = state.cursors['gmail'];
+    assert.equal(cur?.backfillComplete, false, 'cursor stays resumable');
+    assert.ok(cur?.pageToken === 'p2' || cur?.pageToken === null);
   });
 
   it('respects soft cap: capped run persists pageToken, next run resumes', async () => {

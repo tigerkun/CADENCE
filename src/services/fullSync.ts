@@ -35,13 +35,16 @@ import {
   writeDocsBatch,
   writeSyncState,
 } from './syncFirestore';
+import { isOtpOrSecurityCodeMail, mergeUsageEstimate } from '../lib/mailSyncExtras';
 import { SCHEMA_VERSION } from '../types/cadence';
 import type {
   ClassroomPostDoc,
   Course,
   MailMessageDoc,
   SyncCursor,
+  SyncRunStats,
   SyncStateDoc,
+  SyncUsageDaily,
 } from '../types/cadence';
 
 /**
@@ -53,7 +56,7 @@ import type {
 
 export interface FullSyncStore {
   readState(uid: string): Promise<SyncStateDoc | null>;
-  writeState(uid: string, cursors: Record<string, SyncCursor>): Promise<void>;
+  writeState(uid: string, cursors: Record<string, SyncCursor>, usage?: SyncUsageDaily): Promise<void>;
   writeMail(uid: string, docs: MailMessageDoc[]): Promise<number>;
   writePosts(uid: string, docs: ClassroomPostDoc[]): Promise<number>;
   markMailRemoved(uid: string, ids: string[], removedAtIso: string): Promise<void>;
@@ -91,8 +94,14 @@ export interface FullSyncParams {
   maxDocsPerRun?: number;
   /** Min ms between completions per cursor; 0 = unrestricted (manual sync). */
   minIntervalMs?: number;
+  /** Cooperative cancel — checked between pages/batches; cursor stays resumable. */
+  isCancelled?: () => boolean;
+  /** Progress callback for the UI progress bar (best-effort, per page/batch). */
+  onProgress?: (p: { source: 'gmail' | 'classroom'; phase: string; processed: number; written: number }) => void;
   fetchFn?: typeof fetch;
   nowMs?: number;
+  /** IANA timezone for the daily usage bucket (defaults to Asia/Kolkata). */
+  timeZone?: string;
   store?: Partial<FullSyncStore>;
 }
 
@@ -105,7 +114,9 @@ export interface FullSyncResult {
     written: number;
     skippedBulk: number;
     skippedNonWhitelist: number;
+    skippedOtp: number;
     capped: boolean;
+    cancelled?: boolean;
     error?: string;
   };
   classroom?: {
@@ -115,8 +126,11 @@ export interface FullSyncResult {
     coursesSynced: number;
     coursesFailed: number;
     capped: boolean;
+    cancelled?: boolean;
     error?: string;
   };
+  /** True when the run stopped early via isCancelled (cursor is resumable). */
+  cancelled?: boolean;
   cursors: Record<string, SyncCursor>;
   durationMs: number;
 }
@@ -256,20 +270,26 @@ async function runGmailSync(
   params: FullSyncParams,
   store: FullSyncStore,
   cursors: Record<string, SyncCursor>,
-  docBudget: number
-): Promise<{ cursor?: SyncCursor; result?: FullSyncResult['gmail']; capped: boolean }> {
+  docBudget: number,
+  fsUsage: { reads: number; writes: number }
+): Promise<{ cursor?: SyncCursor; result?: FullSyncResult['gmail']; capped: boolean; cancelled?: boolean }> {
   const nowIso = new Date(params.nowMs ?? Date.now()).toISOString();
   const fetchFn = params.fetchFn ?? fetch;
   const key = cursorKey('gmail');
   const prev = cursors[key];
   const plan = planSyncRun(prev, { nowMs: params.nowMs, minIntervalMs: params.minIntervalMs });
   if (plan.mode === 'skip') {
-    return { result: { mode: 'skip', added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, capped: false }, capped: false };
+    return { result: { mode: 'skip', added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, skippedOtp: 0, capped: false }, capped: false };
   }
 
-  const stats = { added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0 };
+  const stats = { added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, skippedOtp: 0 };
   let budgetLeft = docBudget;
   let capped = false;
+  let cancelled = false;
+  let gmailEstimate: number | undefined;
+  const isCancelled = () => params.isCancelled?.() === true;
+  const progress = (phase: string) =>
+    params.onProgress?.({ source: 'gmail', phase, processed: stats.added, written: stats.written });
 
   const profile = await fetchGmailProfile(params.accessToken, { fetchFn });
   const anchorHistoryId = profile.historyId;
@@ -278,7 +298,23 @@ async function runGmailSync(
     if (docs.length === 0) return;
     const n = await store.writeMail(params.ownerId, docs);
     stats.written += n;
+    fsUsage.writes += n;
     budgetLeft -= n;
+  };
+
+  const finishCursor = (patch: Partial<SyncCursor>): SyncCursor => {
+    const base = recordSyncSuccess(prev, nowIso, patch);
+    base.lastRunStats = {
+      atUtc: nowIso,
+      added: stats.added,
+      deleted: stats.deleted,
+      written: stats.written,
+      skippedOtp: stats.skippedOtp,
+      skippedBulk: stats.skippedBulk,
+      skippedNonWhitelist: stats.skippedNonWhitelist,
+      ...(gmailEstimate !== undefined ? { gmailEstimate } : {}),
+    };
+    return base;
   };
 
   const buildDocsForIds = async (
@@ -290,8 +326,20 @@ async function runGmailSync(
     for (let j = 0; j < metas.length; j++) {
       const meta = metas[j];
       if (!meta) continue;
+      // OTP / security-code mail is never stored — no doc, no snippet.
+      if (
+        isOtpOrSecurityCodeMail({
+          from: meta.headers['from'],
+          subject: meta.headers['subject'],
+          snippet: meta.snippet,
+        })
+      ) {
+        stats.skippedOtp += 1;
+        continue;
+      }
       let previous: MailMessageDoc | null = null;
       if (preserveExisting) {
+        fsUsage.reads += 1;
         previous = await store.getMail(params.ownerId, meta.id).catch(() => null);
       }
       const built = buildMailDocFromMeta(meta, {
@@ -333,7 +381,7 @@ async function runGmailSync(
     const mode = 'backfill';
     let pageToken: string | undefined = prev.pageToken;
     let pages = 0;
-    while (pageToken && pages < SYNC_MAX_PAGES_PER_RUN && budgetLeft > 0) {
+    while (pageToken && pages < SYNC_MAX_PAGES_PER_RUN && budgetLeft > 0 && !isCancelled()) {
       const page = await fetchGmailMessageListPage(params.accessToken, {
         query: gmailQuery,
         pageToken,
@@ -341,9 +389,11 @@ async function runGmailSync(
         fetchFn,
       });
       pages += 1;
+      gmailEstimate = page.resultSizeEstimate ?? gmailEstimate;
       stats.added += page.messageIds.length;
+      progress('backfill-list');
       // Process ids in metadata batches so partial pages still make progress.
-      for (let i = 0; i < page.messageIds.length && budgetLeft > 0; i += META_CONCURRENCY * 2) {
+      for (let i = 0; i < page.messageIds.length && budgetLeft > 0 && !isCancelled(); i += META_CONCURRENCY * 2) {
         const sub = page.messageIds.slice(i, i + META_CONCURRENCY * 2);
         const docs = await buildDocsForIds(sub, false);
         const fit = sliceForBudget(docs, stats.written, SYNC_SOFT_CAP_DOCS);
@@ -353,7 +403,7 @@ async function runGmailSync(
           // Resume granularity is the page token: persisting the INCOMING token
           // re-fetches this page next run. Docs are idempotent upserts, so
           // re-processing already-written ids is safe.
-          cursors[key] = recordSyncSuccess(prev, nowIso, {
+          cursors[key] = finishCursor({
             pageToken: pageToken ?? null,
             phase: 'list',
             backfillComplete: false,
@@ -361,10 +411,18 @@ async function runGmailSync(
           return { cursor: cursors[key], result: { mode, ...stats, capped }, capped };
         }
       }
+      if (isCancelled()) {
+        cursors[key] = finishCursor({
+          pageToken: pageToken ?? null,
+          phase: 'list',
+          backfillComplete: false,
+        });
+        return { cursor: cursors[key], result: { mode, ...stats, capped: false, cancelled: true }, capped: false, cancelled: true };
+      }
       stats.added += page.messageIds.length;
       pageToken = page.nextPageToken;
       if (!pageToken) {
-        cursors[key] = recordSyncSuccess(prev, nowIso, {
+        cursors[key] = finishCursor({
           historyId: anchorHistoryId,
           pageToken: null,
           phase: undefined,
@@ -372,19 +430,19 @@ async function runGmailSync(
         });
         return { cursor: cursors[key], result: { mode, ...stats, capped: false }, capped: false };
       }
-      cursors[key] = recordSyncSuccess(prev, nowIso, {
+      cursors[key] = finishCursor({
         pageToken,
         phase: 'list',
         backfillComplete: false,
       });
     }
     if (pageToken) {
-      cursors[key] = recordSyncSuccess(prev, nowIso, {
+      cursors[key] = finishCursor({
         pageToken,
         phase: 'list',
         backfillComplete: false,
       });
-      return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped: true }, capped: true };
+      return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped: !isCancelled(), cancelled: isCancelled() || undefined }, capped: !isCancelled() };
     }
   }
 
@@ -427,7 +485,9 @@ async function runGmailSync(
       // Apply deletions first.
       const uniqDeletes = [...new Set(pendingDeletes)];
       for (let i = 0; i < uniqDeletes.length; i += META_CONCURRENCY) {
-        await store.markMailRemoved(params.ownerId, uniqDeletes.slice(i, i + META_CONCURRENCY), nowIso);
+        const chunk = uniqDeletes.slice(i, i + META_CONCURRENCY);
+        await store.markMailRemoved(params.ownerId, chunk, nowIso);
+        fsUsage.writes += chunk.length;
       }
       stats.deleted += uniqDeletes.length;
 
@@ -444,7 +504,7 @@ async function runGmailSync(
         }
       }
       if (capped) {
-        cursors[key] = recordSyncSuccess(prev, nowIso, {
+        cursors[key] = finishCursor({
           historyId: startHistoryId,
           pageToken: pageToken ?? null,
           phase: pageToken ? 'history' : undefined,
@@ -452,7 +512,16 @@ async function runGmailSync(
         });
         return { cursor: cursors[key], result: { mode: 'incremental', ...stats, capped }, capped };
       }
-      cursors[key] = recordSyncSuccess(prev, nowIso, {
+      if (isCancelled()) {
+        cursors[key] = finishCursor({
+          historyId: latestHistoryId,
+          pageToken: null,
+          phase: undefined,
+          backfillComplete: true,
+        });
+        return { cursor: cursors[key], result: { mode: 'incremental', ...stats, capped: false, cancelled: true }, capped: false, cancelled: true };
+      }
+      cursors[key] = finishCursor({
         historyId: latestHistoryId,
         pageToken: null,
         phase: undefined,
@@ -468,7 +537,7 @@ async function runGmailSync(
   let pages = 0;
   let done = false;
   try {
-    while (!done && pages < SYNC_MAX_PAGES_PER_RUN && budgetLeft > 0) {
+    while (!done && pages < SYNC_MAX_PAGES_PER_RUN && budgetLeft > 0 && !isCancelled()) {
       const page = await fetchGmailMessageListPage(params.accessToken, {
         query: gmailQuery,
         pageToken,
@@ -476,8 +545,10 @@ async function runGmailSync(
         fetchFn,
       });
       pages += 1;
+      gmailEstimate = page.resultSizeEstimate ?? gmailEstimate;
       stats.added += page.messageIds.length;
-      for (let i = 0; i < page.messageIds.length && budgetLeft > 0; i += META_CONCURRENCY * 2) {
+      progress('backfill-list');
+      for (let i = 0; i < page.messageIds.length && budgetLeft > 0 && !isCancelled(); i += META_CONCURRENCY * 2) {
         const sub = page.messageIds.slice(i, i + META_CONCURRENCY * 2);
         const docs = await buildDocsForIds(sub, false);
         const fit = sliceForBudget(docs, stats.written, SYNC_SOFT_CAP_DOCS);
@@ -490,31 +561,45 @@ async function runGmailSync(
       if (capped) {
         // Persist the INCOMING page token so this page is re-fetched next run
         // (upserts are idempotent). null → restart from page 1.
-        cursors[key] = recordSyncSuccess(prev, nowIso, {
+        cursors[key] = finishCursor({
           pageToken: pageToken ?? null,
           phase: 'list',
           backfillComplete: false,
         });
         return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped }, capped };
       }
+      if (isCancelled()) {
+        cursors[key] = finishCursor({
+          pageToken: pageToken ?? null,
+          phase: 'list',
+          backfillComplete: false,
+        });
+        return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped: false, cancelled: true }, capped: false, cancelled: true };
+      }
       pageToken = page.nextPageToken;
       if (!pageToken) done = true;
     }
     if (!done) {
-      // Page budget exhausted mid-list — resume next run.
-      cursors[key] = recordSyncSuccess(prev, nowIso, {
+      // Page budget exhausted or cancelled mid-list — resume next run.
+      const wasCancelled = isCancelled();
+      cursors[key] = finishCursor({
         pageToken: pageToken ?? null,
         phase: 'list',
         backfillComplete: false,
       });
-      return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped: true }, capped };
+      return {
+        cursor: cursors[key],
+        result: { mode: 'backfill', ...stats, capped: !wasCancelled, cancelled: wasCancelled || undefined },
+        capped: !wasCancelled,
+        cancelled: wasCancelled || undefined,
+      };
     }
   } catch (err) {
     cursors[key] = recordSyncFailure(prev, { error: err instanceof Error ? err.message : String(err), nowIso });
     return { cursor: cursors[key], result: { mode: 'backfill', ...stats, capped, error: cursors[key].lastError }, capped };
   }
 
-  cursors[key] = recordSyncSuccess(prev, nowIso, {
+  cursors[key] = finishCursor({
     historyId: anchorHistoryId,
     pageToken: null,
     phase: undefined,
@@ -550,8 +635,9 @@ async function runClassroomSync(
   params: FullSyncParams,
   store: FullSyncStore,
   cursors: Record<string, SyncCursor>,
-  docBudgetLeft: number
-): Promise<{ cursor?: SyncCursor; result?: FullSyncResult['classroom']; capped: boolean }> {
+  docBudgetLeft: number,
+  fsUsage: { reads: number; writes: number }
+): Promise<{ cursor?: SyncCursor; result?: FullSyncResult['classroom']; capped: boolean; cancelled?: boolean }> {
   const nowIso = new Date(params.nowMs ?? Date.now()).toISOString();
   const fetchFn = params.fetchFn ?? fetch;
   const key = cursorKey('classroom');
@@ -559,6 +645,9 @@ async function runClassroomSync(
   const plan = planSyncRun(prev, { nowMs: params.nowMs, minIntervalMs: params.minIntervalMs });
   if (plan.mode === 'skip') {
     return { result: { mode: 'skip', fetched: 0, written: 0, coursesSynced: 0, coursesFailed: 0, capped: false }, capped: false };
+  }
+  if (params.isCancelled?.()) {
+    return { result: { mode: plan.mode === 'incremental' ? 'incremental' : 'backfill', fetched: 0, written: 0, coursesSynced: 0, coursesFailed: 0, capped: false, cancelled: true }, capped: false, cancelled: true };
   }
 
   // Per-course watermarks drive actual filtering inside fetchClassroomPosts.
@@ -574,22 +663,39 @@ async function runClassroomSync(
     nowMs: params.nowMs,
   });
 
+  if (params.isCancelled?.()) {
+    // Watermarks only advance on a completed pass; cancelling before writes
+    // leaves the cursor untouched so the next run re-fetches idempotently.
+    return { result: { mode: plan.mode === 'incremental' ? 'incremental' : 'backfill', fetched: res.posts.length, written: 0, coursesSynced: res.coursesSynced, coursesFailed: res.coursesFailed, capped: false, cancelled: true }, capped: false, cancelled: true };
+  }
+
   const docs = res.posts.map((p) => toPostDoc(p, params.ownerId, nowIso, nowIso));
   const fit = sliceForBudget(docs, 0, docBudgetLeft);
   const written = await store.writePosts(params.ownerId, fit.kept);
+  fsUsage.writes += written;
 
   const mergedWatermarks = { ...watermarks, ...res.courseWatermarks };
   const newWatermark = maxWatermark(
     Object.values(mergedWatermarks).map((w) => ({ updateTime: w }))
   );
   const capped = fit.capped || written < fit.kept.length;
-  cursors[key] = recordSyncSuccess(prev, nowIso, {
+  const next: SyncCursor = recordSyncSuccess(prev, nowIso, {
     watermarkIso: newWatermark,
     watermarks: mergedWatermarks,
     pageToken: capped ? 'cap' : null,
     phase: capped ? 'posts' : undefined,
     backfillComplete: !capped,
   });
+  next.lastRunStats = {
+    atUtc: nowIso,
+    fetched: res.posts.length,
+    written,
+    coursesSynced: res.coursesSynced,
+    coursesFailed: res.coursesFailed,
+    ...(res.perCourseFetched ? { perCourseFetched: res.perCourseFetched } : {}),
+    ...(res.excludedCourses?.length ? { excludedCourses: res.excludedCourses } : {}),
+  } satisfies SyncRunStats;
+  cursors[key] = next;
   return {
     cursor: cursors[key],
     result: {
@@ -613,11 +719,15 @@ export async function runFullSync(params: FullSyncParams): Promise<FullSyncResul
   const result: FullSyncResult = { ok: true, cursors, durationMs: 0 };
   const cap = params.maxDocsPerRun ?? SYNC_SOFT_CAP_DOCS;
   let budgetLeft = cap;
+  // Estimated Firestore usage this run: 1 read for the state doc up front,
+  // +1 write for the state doc at the end; legs add their own doc ops.
+  const fsUsage = { reads: 1, writes: 0 };
 
   if (params.gmail?.enabled !== false) {
     try {
-      const g = await runGmailSync(params, store, cursors, budgetLeft);
+      const g = await runGmailSync(params, store, cursors, budgetLeft, fsUsage);
       if (g.result) result.gmail = g.result;
+      if (g.cancelled) result.cancelled = true;
       if (g.cursor) cursors[cursorKey('gmail')] = g.cursor;
       if (g.capped) budgetLeft = Math.max(0, budgetLeft - (g.result?.written ?? 0));
     } catch (err) {
@@ -627,14 +737,15 @@ export async function runFullSync(params: FullSyncParams): Promise<FullSyncResul
         error: err instanceof Error ? err.message : String(err),
         nowIso,
       });
-      result.gmail = { mode: 'error', added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, capped: false, error: cursors[cursorKey('gmail')].lastError };
+      result.gmail = { mode: 'error', added: 0, deleted: 0, written: 0, skippedBulk: 0, skippedNonWhitelist: 0, skippedOtp: 0, capped: false, error: cursors[cursorKey('gmail')].lastError };
     }
   }
 
-  if (params.classroom?.enabled !== false && budgetLeft > 0) {
+  if (params.classroom?.enabled !== false && budgetLeft > 0 && !result.cancelled) {
     try {
-      const c = await runClassroomSync(params, store, cursors, budgetLeft);
+      const c = await runClassroomSync(params, store, cursors, budgetLeft, fsUsage);
       if (c.result) result.classroom = c.result;
+      if (c.cancelled) result.cancelled = true;
       if (c.cursor) cursors[cursorKey('classroom')] = c.cursor;
     } catch (err) {
       if (err instanceof WorkspaceAuthError) throw err;
@@ -647,7 +758,12 @@ export async function runFullSync(params: FullSyncParams): Promise<FullSyncResul
     }
   }
 
-  await store.writeState(params.ownerId, cursors);
+  fsUsage.writes += 1; // writeState
+  const usageDate = new Date(started).toLocaleDateString('en-CA', {
+    timeZone: params.timeZone ?? 'Asia/Kolkata',
+  });
+  const usage = mergeUsageEstimate(state?.usage, fsUsage, usageDate);
+  await store.writeState(params.ownerId, cursors, usage);
   result.cursors = cursors;
   result.durationMs = (params.nowMs ?? Date.now()) - started;
   result.ok = !result.gmail?.error && !result.classroom?.error;

@@ -5,6 +5,7 @@ import type {
   MailMessageDoc,
   SyncCursor,
   SyncStateDoc,
+  SyncUsageDaily,
 } from '../types/cadence';
 
 /**
@@ -44,6 +45,7 @@ export async function readSyncState(uid: string): Promise<SyncStateDoc | null> {
     return {
       ownerId: uid,
       cursors: (data.cursors ?? {}) as Record<string, SyncCursor>,
+      usage: data.usage as SyncUsageDaily | undefined,
       updatedAtUtc: data.updatedAtUtc ?? new Date(0).toISOString(),
       schemaVersion: data.schemaVersion ?? SCHEMA_VERSION,
     };
@@ -55,13 +57,15 @@ export async function readSyncState(uid: string): Promise<SyncStateDoc | null> {
 
 export async function writeSyncState(
   uid: string,
-  cursors: Record<string, SyncCursor>
+  cursors: Record<string, SyncCursor>,
+  usage?: SyncUsageDaily
 ): Promise<void> {
   const { fb, fs } = await loadFirebaseRuntime();
   if (!fb.isFirestoreAvailable) return;
   const doc: SyncStateDoc = {
     ownerId: uid,
     cursors,
+    ...(usage ? { usage } : {}),
     updatedAtUtc: new Date().toISOString(),
     schemaVersion: SCHEMA_VERSION,
   };
@@ -188,6 +192,66 @@ export async function markMailOpened(uid: string, id: string): Promise<void> {
     });
   } catch (err) {
     fb.handleFirestoreError(err, fb.OperationType.WRITE, `users/${uid}/${MAIL_COLLECTION}/${id}`, true);
+  }
+}
+
+/** Read enough mail docs to scan for OTP-looking leftovers (bounded). */
+export async function readMailDocsForScan(uid: string, limit = 500): Promise<MailMessageDoc[]> {
+  const { fb, fs } = await loadFirebaseRuntime();
+  if (!fb.isFirestoreAvailable) return [];
+  try {
+    const q = fs.query(
+      fs.collection(fb.db, 'users', uid, MAIL_COLLECTION),
+      fs.orderBy('receivedAtUtc', 'desc'),
+      fs.limit(limit)
+    );
+    const snap = await fs.getDocs(q);
+    // Doc id === MailMessageDoc.id (written under that key), so deletes use d.id.
+    return snap.docs.map((d) => d.data() as MailMessageDoc);
+  } catch (err) {
+    fb.handleFirestoreError(err, fb.OperationType.LIST, `users/${uid}/${MAIL_COLLECTION}`, true);
+    return [];
+  }
+}
+
+/** Hard-delete specific mail docs (OTP cleanup — user-confirmed only). */
+export async function deleteMailDocsByIds(uid: string, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const { fb, fs } = await loadFirebaseRuntime();
+  if (!fb.isFirestoreAvailable) return 0;
+  let deleted = 0;
+  for (let i = 0; i < ids.length; i += WRITE_BATCH_SIZE) {
+    const chunk = ids.slice(i, i + WRITE_BATCH_SIZE);
+    const batch = fs.writeBatch(fb.db);
+    for (const id of chunk) {
+      batch.delete(fs.doc(fb.db, 'users', uid, MAIL_COLLECTION, id));
+    }
+    try {
+      await batch.commit();
+      deleted += chunk.length;
+    } catch (err) {
+      fb.handleFirestoreError(err, fb.OperationType.DELETE, `users/${uid}/${MAIL_COLLECTION}`, true);
+      break;
+    }
+  }
+  return deleted;
+}
+
+/** Today's AI call count from the shared quota doc (for the usage meter). */
+export async function readAiDailyQuotaToday(uid: string): Promise<{ usedToday: number; dailyCap: number | null }> {
+  const { fb, fs } = await loadFirebaseRuntime();
+  if (!fb.isFirestoreAvailable) return { usedToday: 0, dailyCap: null };
+  try {
+    const snap = await fs.getDoc(fs.doc(fb.db, 'users', uid, 'settings', 'aiDailyQuota'));
+    if (!snap.exists()) return { usedToday: 0, dailyCap: null };
+    const data = snap.data() as { dateLocal?: string; count?: number };
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    return {
+      usedToday: data.dateLocal === today ? (data.count ?? 0) : 0,
+      dailyCap: null,
+    };
+  } catch {
+    return { usedToday: 0, dailyCap: null };
   }
 }
 

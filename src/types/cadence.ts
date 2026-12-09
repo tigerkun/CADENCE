@@ -986,6 +986,26 @@ export type SyncSourceKind = 'gmail' | 'classroom' | 'calendar';
  * updateTime/creationTime high-water mark for Classroom; `pageToken` lets a
  * capped run resume mid-pagination instead of restarting.
  */
+/** Per-run sync statistics persisted on the cursor for the Coverage Report. */
+export interface SyncRunStats {
+  atUtc: string;
+  // gmail
+  added?: number;
+  deleted?: number;
+  written?: number;
+  skippedOtp?: number;
+  skippedBulk?: number;
+  skippedNonWhitelist?: number;
+  /** Gmail's own resultSizeEstimate for the synced window query. */
+  gmailEstimate?: number;
+  // classroom
+  fetched?: number;
+  coursesSynced?: number;
+  coursesFailed?: number;
+  perCourseFetched?: Record<string, number>;
+  excludedCourses?: Array<{ id: string; name: string }>;
+}
+
 export interface SyncCursor {
   historyId?: string;
   watermarkIso?: string;
@@ -998,6 +1018,8 @@ export interface SyncCursor {
   lastSyncCompletedAtUtc?: string;
   /** Per-sub-source watermarks, e.g. `classroom` cursor → { courseId: updateTime }. */
   watermarks?: Record<string, string>;
+  /** Stats of the most recent run for this source (Coverage Report). */
+  lastRunStats?: SyncRunStats;
   /** Consecutive failure count; drives exponential backoff. */
   failCount: number;
   backoffUntilUtc?: string;
@@ -1006,10 +1028,20 @@ export interface SyncCursor {
 
 export type SyncRunMode = 'backfill' | 'incremental' | 'resume';
 
+/** Estimated Firestore usage for one local day (Spark-plan meter). */
+export interface SyncUsageDaily {
+  /** Local date key (YYYY-MM-DD in profile timezone). */
+  date: string;
+  reads: number;
+  writes: number;
+}
+
 export interface SyncStateDoc {
   ownerId: string;
   /** Keyed by source: 'gmail', 'calendar', or `classroom:${courseId}`. */
   cursors: Record<string, SyncCursor>;
+  /** Estimated Firestore reads/writes today (reset when `date` rolls over). */
+  usage?: SyncUsageDaily;
   updatedAtUtc: string;
   schemaVersion: SchemaVersion;
 }
