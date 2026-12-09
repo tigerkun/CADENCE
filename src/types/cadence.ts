@@ -70,7 +70,7 @@ export const DEFAULT_GYM_EQUIPMENT: GymEquipmentType[] = [
   'cable',
   'bodyweight',
 ];
-export type GymSplitPreset = 'ppl' | 'upper_lower' | 'bro' | 'full_body' | 'custom';
+export type GymSplitPreset = 'ppl' | 'ppl6' | 'upper_lower' | 'bro' | 'full_body' | 'custom';
 export type WeightUnit = 'kg' | 'lb';
 export type ExerciseLevel = 'beginner' | 'intermediate';
 

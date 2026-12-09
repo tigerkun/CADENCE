@@ -67,6 +67,7 @@ const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MEAL_ORDER: MealType[] = ['Breakfast', 'Lunch', 'Snacks', 'Dinner'];
 const SPLIT_PRESET_LABELS: Array<{ id: Exclude<GymSplitPreset, 'custom'>; label: string }> = [
   { id: 'ppl', label: 'Push / Pull / Legs' },
+  { id: 'ppl6', label: '6-Day PPL (Sun Rest)' },
   { id: 'upper_lower', label: 'Upper / Lower' },
   { id: 'bro', label: 'Bro Split' },
   { id: 'full_body', label: 'Full Body' },
@@ -679,7 +680,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
             Gym &amp; Hostel Mess
           </h1>
           <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-            50 curated offline exercises · Multi-session workout logging &amp; PRs · End-timestamp rest timer
+            51 curated offline exercises · Multi-session workout logging &amp; PRs · End-timestamp rest timer
           </p>
         </div>
 
@@ -1146,7 +1147,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   Rest / Recovery Day
                 </p>
                 <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                  Tap Add Exercise to pick from the 50 offline curated movements, or choose a weekly split preset above.
+                  Tap Add Exercise to pick from the 51 offline curated movements, or choose a weekly split preset above.
                 </p>
               </div>
             ) : (
@@ -1732,7 +1733,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
         </div>
       )}
 
-      {/* Curated Exercise Picker Modal (50 hand-written offline exercises, W8) */}
+      {/* Curated Exercise Picker Modal (51 hand-written offline exercises, W8) */}
       {showExercisePicker && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4"
