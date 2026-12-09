@@ -25,12 +25,40 @@ export const CLASSROOM_POSTS_READ_LIMIT = 100;
 /** Firestore batch limit is 500 writes; stay under it. */
 const WRITE_BATCH_SIZE = 400;
 
-function stripUndefined<T extends Record<string, unknown>>(data: T): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(data)) {
-    if (v !== undefined) out[k] = v;
+/**
+ * Firestore setDoc/writeBatch REJECT any `undefined` field value anywhere in
+ * the payload ("Unsupported field value: undefined") — and recordSyncSuccess
+ * legitimately produces `backoffUntilUtc: undefined`, `lastError: undefined`,
+ * `phase: undefined` inside cursors. This silently killed every syncState
+ * write in production (doc 404 → Coverage Report never rendered). Strip
+ * recursively; arrays map element-wise (Firestore also rejects undefined
+ * array entries).
+ */
+export function stripUndefinedDeep(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value)) {
+    return value.map((v) => {
+      const cleaned = stripUndefinedDeep(v);
+      return cleaned === undefined ? null : cleaned;
+    });
   }
-  return out;
+  if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
+    // Firestore sentinel types (Timestamp, GeoPoint, DocumentReference) are
+    // class instances — leave them untouched.
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return value;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      const cleaned = stripUndefinedDeep(v);
+      if (cleaned !== undefined) out[k] = cleaned;
+    }
+    return out;
+  }
+  return value;
+}
+
+function stripUndefined<T extends Record<string, unknown>>(data: T): Record<string, unknown> {
+  return stripUndefinedDeep(data) as Record<string, unknown>;
 }
 
 export async function readSyncState(uid: string): Promise<SyncStateDoc | null> {
@@ -70,7 +98,13 @@ export async function writeSyncState(
     schemaVersion: SCHEMA_VERSION,
   };
   try {
-    await fs.setDoc(fs.doc(fb.db, 'users', uid, SYNC_STATE_COLLECTION, SYNC_STATE_DOC_ID), doc);
+    // Deep-strip: cursors legitimately contain explicit `undefined` fields
+    // (recordSyncSuccess clears backoffUntilUtc/lastError/phase) which
+    // Firestore rejects — this was the live syncState write failure.
+    await fs.setDoc(
+      fs.doc(fb.db, 'users', uid, SYNC_STATE_COLLECTION, SYNC_STATE_DOC_ID),
+      stripUndefinedDeep(doc) as SyncStateDoc
+    );
   } catch (err) {
     fb.handleFirestoreError(err, fb.OperationType.WRITE, `${uid}/${SYNC_STATE_COLLECTION}/${SYNC_STATE_DOC_ID}`, true);
   }
