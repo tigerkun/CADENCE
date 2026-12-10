@@ -403,6 +403,44 @@ function ensureGeminiKey(res: Response): boolean {
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+
+  // Same-origin Firebase Auth proxy. When authDomain is this app's own host,
+  // Firebase JS navigates to /__/auth/handler on THIS origin; we forward it to
+  // the project's firebaseapp.com host so the whole sign-in flow stays
+  // same-origin — required for reliable sign-in inside the installed PWA.
+  // Upstream is derived from projectId (never from authDomain, which may
+  // already point back here — that would loop).
+  const FIREBASE_AUTH_UPSTREAM = `https://${FIREBASE_PROJECT_ID}.firebaseapp.com`;
+  app.use('/__/', async (req, res) => {
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const body = chunks.length ? Buffer.concat(chunks) : undefined;
+      const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && body && body.length > 0;
+      const upstream = await fetch(`${FIREBASE_AUTH_UPSTREAM}${req.originalUrl}`, {
+        method: req.method,
+        headers: {
+          'content-type': req.headers['content-type'] || 'application/x-www-form-urlencoded',
+          accept: req.headers.accept || '*/*',
+        },
+        body: hasBody ? body : undefined,
+        redirect: 'manual',
+      });
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.status(upstream.status);
+      upstream.headers.forEach((value, key) => {
+        const k = key.toLowerCase();
+        if (k === 'content-encoding' || k === 'transfer-encoding' || k === 'content-length') return;
+        res.setHeader(key, value);
+      });
+      const setCookies = upstream.headers.getSetCookie?.() ?? [];
+      for (const cookie of setCookies) res.append('Set-Cookie', cookie);
+      res.send(buf);
+    } catch {
+      res.status(502).type('text/plain').send('Firebase auth proxy unreachable.');
+    }
+  });
+
   app.use(express.json({ limit: '12mb' }));
 
   app.get('/api/ping', (_req, res) => {
