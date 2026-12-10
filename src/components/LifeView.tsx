@@ -1776,7 +1776,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FBBF24]" />
                 <span>
                   {gmailAccessError?.message ||
-                    'Your Google session expired. Tap Reconnect Google to refresh read-only Gmail access, or use Paste Email Text below.'}
+                    'Still signed in — only the Google sync token expired. Tap Reconnect Google to resume read-only Gmail sync, or use Paste Email Text below.'}
                 </span>
               </div>
               {(gmailAccessError?.reason === 'token_expired' ||

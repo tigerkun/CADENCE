@@ -1916,10 +1916,13 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setGoogleRedirectFallback(false);
     try {
       const { fb } = await loadFirebaseRuntime();
-      // Always try popup first — including standalone, where the user can then
-      // pick "Try redirect sign-in" from the visible fallback. Auto-redirecting
-      // in standalone risked an unrecoverable loop when the auth domain differs
-      // from the app domain (onrender.com vs firebaseapp.com).
+      // Installed PWA (iOS home-screen app): popups cannot complete there —
+      // the window either never opens or dies in Safari. Go straight to the
+      // full-page redirect flow, which stays inside the app webview.
+      if (fb.isStandaloneDisplayMode()) {
+        await fb.googleSignInRedirect();
+        return; // page navigates away; completion handled on reload
+      }
       const res = await fb.googleSignIn();
       setUser(res.user);
       setHasGoogleToken(true);
@@ -1933,7 +1936,13 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }, 150);
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
-      if (code === 'auth/popup-blocked' || code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        code === 'auth/popup-timeout' ||
+        code === 'auth/popup-failed-to-open'
+      ) {
         setGoogleRedirectFallback(true);
         showToast('Popup sign-in did not complete — use "Try redirect sign-in" below.');
       } else {
@@ -1948,6 +1957,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setIsSigningIn(true);
     try {
       const { fb } = await loadFirebaseRuntime();
+      showToast('Opening Google sign-in…');
       await fb.googleSignInRedirect();
       // Page navigates away; completion handled by completeRedirectSignIn on load.
     } catch (err) {
