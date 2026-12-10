@@ -28,7 +28,7 @@ const Meter: React.FC<{ label: string; used: number; cap: number; testId: string
       </div>
       <div className="h-1.5 rounded-full bg-[#E4E7EF] dark:bg-[#262B38] overflow-hidden">
         <div
-          className={`h-full transition-all ${warn ? 'bg-[#D97706]' : 'bg-[#2563EB]'}`}
+          className={`cadence-bar-fill h-full transition-all ${warn ? 'bg-[#D97706]' : 'bg-[#2563EB]'}`}
           style={{ width: `${Math.min(100, Math.round(ratio * 100))}%` }}
         />
       </div>

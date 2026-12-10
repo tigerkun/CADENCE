@@ -384,7 +384,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }, [dayOffset, now, profile.timeZone]);
 
   return (
-    <div className="space-y-5">
+    <div className="cadence-stagger space-y-5">
       {/* Reconnect Google Banner when in-memory OAuth token expired (B4, P4) */}
       {tokenExpiredNotice && (
         <div className="rounded-xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -447,7 +447,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       )}
 
       {/* Top Live Countdown / Leave-Now Hero Strip */}
-      <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+      <section className="cadence-hero-card rounded-2xl border p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <CadenceMascot size={52} className="mt-0.5" />

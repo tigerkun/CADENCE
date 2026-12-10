@@ -40,11 +40,12 @@
 
   .cadence-accent-bg {
     background-color: var(--cadence-accent);
+    background-image: linear-gradient(135deg, #4F46E5 0%, #7C3AED 55%, #0891B2 120%);
     color: var(--cadence-accent-fg);
   }
 
   .cadence-accent-bg:hover:not(:disabled) {
-    background-color: var(--cadence-accent-hover);
+    background-image: linear-gradient(135deg, #4338CA 0%, #6D28D9 55%, #0E7490 120%);
   }
 
   .cadence-accent-text {
@@ -180,6 +181,64 @@
   animation: cadence-mascot-blink 4.8s ease-in-out infinite;
 }
 
+/* Warm positive shell background — soft brand-color washes */
+.cadence-app-bg {
+  background-color: #F6F7FA;
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(99, 102, 241, 0.10), transparent 60%),
+    radial-gradient(50rem 26rem at -10% 30%, rgba(34, 211, 238, 0.08), transparent 60%),
+    radial-gradient(42rem 24rem at 60% 110%, rgba(244, 114, 182, 0.07), transparent 60%);
+}
+
+.dark .cadence-app-bg {
+  background-color: #0D0F14;
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(99, 102, 241, 0.18), transparent 60%),
+    radial-gradient(50rem 26rem at -10% 30%, rgba(34, 211, 238, 0.12), transparent 60%),
+    radial-gradient(42rem 24rem at 60% 110%, rgba(217, 70, 239, 0.10), transparent 60%);
+}
+
+/* Staggered card entrance for view roots */
+@keyframes cadence-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.cadence-stagger > * {
+  animation: cadence-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cadence-stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.cadence-stagger > *:nth-child(3) { animation-delay: 0.10s; }
+.cadence-stagger > *:nth-child(4) { animation-delay: 0.15s; }
+.cadence-stagger > *:nth-child(5) { animation-delay: 0.20s; }
+.cadence-stagger > *:nth-child(6) { animation-delay: 0.25s; }
+.cadence-stagger > *:nth-child(7) { animation-delay: 0.30s; }
+.cadence-stagger > *:nth-child(8) { animation-delay: 0.35s; }
+.cadence-stagger > *:nth-child(9) { animation-delay: 0.40s; }
+.cadence-stagger > *:nth-child(n+10) { animation-delay: 0.45s; }
+
+/* Progress bars grow in from the left on mount */
+@keyframes cadence-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.cadence-bar-fill {
+  transform-origin: left center;
+  animation: cadence-bar-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Gradient hero card (Today view) */
+.cadence-hero-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F5F3FF 55%, #EFF6FF 100%);
+  border-color: #DDD6FE;
+}
+
+.dark .cadence-hero-card {
+  background: linear-gradient(135deg, #161922 0%, #1E1B4B 55%, #172554 100%);
+  border-color: #3730A3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -231,6 +290,12 @@
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 10px !important;
+  }
+
+  .cadence-app-bg,
+  .cadence-hero-card {
+    background: #ffffff !important;
+    background-image: none !important;
   }
 }
 

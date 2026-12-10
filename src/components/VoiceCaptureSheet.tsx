@@ -824,7 +824,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   {isRecording && (
                     <div className="w-full max-w-xs h-2 rounded-full bg-[#E4E7EF] dark:bg-[#262B38] overflow-hidden">
                       <div
-                        className="h-full bg-[#2563EB] dark:bg-[#3B82F6] transition-all duration-75"
+                        className="cadence-bar-fill h-full bg-[#2563EB] dark:bg-[#3B82F6] transition-all duration-75"
                         style={{ width: `${Math.max(8, audioLevel)}%` }}
                       />
                     </div>

@@ -291,7 +291,7 @@ export const ExamPrepPanel: React.FC = () => {
           {/* Progress Bar */}
           <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
             <div
-              className="h-full bg-indigo-600 dark:bg-indigo-500 transition-all"
+              className="cadence-bar-fill h-full bg-indigo-600 dark:bg-indigo-500 transition-all"
               style={{ width: `${progress.progressPct}%` }}
             />
           </div>

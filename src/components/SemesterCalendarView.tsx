@@ -793,7 +793,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                   <div className="w-full h-1 rounded-full overflow-hidden mt-1.5 bg-transparent">
                     {workload.band !== 'none' && (
                       <div
-                        className={`h-full rounded-full ${intensityBarColor(workload.band)}`}
+                        className={`cadence-bar-fill h-full rounded-full ${intensityBarColor(workload.band)}`}
                         style={{ width: `${Math.max(20, workload.totalIntensity)}%` }}
                       />
                     )}

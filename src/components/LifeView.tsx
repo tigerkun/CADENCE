@@ -687,7 +687,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
   const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://your-cadence-url.app';
 
   return (
-    <div className="space-y-5">
+    <div className="cadence-stagger space-y-5">
       {/* Header & Subtab Nav */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -785,7 +785,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
             <div className="h-2.5 rounded-full bg-[#ECEFF5] dark:bg-[#0D0F14] overflow-hidden">
               <div
                 data-testid="budget-progress-bar"
-                className={`h-full transition-all ${
+                className={`cadence-bar-fill h-full transition-all ${
                   budgetStatus.isOverBudget ? 'bg-[#B91C1C]' : 'bg-[#2563EB]'
                 }`}
                 style={{ width: `${Math.min(100, budgetStatus.percentUsed)}%` }}
@@ -828,7 +828,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       {cat.budget !== null && (
                         <div className="h-1.5 rounded-full bg-[#ECEFF5] dark:bg-[#0D0F14] overflow-hidden">
                           <div
-                            className={`h-full ${cat.isOverBudget ? 'bg-[#B91C1C]' : 'bg-[#15803D]'}`}
+                            className={`cadence-bar-fill h-full ${cat.isOverBudget ? 'bg-[#B91C1C]' : 'bg-[#15803D]'}`}
                             style={{ width: `${Math.min(100, cat.percentUsed ?? 0)}%` }}
                           />
                         </div>
@@ -1743,7 +1743,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         <div className="flex-1 h-2 rounded-full bg-[#F6F7FA] dark:bg-[#0D0F14] overflow-hidden">
                           {d.minutes !== null && (
                             <div
-                              className={`h-full rounded-full ${
+                              className={`cadence-bar-fill h-full rounded-full ${
                                 d.overGoal ? 'bg-[#D97706]' : 'bg-[#2563EB]'
                               }`}
                               style={{ width: `${pct}%` }}
