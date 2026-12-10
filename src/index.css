@@ -157,6 +157,29 @@
   font-weight: 500;
 }
 
+/* Cadence mascot — gentle float + blink */
+@keyframes cadence-mascot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes cadence-mascot-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  94%, 96% { transform: scaleY(0.12); }
+}
+
+.cadence-mascot {
+  animation: cadence-mascot-float 3.4s ease-in-out infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.cadence-mascot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cadence-mascot-blink 4.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -44,6 +44,7 @@ import {
   computeRecoverySummary,
   selectBestExercisesForDay,
 } from '../lib/gymEngine';
+import { CadenceMascot } from './CadenceMascot';
 import { listRemindersDueOnDate } from '../lib/personalReminders';
 import { partitionAndRankTasks, PRIORITY_PRESET_META } from '../lib/priority';
 import {
@@ -428,8 +429,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
       ) : (
         courses.length === 0 && (
           <div className="rounded-xl bg-[#EFF6FF] dark:bg-[#172554]/40 border border-[#2563EB]/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#1E3A8A] dark:text-[#BFDBFE]">
-            <span>
-              Sample data cleared — import your timetable, academic calendar &amp; mess menu to finish setting up.
+            <span className="inline-flex items-center gap-2.5">
+              <CadenceMascot size={26} />
+              <span>
+                Sample data cleared — import your timetable, academic calendar &amp; mess menu to finish setting up.
+              </span>
             </span>
             <button
               type="button"
@@ -445,14 +449,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
       {/* Top Live Countdown / Leave-Now Hero Strip */}
       <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">
-              {dateHeadline} · {profile.timeZone}
+          <div className="flex items-start gap-3.5 min-w-0">
+            <CadenceMascot size={52} className="mt-0.5" />
+            <div className="space-y-1 min-w-0">
+              <div className="text-xs font-medium text-[#6B7280] dark:text-[#94A3B8]">
+                {dateHeadline} · {profile.timeZone}
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
+                {liveBanner.headline}
+              </h1>
+              <p className="text-sm text-[#4B5563] dark:text-[#94A3B8]">{liveBanner.detail}</p>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
-              {liveBanner.headline}
-            </h1>
-            <p className="text-sm text-[#4B5563] dark:text-[#94A3B8]">{liveBanner.detail}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
