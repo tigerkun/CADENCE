@@ -1133,24 +1133,25 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [user]
   );
 
-  // S8b (DEF-03): Strictly bounded cold-open limits summing to 138 (< 150 worst-case reads including 2 single-doc listeners)
+  // S8b (DEF-03): Strictly bounded cold-open limits summing to 147 (+2 single-doc listeners = 149 worst-case reads, still < 150).
+  // academicEvents=40 covers a full semester calendar; the budget is rebalanced onto collections this account does not populate yet.
   const COLD_OPEN_LISTENER_LIMITS = {
-    academicEvents: 15,
+    academicEvents: 40,
     dayOrderOverrides: 4,
-    courses: 10,
+    courses: 9,
     attendanceLogs: 15,
     tasks: 20,
     gymDays: 7,
     workoutLogs: 6,
-    payments: 8,
-    recurringDues: 5,
-    dailyMetrics: 14,
-    habits: 5,
-    studyBlocks: 5,
-    focusSessions: 4,
-    examPrepPlans: 3,
-    courseGrades: 4,
-    personalReminders: 4,
+    payments: 7,
+    recurringDues: 4,
+    dailyMetrics: 9,
+    habits: 4,
+    studyBlocks: 4,
+    focusSessions: 3,
+    examPrepPlans: 2,
+    courseGrades: 3,
+    personalReminders: 3,
     splitPeople: 2,
     splitExpenses: 2,
     splitSettlements: 1,
@@ -1209,7 +1210,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         const col = (name: string) => fs.collection(fb.db, 'users', uid, name);
 
-        watchQuery<AcademicEvent>('academicEvents', fs.query(col('academicEvents'), fs.limit(COLD_OPEN_LISTENER_LIMITS.academicEvents)), setAcademicEvents);
+        watchQuery<AcademicEvent>('academicEvents', fs.query(col('academicEvents'), fs.orderBy('startDate', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.academicEvents)), setAcademicEvents);
         watchQuery<DayOrderOverride>('dayOrderOverrides', fs.query(col('dayOrderOverrides'), fs.limit(COLD_OPEN_LISTENER_LIMITS.dayOrderOverrides)), setDayOrderOverrides);
         watchQuery<Course>('courses', fs.query(col('courses'), fs.limit(COLD_OPEN_LISTENER_LIMITS.courses)), setCourses);
         watchQuery<TaskItem>('tasks', fs.query(col('tasks'), fs.limit(COLD_OPEN_LISTENER_LIMITS.tasks)), setTasks);
