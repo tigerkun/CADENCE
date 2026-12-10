@@ -88,6 +88,7 @@ import {
   type WorkoutLogExercise,
 } from '../types/cadence';
 import { getLoadedAccessToken, loadFirebaseRuntime } from './firebaseLoader';
+import { stripUndefinedDeep } from './syncFirestore';
 import type { ClassroomCourseSummary } from './googleWorkspace';
 
 const LOCAL_STORAGE_KEY = 'cadence_local_state_v1';
@@ -1101,10 +1102,10 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const { fb, fs } = await loadFirebaseRuntime();
       if (!fb.isFirestoreAvailable) return;
       const fullPath = `users/${user.uid}/${colPath}/${docId}`;
-      const cleaned: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(data)) {
-        if (v !== undefined) cleaned[k] = v;
-      }
+      // Deep-strip: nested `undefined` values (e.g. GymExerciseSlot.lastWeightKg)
+      // make Firestore setDoc reject the WHOLE doc — this silently killed every
+      // gymDay write in production. Same failure mode as the syncState bug.
+      const cleaned = stripUndefinedDeep(data) as Record<string, unknown>;
       try {
         await fs.setDoc(fs.doc(fb.db, 'users', user.uid, colPath, docId), {
           ...cleaned,
