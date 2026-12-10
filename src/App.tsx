@@ -15,6 +15,7 @@ import {
   Timer,
   X,
 } from 'lucide-react';
+import { CadenceMascot } from './components/CadenceMascot';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { OfflineIndicator, PWAInstallButton, SWUpdateToast } from './components/PWAHelpers';
 import { TodayView } from './components/TodayView';
@@ -390,9 +391,7 @@ export default function App() {
       {/* DESKTOP 248px LEFT SIDEBAR */}
       <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] sticky top-0 h-dvh">
         <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E4E7EF] dark:border-[#262B38]">
-          <div className="w-8 h-8 rounded-xl cadence-accent-bg flex items-center justify-center font-display font-bold text-sm">
-            C
-          </div>
+          <CadenceMascot size={34} />
           <div>
             <div className="font-display font-bold text-base tracking-tight leading-none">Cadence</div>
             <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5">Student Life Hub</div>
@@ -479,9 +478,7 @@ export default function App() {
         {/* MOBILE COMPACT TOP BAR */}
         <header className="md:hidden sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#161922]/95 backdrop-blur border-b border-[#E4E7EF] dark:border-[#262B38] px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg cadence-accent-bg font-display font-bold text-xs flex items-center justify-center">
-              C
-            </div>
+            <CadenceMascot size={30} />
             <span className="font-display font-bold text-base tracking-tight">Cadence</span>
           </div>
           <div className="flex items-center gap-1.5">
