@@ -266,7 +266,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
         {/* Clean Progress Bar */}
         <div className="h-2 rounded-full bg-[#ECEFF5] dark:bg-[#0D0F14] overflow-hidden">
           <div
-            className={`h-full transition-all duration-300 ${
+            className={`cadence-bar-fill h-full transition-all duration-300 ${
               allDoneToday ? 'bg-[#15803D] dark:bg-[#34D399]' : 'bg-[#2563EB] dark:bg-[#60A5FA]'
             }`}
             style={{ width: `${summary.completionPctToday}%` }}

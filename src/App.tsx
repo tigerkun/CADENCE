@@ -387,7 +387,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh-shell bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#111827] dark:text-[#F1F5F9] flex flex-col md:flex-row">
+    <div className="min-h-dvh-shell cadence-app-bg text-[#111827] dark:text-[#F1F5F9] flex flex-col md:flex-row">
       {/* DESKTOP 248px LEFT SIDEBAR */}
       <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] sticky top-0 h-dvh">
         <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E4E7EF] dark:border-[#262B38]">
@@ -431,9 +431,9 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => handleNavigateTab(id)}
-                className={`w-full min-h-[44px] px-3.5 rounded-xl text-sm font-medium flex items-center gap-3 transition-colors ${
+                className={`w-full min-h-[44px] px-3.5 rounded-xl text-sm font-medium flex items-center gap-3 transition-all ${
                   active
-                    ? 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA]'
+                    ? 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-[inset_3px_0_0_0_var(--cadence-accent)]'
                     : 'text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]'
                 }`}
               >
@@ -657,7 +657,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => handleNavigateTab(id)}
-                className={`min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                className={`relative min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                   active
                     ? 'text-[#2563EB] dark:text-[#60A5FA]'
                     : 'text-[#6B7280] dark:text-[#94A3B8]'
@@ -665,6 +665,12 @@ export default function App() {
               >
                 <Icon className="w-5 h-5" />
                 <span>{label}</span>
+                <span
+                  aria-hidden="true"
+                  className={`absolute bottom-1 left-1/2 -translate-x-1/2 h-1 rounded-full transition-all duration-300 ${
+                    active ? 'w-6 cadence-accent-bg' : 'w-0 opacity-0'
+                  }`}
+                />
               </button>
             );
           })}

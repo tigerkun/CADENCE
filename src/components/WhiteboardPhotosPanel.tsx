@@ -175,7 +175,7 @@ export default function WhiteboardPhotosPanel() {
       {/* Storage bar */}
       <div className="h-2 rounded-full bg-[#ECEFF5] dark:bg-[#262B38] overflow-hidden">
         <div
-          className={`h-full transition-all ${
+          className={`cadence-bar-fill h-full transition-all ${
             stats.isOverLimit
               ? 'bg-[#B91C1C]'
               : stats.isNearLimit

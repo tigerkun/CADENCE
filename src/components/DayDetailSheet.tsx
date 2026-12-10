@@ -328,7 +328,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
           <div className="space-y-2.5">
             <div className="h-1.5 w-full rounded-full bg-[#ECEFF5] dark:bg-[#262B38] overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all ${intensityMeta.barClass}`}
+                className={`cadence-bar-fill h-full rounded-full transition-all ${intensityMeta.barClass}`}
                 style={{ width: `${Math.max(bundle.workload.totalIntensity > 0 ? 8 : 0, bundle.workload.totalIntensity)}%` }}
               />
             </div>
