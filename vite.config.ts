@@ -66,7 +66,9 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          // /api/* are real endpoints; /__/ is the Firebase auth handler proxy —
+          // both must reach the network, never the SPA shell.
+          navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.origin === 'https://www.googleapis.com',
