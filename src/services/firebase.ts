@@ -201,10 +201,30 @@ export const initAuth = (
   });
 };
 
+/**
+ * signInWithPopup can hang indefinitely when the popup window never opens or
+ * never reports back (installed PWA, aggressive popup blockers). Race it
+ * against a timeout so the UI always recovers and can offer redirect sign-in.
+ */
+const POPUP_TIMEOUT_MS = 45_000;
+
 export const googleSignIn = async (): Promise<{ user: User; accessToken: string }> => {
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
+    const popupPromise = signInWithPopup(auth, provider);
+    let timeoutId: number | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutId = window.setTimeout(() => {
+        const err = new Error('Sign-in window did not respond — it may have been blocked.');
+        (err as { code?: string }).code = 'auth/popup-timeout';
+        reject(err);
+      }, POPUP_TIMEOUT_MS);
+    });
+    popupPromise.then(
+      () => window.clearTimeout(timeoutId),
+      () => window.clearTimeout(timeoutId)
+    );
+    const result = await Promise.race([popupPromise, timeoutPromise]);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Failed to get Google Workspace access token from sign-in.');

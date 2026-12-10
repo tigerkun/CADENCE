@@ -23,6 +23,8 @@
     font-family: var(--font-body);
     height: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* Our custom PullToRefresh replaces the browser gesture inside the PWA. */
+    overscroll-behavior-y: none;
   }
 
   html[data-text-size="small"] {

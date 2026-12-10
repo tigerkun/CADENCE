@@ -390,7 +390,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <div className="rounded-xl bg-[#FEF3C7] dark:bg-[#451A03] border border-[#F59E0B]/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-sm text-[#B45309] dark:text-[#FBBF24]">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>Google session expired on reload. Reconnect to refresh Calendar, Classroom &amp; Gmail.</span>
+            <span>You're still signed in — only the Google sync token expired. Reconnect once to resume Calendar, Classroom &amp; Gmail sync.</span>
           </div>
           <button
             type="button"

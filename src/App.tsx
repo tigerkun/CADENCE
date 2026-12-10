@@ -18,6 +18,7 @@ import {
 import { CadenceMascot } from './components/CadenceMascot';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { OfflineIndicator, PWAInstallButton, SWUpdateToast } from './components/PWAHelpers';
+import { PullToRefresh } from './components/PullToRefresh';
 import { TodayView } from './components/TodayView';
 import {
   listPendingVoiceRecordings,
@@ -456,8 +457,17 @@ export default function App() {
               label="Connect Google"
             />
           )}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
             <PWAInstallButton compact />
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+              aria-label="Refresh app"
+              title="Refresh"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={cycleTheme}
@@ -503,6 +513,15 @@ export default function App() {
                 Connect Google
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8]"
+              aria-label="Refresh app"
+              title="Refresh"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={cycleTheme}
@@ -709,6 +728,7 @@ export default function App() {
       </Suspense>
 
       <SWUpdateToast />
+      <PullToRefresh />
 
       {/* Global Toast Notification (with inline Undo when backed by ActionUndoStack) */}
       {toastMessage && (
