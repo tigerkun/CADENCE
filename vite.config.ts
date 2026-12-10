@@ -69,6 +69,10 @@ export default defineConfig(() => {
           // /api/* are real endpoints; /__/ is the Firebase auth handler proxy —
           // both must reach the network, never the SPA shell.
           navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
+          // Activate new SWs immediately instead of waiting for every tab to
+          // close — without this, updates stall whenever any client is open.
+          skipWaiting: true,
+          clientsClaim: true,
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.origin === 'https://www.googleapis.com',
