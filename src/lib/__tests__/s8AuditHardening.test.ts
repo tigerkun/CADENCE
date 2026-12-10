@@ -301,6 +301,11 @@ describe('S8b Fix 3 (DEF-02 & DEF-03 — P1): Backup Round-Trip + Firestore Sync
     assert.ok(nums.length >= 21, 'COLD_OPEN_LISTENER_LIMITS must bound all 21 collections');
     const totalLimit = nums.reduce((a, b) => a + b, 0) + 2; // +2 single-doc listeners (uiPrefs, driveBackupMeta)
     assert.ok(totalLimit < 150, `worst-case cold-open listener reads must be < 150, got ${totalLimit}`);
+    const academicEventsLimit = Number(match[1].match(/academicEvents:\s*(\d+)/)?.[1] ?? 0);
+    assert.ok(
+      academicEventsLimit >= 40,
+      `academicEvents cold-open limit must fit a full semester calendar (>= 40), got ${academicEventsLimit}`
+    );
     assert.match(storeSrc, /fs\.limit\(COLD_OPEN_LISTENER_LIMITS\.attendanceLogs\)/, 'attendanceLogs query must be bounded');
   });
 });
