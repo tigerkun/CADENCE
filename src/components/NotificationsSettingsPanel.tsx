@@ -256,8 +256,15 @@ export default function NotificationsSettingsPanel() {
     setSubscribing(true);
     setStatusBanner(null);
     try {
-      // Permission is requested strictly after an explicit user tap
-      const perm = await Notification.requestPermission();
+      // Permission is requested strictly after an explicit user tap.
+      // requestPermission can stay pending forever if the browser's native
+      // prompt is suppressed — race it against a timeout so the button never hangs.
+      const perm = await Promise.race([
+        Notification.requestPermission(),
+        new Promise<NotificationPermission>((resolve) =>
+          setTimeout(() => resolve('default'), 30_000)
+        ),
+      ]);
       setSupport(readBrowserPushSupportState());
       if (perm !== 'granted') {
         setStatusBanner(
