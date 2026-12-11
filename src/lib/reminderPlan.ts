@@ -292,6 +292,59 @@ export function generateReminderPlan(input: ReminderPlanInput): ReminderPlanDoc 
     });
   }
 
+  // 7b. Rolling exam countdown nudges — one every 2 hours featuring the
+  // soonest exam that has not ended yet, with rotating motivational copy.
+  // Keeps the motivation alive through exam week without per-exam spam.
+  const EXAM_NUDGE_INTERVAL_MS = 2 * 3_600_000;
+  const EXAM_NUDGE_BODIES = [
+    (t: string) => `"${t}" is coming up. No thoughts, just notes and confidence.`,
+    (t: string) => `Plot twist: the exam is actually excited to meet you. Revise ${t} lightly.`,
+    (t: string) => `Revision era: still activated. Future you is taking notes through past-you's highlights.`,
+    (t: string) => `Deep breaths. You prepared for this — now go remind your brain about ${t}.`,
+    (t: string) => `The syllabus fears you now. One more pass on ${t} and clock out.`,
+  ];
+  const timedExams = input.academicEvents
+    .filter((ev) => ev.type === 'exam' && !ev.isSample)
+    .map((ev) => {
+      const startIso = localWallClockToUtcIso(
+        ev.startDate,
+        ev.startTimeLocal || '09:00',
+        timeZone
+      );
+      const endIso = localWallClockToUtcIso(
+        ev.endDate || ev.startDate,
+        ev.endTimeLocal || ev.startTimeLocal || '11:00',
+        timeZone
+      );
+      return { ev, startMs: Date.parse(startIso), endMs: Date.parse(endIso) };
+    })
+    .filter((x) => !Number.isNaN(x.startMs) && !Number.isNaN(x.endMs) && x.endMs > nowMs)
+    .sort((a, b) => a.startMs - b.startMs);
+
+  if (timedExams.length > 0) {
+    const firstSlot = Math.ceil(nowMs / EXAM_NUDGE_INTERVAL_MS) * EXAM_NUDGE_INTERVAL_MS;
+    for (let slot = firstSlot; slot <= endMs; slot += EXAM_NUDGE_INTERVAL_MS) {
+      const active = timedExams.find((x) => x.endMs >= slot);
+      if (!active) break;
+      const hoursLeft = Math.max(0, Math.round((active.startMs - slot) / 3_600_000));
+      const title =
+        hoursLeft <= 0
+          ? `Exam in progress: ${active.ev.title}`
+          : hoursLeft < 24
+            ? `${active.ev.title} in ${hoursLeft}h`
+            : `${active.ev.title} in ${Math.ceil(hoursLeft / 24)}d`;
+      const bodyIdx = Math.floor(slot / EXAM_NUDGE_INTERVAL_MS) % EXAM_NUDGE_BODIES.length;
+      pushIfInWindow({
+        id: `exam_nudge_${new Date(slot).toISOString().slice(0, 13)}`,
+        atUtc: new Date(slot).toISOString(),
+        kind: 'exam',
+        title,
+        body: EXAM_NUDGE_BODIES[bodyIdx](active.ev.title),
+        deepLink: '/?tab=timetable',
+      });
+    }
+  }
+
   entries.sort((a, b) => Date.parse(a.atUtc) - Date.parse(b.atUtc));
 
   return {

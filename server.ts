@@ -2537,6 +2537,30 @@ export class ErrorOverlay extends HTMLElement {}
     });
   }
 
+  // In-process background-alert scheduler: ticks the same engine the external
+  // cron endpoint uses, so reminders fire even without an external cron caller.
+  // Still gated by BACKGROUND_ALERTS=on and only runs while the process is alive
+  // (Render keeps it warm via the /api/ping keep-alive).
+  const runInternalAlertTick = async () => {
+    if (!isBackgroundAlertsEnvOn()) return;
+    try {
+      const authDiag = await serverDocStore.diagnoseAuth();
+      if (!authDiag.reachable) return;
+      await runBackgroundAlertTick({
+        uid: resolveCronOwnerUid(),
+        envBackgroundAlertsOn: true,
+        store: serverDocStore,
+        pushSender: isVapidConfigured(process.env) ? createWebPushSender(process.env) : undefined,
+      });
+    } catch {
+      // Tick failures must never take down the server; next interval retries.
+    }
+  };
+  const alertTickTimer = setInterval(runInternalAlertTick, 30 * 60 * 1000);
+  alertTickTimer.unref?.();
+  const alertTickBootTimer = setTimeout(runInternalAlertTick, 60 * 1000);
+  alertTickBootTimer.unref?.();
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Cadence server listening on http://0.0.0.0:${PORT}`);
   });

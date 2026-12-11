@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, CalendarPlus, Check, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useCadence } from '../services/store';
+import { courseDisplayName } from '../lib/courseLabels';
 import { getLocalDateParts } from '../lib/dates';
 import {
   SyllabusTopicsResponseSchema,
@@ -181,7 +182,7 @@ export const ExamPrepPanel: React.FC = () => {
         headers,
         body: JSON.stringify({
           syllabusText,
-          courseLabel: course ? `${course.code} ${course.name}` : '',
+          courseLabel: courseDisplayName(course),
           examTitle: activeExam.title,
         }),
       });

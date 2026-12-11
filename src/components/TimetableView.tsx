@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { buildDeterministicAcademicEventId } from '../lib/academicImport';
 import { computeCourseAttendance, computeOverallAttendance } from '../lib/attendance';
+import { courseDisplayName } from '../lib/courseLabels';
 import {
   buildMapsUrl,
   formatTimeDisplay,
@@ -854,7 +855,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
-                      {course.code} · {course.name}
+                      {courseDisplayName(course)}
                     </div>
                     <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] font-mono tabular-nums">
                       {formatTimeWithPref(block.startLocal, uiPrefs.timeFormat)} – {formatTimeWithPref(block.endLocal, uiPrefs.timeFormat)}
@@ -898,7 +899,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                             style={{ backgroundColor: uiPrefs.courseStylesById[course.id]?.color || course.color }}
                           />
                           <span className="text-xs font-bold text-[#111827] dark:text-[#F1F5F9] truncate">
-                            {course.code}
+                            {courseDisplayName(course)}
                           </span>
                         </div>
                         <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8] line-clamp-2 leading-tight">
@@ -985,7 +986,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                         onClick={() => setSelectedCourseId(course.id)}
                         className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] hover:underline truncate"
                       >
-                        {course.code} · {course.name}
+                        {courseDisplayName(course)}
                       </button>
                     </div>
                     <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
