@@ -245,9 +245,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
       .filter((e) => e.type === 'exam')
       .map((e) => {
         const startUtc = localWallClockToUtcIso(e.startDate, e.startTimeLocal || '09:30', profile.timeZone);
-        return { event: e, startUtc, startMs: Date.parse(startUtc) };
+        const startMs = Date.parse(startUtc);
+        // Exam end: same-day endTimeLocal if present, else start + 90min default.
+        const endLocal = e.endTimeLocal || (() => {
+          const [h, m] = (e.startTimeLocal || '09:30').split(':').map(Number);
+          const total = (h || 0) * 60 + (m || 0) + 90;
+          return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+        })();
+        const endDate = e.endDate && e.endDate !== e.startDate ? e.endDate : e.startDate;
+        const endMs = Date.parse(localWallClockToUtcIso(endDate, endLocal, profile.timeZone));
+        return { event: e, startUtc, startMs, endMs };
       })
-      .filter((x) => !Number.isNaN(x.startMs) && x.startMs >= nowMs - 2 * 3600 * 1000)
+      .filter((x) => !Number.isNaN(x.startMs) && x.endMs >= nowMs)
       .sort((a, b) => a.startMs - b.startMs);
   }, [academicEvents, now, profile.timeZone]);
 
@@ -279,9 +288,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
     const tz = profile.timeZone;
     const parts = getLocalDateParts(now, tz);
     const nowMin = parts.hour * 60 + parts.minute;
+    // When previewing another day, clock-time comparisons are meaningless —
+    // count that day's classes without "left / next / happening now" semantics.
+    const isViewingToday = selectedDateLocal === todayParts.dateLocal;
     const classItems = timelineData.items.filter((i) => i.kind === 'class');
-    const restToday = classItems.filter((i) => i.endMin > nowMin);
-    const nextClass = restToday[0] ?? null;
+    const inProgress = isViewingToday
+      ? classItems.find((i) => i.startMin <= nowMin && i.endMin > nowMin) ?? null
+      : null;
+    const upcoming = isViewingToday ? classItems.filter((i) => i.startMin > nowMin) : [];
+    const nextClass = inProgress ?? upcoming[0] ?? null;
+    const classesLeft = isViewingToday
+      ? classItems.filter((i) => i.endMin > nowMin).length
+      : classItems.length;
     const overdue = activeRanked.filter(
       ({ task }) => task.dueAtUtc && Date.parse(task.dueAtUtc) < now.getTime()
     );
@@ -295,22 +313,39 @@ export const TodayView: React.FC<TodayViewProps> = ({
     const nextClassCourse = nextClass?.courseId
       ? courses.find((c) => c.id === nextClass.courseId) ?? null
       : null;
+    const inProgressCourse = inProgress?.courseId
+      ? courses.find((c) => c.id === inProgress.courseId) ?? null
+      : null;
+    const classBit = inProgress
+      ? `${courseDisplayName(inProgressCourse) || inProgress.title} happening now`
+      : nextClass
+        ? `next ${courseDisplayName(nextClassCourse) || nextClass.title} at ${nextClass.startLocal}`
+        : '';
+    const shapeLabel = isViewingToday
+      ? classesLeft > 0
+        ? `${classesLeft} class${classesLeft === 1 ? '' : 'es'} left${classBit ? ` · ${classBit}` : ''}`
+        : 'No more classes today'
+      : classItems.length > 0
+        ? `${classItems.length} class${classItems.length === 1 ? '' : 'es'} on ${selectedDateLocal}`
+        : `No classes on ${selectedDateLocal}`;
     return {
       nextClass,
       nextClassCourse,
-      classesLeft: restToday.length,
+      classesLeft,
+      inProgressClass: inProgress,
+      todayShapeLabel: shapeLabel,
       attention,
       overdueCount: overdue.length,
       pendingCount: activeRanked.length,
       nextExam,
     };
-  }, [timelineData.items, now, profile.timeZone, activeRanked, upcomingExams, courses]);
+  }, [timelineData.items, now, profile.timeZone, activeRanked, upcomingExams, courses, selectedDateLocal, todayParts.dateLocal]);
 
   const examCountdownLabel = (startMs: number): string => {
     const diffH = Math.round((startMs - now.getTime()) / 3_600_000);
     if (diffH <= 0) return 'NOW';
     if (diffH < 24) return `in ${diffH}h`;
-    const diffD = Math.round(diffH / 24);
+    const diffD = Math.ceil(diffH / 24);
     return diffD === 1 ? 'tomorrow' : `in ${diffD}d`;
   };
 
@@ -838,12 +873,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </span>
           <span className="flex-1 min-w-0">
             <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8]">
-              Today
+              {selectedDateLocal === todayParts.dateLocal ? 'Today' : selectedDateLocal}
             </span>
             <span className="block text-sm font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
-              {nowBoard.classesLeft > 0
-                ? `${nowBoard.classesLeft} class${nowBoard.classesLeft === 1 ? '' : 'es'} left${nowBoard.nextClass ? ` · next ${courseDisplayName(nowBoard.nextClassCourse) || nowBoard.nextClass.title} at ${nowBoard.nextClass.startLocal}` : ''}`
-                : 'No more classes today'}
+              {nowBoard.todayShapeLabel}
               {nowBoard.pendingCount > 0 && ` · ${nowBoard.pendingCount} task${nowBoard.pendingCount === 1 ? '' : 's'} pending`}
             </span>
           </span>

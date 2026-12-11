@@ -439,6 +439,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => handleNavigateTab(id)}
+                aria-current={active ? 'page' : undefined}
                 className={`w-full min-h-[44px] px-3.5 rounded-xl text-sm font-medium flex items-center gap-3 transition-all ${
                   active
                     ? 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-[inset_3px_0_0_0_var(--cadence-accent)]'
@@ -685,6 +686,7 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => handleNavigateTab(id)}
+                aria-current={active ? 'page' : undefined}
                 className={`relative min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                   active
                     ? 'text-[#2563EB] dark:text-[#60A5FA]'

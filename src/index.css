@@ -68,6 +68,22 @@
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background: #DDD6FE;
+    color: #312E81;
+  }
+  .dark ::selection {
+    background: #4C1D95;
+    color: #EDE9FE;
+  }
+
+  /* Consistent keyboard focus ring everywhere — mouse clicks unaffected. */
+  :focus-visible {
+    outline: 2px solid var(--cadence-accent-text);
+    outline-offset: 2px;
   }
 
   .font-mono, .tabular-nums {
