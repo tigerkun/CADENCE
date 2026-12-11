@@ -2982,6 +2982,32 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => window.clearTimeout(timer);
   }, [hasGoogleToken, isOnline, profile.emailAutoRefresh, pullGmailDigest]);
 
+  // Periodic Workspace sync every 15 min while the app is open & visible —
+  // keeps Classroom announcements and the Gmail digest fresh without manual
+  // taps. Uses cached reads (no forceRefresh) so it stays cheap; a manual
+  // "Sync now" still forces a full refresh.
+  const runWorkspaceSyncRef = useRef(runWorkspaceSync);
+  runWorkspaceSyncRef.current = runWorkspaceSync;
+  const lastAutoSyncMsRef = useRef(0);
+  useEffect(() => {
+    if (!hasGoogleToken || !isOnline) return;
+    const SYNC_INTERVAL_MS = 15 * 60 * 1000;
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const now = Date.now();
+      if (now - lastAutoSyncMsRef.current < SYNC_INTERVAL_MS) return;
+      lastAutoSyncMsRef.current = now;
+      void runWorkspaceSyncRef.current();
+    };
+    const id = window.setInterval(tick, SYNC_INTERVAL_MS);
+    const onVisible = () => tick();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [hasGoogleToken, isOnline]);
+
   const extractPastedEmailText = useCallback(
     async (input: { from?: string; subject?: string; bodyText: string }) => {
       const mailMod = await import('../lib/emailDigest');
