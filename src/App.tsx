@@ -128,10 +128,23 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [flags, setFlags] = useState(() => getFeatureFlags());
   const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
+  // Cold-open splash: Cady pops in and waves, then fades to reveal the app.
+  const [splashLeaving, setSplashLeaving] = useState(false);
+  const [splashMounted, setSplashMounted] = useState(true);
   const wasOnlineRef = useRef<boolean>(isOnline);
   const chimedTimerIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
+
+  // Splash timing — Cady waves ~1.3s, fades out, then unmounts.
+  useEffect(() => {
+    const leaveTimer = window.setTimeout(() => setSplashLeaving(true), 1300);
+    const unmountTimer = window.setTimeout(() => setSplashMounted(false), 1750);
+    return () => {
+      window.clearTimeout(leaveTimer);
+      window.clearTimeout(unmountTimer);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -396,6 +409,21 @@ export default function App() {
       <div className="cadence-ambient-orb cadence-ambient-orb-a" aria-hidden="true" />
       <div className="cadence-ambient-orb cadence-ambient-orb-b" aria-hidden="true" />
       <div className="cadence-ambient-orb cadence-ambient-orb-c" aria-hidden="true" />
+
+      {/* Cold-open splash — Cady pops in waving, then fades to reveal the app */}
+      {splashMounted && (
+        <div
+          className={`cadence-splash${splashLeaving ? ' cadence-splash-leaving' : ''}`}
+          role="status"
+          aria-label="Cadence"
+        >
+          <div className="cadence-splash-pop">
+            <CadenceMascot size={120} className="cadence-mascot-wave" />
+          </div>
+          <div className="cadence-splash-title text-[#111827] dark:text-[#F1F5F9]">Cadence</div>
+          <div className="cadence-splash-tag">Your student life, handled.</div>
+        </div>
+      )}
       {/* DESKTOP 248px LEFT SIDEBAR */}
       <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] sticky top-0 h-dvh">
         <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E4E7EF] dark:border-[#262B38]">

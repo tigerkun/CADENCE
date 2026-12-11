@@ -267,6 +267,53 @@
   .cadence-mascot-wave { animation: cadence-mascot-float 3.4s ease-in-out infinite; }
 }
 
+/* Cold-open splash — Cady pops in and waves, then the app is revealed */
+@keyframes cadence-splash-pop {
+  0% { transform: scale(0.3) rotate(-10deg); opacity: 0; }
+  60% { transform: scale(1.1) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes cadence-splash-rise {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.cadence-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  background: #F6F7FA;
+  transition: opacity 0.35s ease;
+}
+.dark .cadence-splash {
+  background: #0B0D12;
+}
+.cadence-splash-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.cadence-splash-pop {
+  animation: cadence-splash-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
+}
+.cadence-splash-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+  animation: cadence-splash-rise 0.5s ease 0.35s both;
+}
+.cadence-splash-tag {
+  font-size: 0.85rem;
+  color: #6B7280;
+  animation: cadence-splash-rise 0.5s ease 0.5s both;
+}
+.dark .cadence-splash-tag { color: #94A3B8; }
+
 /* Warm positive shell background — soft brand-color washes */
 .cadence-app-bg {
   background-color: #F6F7FA;
