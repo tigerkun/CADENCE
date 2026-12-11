@@ -1307,7 +1307,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     }`}
                     aria-label={task.completed ? 'Mark incomplete' : 'Mark complete'}
                   >
-                    {task.completed && <Check className="w-3.5 h-3.5" />}
+                    {task.completed && <Check className="w-3.5 h-3.5 cadence-pop" />}
                   </button>
 
                   <div className="flex-1 min-w-0 space-y-1">

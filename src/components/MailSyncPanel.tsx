@@ -560,7 +560,7 @@ export const MailSyncPanel: React.FC = () => {
                   rel="noreferrer"
                   onClick={() => void onOpen(d)}
                   data-testid={`mail-doc-${d.id}`}
-                  className={`block rounded-2xl bg-white dark:bg-[#161922] border px-4 py-3 transition-colors ${
+                  className={`cadence-lift block rounded-2xl bg-white dark:bg-[#161922] border px-4 py-3 transition-colors ${
                     d.openedAtUtc
                       ? 'border-[#E4E7EF] dark:border-[#262B38] opacity-70'
                       : 'border-[#E4E7EF] dark:border-[#262B38] hover:border-[#94A3B8]'
@@ -576,7 +576,7 @@ export const MailSyncPanel: React.FC = () => {
                         {d.from} · {new Date(d.receivedAtUtc).toLocaleDateString()}
                       </p>
                       {d.snippet && (
-                        <p className="text-xs text-[#9CA3AF] dark:text-[#64748B] truncate mt-1">{d.snippet}</p>
+                        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate mt-1">{d.snippet}</p>
                       )}
                       {reason && (
                         <p className="text-[11px] text-[#B45309] dark:text-[#FBBF24] mt-1">{reason}</p>

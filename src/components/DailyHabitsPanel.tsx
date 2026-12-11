@@ -440,7 +440,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                           : 'bg-[#F6F7FA] dark:bg-[#0D0F14] border-[#D1D5DB] dark:border-[#334155] text-transparent hover:border-[#2563EB] dark:hover:border-[#60A5FA]'
                       }`}
                     >
-                      <Check className="w-5 h-5" />
+                      <Check className={`w-5 h-5 ${stats.completedToday ? 'cadence-pop' : ''}`} />
                     </button>
 
                     <div className="min-w-0 flex-1 space-y-1">
