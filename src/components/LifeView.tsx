@@ -29,6 +29,7 @@ import {
   localWallClockToUtcIso,
   resolveRelativeDateExpression,
 } from '../lib/dates';
+import { courseDisplayName } from '../lib/courseLabels';
 import { buildGmailMessageUrl, type EmailReviewEdits } from '../lib/emailDigest';
 import {
   getFeatureFlags,
@@ -1885,7 +1886,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 </span>
                                 {linkedCourse && (
                                   <span className="font-mono text-[11px] text-[#15803D] dark:text-[#34D399]">
-                                    {linkedCourse.code}
+                                    {courseDisplayName(linkedCourse)}
                                   </span>
                                 )}
                               </div>

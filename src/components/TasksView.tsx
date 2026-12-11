@@ -32,6 +32,7 @@ import {
   resolveRelativeDateExpression,
 } from '../lib/dates';
 import { classifyClassroomCourses, resolveClassroomSelectionState } from '../lib/classroomPolicy';
+import { courseDisplayName } from '../lib/courseLabels';
 import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
 import { clampSubtaskDeadlines, partitionAndRankTasks, PRIORITY_PRESET_META } from '../lib/priority';
 import { useCadence } from '../services/store';
@@ -1339,7 +1340,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     </div>
 
                     <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span>{course ? `${course.code} · ${course.name}` : task.subjectLabel || 'General'}</span>
+                      <span>{course ? courseDisplayName(course) : task.subjectLabel || 'General'}</span>
                       <span aria-hidden="true">·</span>
                       <span>
                         {task.dueAtUtc
@@ -1448,7 +1449,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           scheduleCadenceAlert({
                             targetKind: 'task',
                             targetId: task.id,
-                            summary: `${course ? `${course.code}: ` : ''}${task.title}`,
+                            summary: `${course ? `${courseDisplayName(course)}: ` : ''}${task.title}`,
                             startUtc: task.dueAtUtc!,
                             popupMinutesBefore: 60,
                           });

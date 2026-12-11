@@ -32,6 +32,7 @@ import {
   getLocalDateParts,
   localWallClockToUtcIso,
 } from '../lib/dates';
+import { courseDisplayName } from '../lib/courseLabels';
 import { buildCourseMailtoUrl, getCoursesWithOfficeHoursToday } from '../lib/courseContacts';
 import {
   buildGmailMessageUrl,
@@ -39,6 +40,7 @@ import {
   getTodayMessStatus,
 } from '../lib/todayLightHelpers';
 import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
+import { pickMotivation } from '../lib/motivation';
 import {
   FITNESS_DISCLAIMER,
   computeRecoverySummary,
@@ -157,6 +159,32 @@ export const TodayView: React.FC<TodayViewProps> = ({
     () => partitionAndRankTasks(tasks, now, uiPrefs.priorityPreset),
     [tasks, now, uiPrefs.priorityPreset]
   );
+
+  // Context-aware motivational line — reacts to the nearest exam & task load.
+  const motivation = useMemo(() => {
+    const tz = profile.timeZone || 'Asia/Kolkata';
+    const todayLocal = getLocalDateParts(now, tz).dateLocal;
+    const nextExamEv = academicEvents
+      .filter((e) => e.type === 'exam' && !e.isSample && e.endDate >= todayLocal)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+    const nextExam = nextExamEv
+      ? {
+          title: nextExamEv.title,
+          daysUntil: Math.max(
+            0,
+            Math.round((Date.parse(nextExamEv.startDate) - Date.parse(todayLocal)) / 86_400_000)
+          ),
+          isToday: nextExamEv.startDate <= todayLocal,
+        }
+      : null;
+    const pending = tasks.filter((t) => !t.completed && !t.archived);
+    const overdueTasks = pending.filter((t) => t.dueAtUtc && Date.parse(t.dueAtUtc) < now.getTime()).length;
+    const daySeed = Math.floor(Date.parse(todayLocal) / 86_400_000);
+    return pickMotivation(
+      { nextExam, overdueTasks, pendingTasks: pending.length, completedTasksToday: 0 },
+      daySeed
+    );
+  }, [academicEvents, tasks, now, profile.timeZone]);
   const priorityPresetMeta = PRIORITY_PRESET_META[uiPrefs.priorityPreset];
   const isCardVisible = (cardId: TodayCardId) => !uiPrefs.hiddenTodayCards.includes(cardId);
   const cardOrderStyle = (cardId: TodayCardId): React.CSSProperties => {
@@ -604,6 +632,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
           )}
         </div>
       </section>
+
+      {/* Motivational line — adapts to exams & task load */}
+      <div className="flex items-center gap-2.5 rounded-2xl border border-[#E4E7EF] dark:border-[#262B38] bg-white/80 dark:bg-[#161922]/80 px-4 py-2.5">
+        <Sparkles className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA] shrink-0" />
+        <p className="text-sm text-[#4B5563] dark:text-[#CBD5E1]">{motivation.text}</p>
+      </div>
 
       {/* Main 2-column Daily Overview Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1112,7 +1146,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                          {course.code}
+                          {courseDisplayName(course)}
                           {course.professor ? ` · ${course.professor}` : ''}
                         </div>
                         <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8]">
@@ -1227,7 +1261,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         </div>
 
                         <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>{course ? course.code : task.subjectLabel || 'General'}</span>
+                          <span>{course ? courseDisplayName(course) : task.subjectLabel || 'General'}</span>
                           <span aria-hidden="true">·</span>
                           <span>
                             {task.dueAtUtc

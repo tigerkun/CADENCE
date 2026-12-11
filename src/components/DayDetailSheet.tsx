@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { buildDeterministicAcademicEventId } from '../lib/academicImport';
 import { buildDayBundle } from '../lib/calendarViewHelpers';
+import { courseDisplayName } from '../lib/courseLabels';
 import {
   buildMapsUrl,
   formatTimeDisplay,
@@ -493,7 +494,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                           style={{ backgroundColor: occ.course.color }}
                         />
                         <span className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
-                          {occ.course.code} · {occ.course.name}
+                          {courseDisplayName(occ.course)}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
@@ -606,7 +607,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                           {task.title}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
-                          <span>{course?.code || task.subjectLabel || 'General'}</span>
+                          <span>{course ? courseDisplayName(course) : task.subjectLabel || 'General'}</span>
                           <span aria-hidden="true">·</span>
                           <span className="capitalize">{task.source}</span>
                           {task.dueAtUtc && (
