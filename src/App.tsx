@@ -392,6 +392,10 @@ export default function App() {
 
   return (
     <div className="min-h-dvh-shell cadence-app-bg text-[#111827] dark:text-[#F1F5F9] flex flex-col md:flex-row">
+      {/* Ambient drifting color orbs — pure CSS, disabled under reduced-motion */}
+      <div className="cadence-ambient-orb cadence-ambient-orb-a" aria-hidden="true" />
+      <div className="cadence-ambient-orb cadence-ambient-orb-b" aria-hidden="true" />
+      <div className="cadence-ambient-orb cadence-ambient-orb-c" aria-hidden="true" />
       {/* DESKTOP 248px LEFT SIDEBAR */}
       <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] sticky top-0 h-dvh">
         <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E4E7EF] dark:border-[#262B38]">

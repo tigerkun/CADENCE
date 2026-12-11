@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   Droplets,
   Dumbbell,
   ExternalLink,
+  ListTodo,
   Mail,
   MapPin,
   Mic,
@@ -21,6 +23,7 @@ import {
   Trash2,
   Users,
   Utensils,
+  X,
 } from 'lucide-react';
 import {
   addDaysToLocalDate,
@@ -40,7 +43,7 @@ import {
   getTodayMessStatus,
 } from '../lib/todayLightHelpers';
 import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
-import { pickMotivation } from '../lib/motivation';
+import { pickMotivation, pickWakeQuote } from '../lib/motivation';
 import {
   FITNESS_DISCLAIMER,
   computeRecoverySummary,
@@ -247,6 +250,82 @@ export const TodayView: React.FC<TodayViewProps> = ({
       .filter((x) => !Number.isNaN(x.startMs) && x.startMs >= nowMs - 2 * 3600 * 1000)
       .sort((a, b) => a.startMs - b.startMs);
   }, [academicEvents, now, profile.timeZone]);
+
+  // One-per-day wake-up quote from Cady — dismissed state persists per date.
+  const wakeQuote = useMemo(() => {
+    const daySeed = Math.floor(Date.parse(todayParts.dateLocal) / 86_400_000);
+    return pickWakeQuote(daySeed);
+  }, [todayParts.dateLocal]);
+  const [wakeDismissedDate, setWakeDismissedDate] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('cadence_wake_dismissed_v1');
+    } catch {
+      return null;
+    }
+  });
+  const showWakeBanner = wakeDismissedDate !== todayParts.dateLocal;
+  const dismissWakeBanner = () => {
+    setWakeDismissedDate(todayParts.dateLocal);
+    try {
+      localStorage.setItem('cadence_wake_dismissed_v1', todayParts.dateLocal);
+    } catch {
+      // storage unavailable — banner just reappears next visit
+    }
+  };
+
+  // "Right now" priority board — exam countdown, tasks needing attention,
+  // and today's remaining shape, all visible without scrolling.
+  const nowBoard = useMemo(() => {
+    const tz = profile.timeZone;
+    const parts = getLocalDateParts(now, tz);
+    const nowMin = parts.hour * 60 + parts.minute;
+    const classItems = timelineData.items.filter((i) => i.kind === 'class');
+    const restToday = classItems.filter((i) => i.endMin > nowMin);
+    const nextClass = restToday[0] ?? null;
+    const overdue = activeRanked.filter(
+      ({ task }) => task.dueAtUtc && Date.parse(task.dueAtUtc) < now.getTime()
+    );
+    const attention = [
+      ...overdue,
+      ...activeRanked.filter(
+        ({ task }) => !(task.dueAtUtc && Date.parse(task.dueAtUtc) < now.getTime())
+      ),
+    ].slice(0, 3);
+    const nextExam = upcomingExams[0] ?? null;
+    const nextClassCourse = nextClass?.courseId
+      ? courses.find((c) => c.id === nextClass.courseId) ?? null
+      : null;
+    return {
+      nextClass,
+      nextClassCourse,
+      classesLeft: restToday.length,
+      attention,
+      overdueCount: overdue.length,
+      pendingCount: activeRanked.length,
+      nextExam,
+    };
+  }, [timelineData.items, now, profile.timeZone, activeRanked, upcomingExams, courses]);
+
+  const examCountdownLabel = (startMs: number): string => {
+    const diffH = Math.round((startMs - now.getTime()) / 3_600_000);
+    if (diffH <= 0) return 'NOW';
+    if (diffH < 24) return `in ${diffH}h`;
+    const diffD = Math.round(diffH / 24);
+    return diffD === 1 ? 'tomorrow' : `in ${diffD}d`;
+  };
+
+  const taskDueLabel = (dueAtUtc: string): string => {
+    const dueMs = Date.parse(dueAtUtc);
+    if (Number.isNaN(dueMs)) return '';
+    const parts = getLocalDateParts(new Date(dueMs), profile.timeZone);
+    const todayStr = todayParts.dateLocal;
+    const timeStr = parts.timeLocal
+      ? formatTimeWithPref(parts.timeLocal, uiPrefs.timeFormat)
+      : '';
+    if (parts.dateLocal === todayStr) return `today ${timeStr}`.trim();
+    if (parts.dateLocal === addDaysToLocalDate(todayStr, 1)) return `tomorrow ${timeStr}`.trim();
+    return `${parts.dateLocal.slice(5)} ${timeStr}`.trim();
+  };
 
   const todayMetric = useMemo(
     () => dailyMetrics.find((m) => m.dateLocal === todayParts.dateLocal),
@@ -474,6 +553,24 @@ export const TodayView: React.FC<TodayViewProps> = ({
         )
       )}
 
+      {/* Daily wake-up quote — Cady says something unhinged once a day */}
+      {showWakeBanner && (
+        <div className="cadence-wake-banner flex items-center gap-3 rounded-2xl border border-[#DDD6FE] dark:border-[#4C1D95]/50 bg-gradient-to-r from-[#F5F3FF] via-[#EFF6FF] to-[#ECFEFF] dark:from-[#1E1B4B]/50 dark:via-[#0F172A] dark:to-[#083344]/40 px-4 py-3">
+          <CadenceMascot size={44} className="cadence-mascot-wave shrink-0" />
+          <p className="flex-1 text-sm font-medium text-[#4C1D95] dark:text-[#C4B5FD] min-w-0">
+            “{wakeQuote}”
+          </p>
+          <button
+            type="button"
+            onClick={dismissWakeBanner}
+            aria-label="Dismiss quote"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#7C3AED] dark:text-[#A78BFA] hover:bg-white/60 dark:hover:bg-white/10"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Top Live Countdown / Leave-Now Hero Strip */}
       <section className="cadence-hero-card rounded-2xl border p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -638,6 +735,120 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <Sparkles className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA] shrink-0" />
         <p className="text-sm text-[#4B5563] dark:text-[#CBD5E1]">{motivation.text}</p>
       </div>
+
+      {/* Right Now — priority at a glance: next exam, tasks needing attention, today's shape */}
+      <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => onNavigateTab('timetable')}
+          className="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-[#F6F7FA] dark:hover:bg-[#1A1F2B] transition-colors border-b border-[#E4E7EF] dark:border-[#262B38]"
+        >
+          <span className="w-8 h-8 rounded-xl bg-[#FEF3C7] dark:bg-[#78350F]/40 text-[#B45309] dark:text-[#FBBF24] inline-flex items-center justify-center shrink-0">
+            <CalendarClock className="w-4 h-4" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8]">
+              Next exam
+            </span>
+            <span className="block text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+              {nowBoard.nextExam ? nowBoard.nextExam.event.title : 'No exams scheduled'}
+            </span>
+          </span>
+          {nowBoard.nextExam && (
+            <span
+              className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                nowBoard.nextExam.startMs - now.getTime() < 24 * 3_600_000
+                  ? 'bg-[#FEE2E2] text-[#B91C1C] dark:bg-[#7F1D1D]/50 dark:text-[#FCA5A5]'
+                  : 'bg-[#EFF6FF] text-[#1D4ED8] dark:bg-[#172554]/60 dark:text-[#93C5FD]'
+              }`}
+            >
+              {examCountdownLabel(nowBoard.nextExam.startMs)}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('tasks')}
+          className="w-full flex items-start gap-3 px-5 py-3.5 text-left hover:bg-[#F6F7FA] dark:hover:bg-[#1A1F2B] transition-colors border-b border-[#E4E7EF] dark:border-[#262B38]"
+        >
+          <span className="w-8 h-8 rounded-xl bg-[#FEE2E2] dark:bg-[#7F1D1D]/40 text-[#B91C1C] dark:text-[#FCA5A5] inline-flex items-center justify-center shrink-0 mt-0.5">
+            <ListTodo className="w-4 h-4" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8]">
+              Needs attention
+            </span>
+            {nowBoard.attention.length === 0 ? (
+              <span className="block text-sm font-medium text-[#15803D] dark:text-[#4ADE80]">
+                All clear — nothing overdue, nothing breathing down your neck.
+              </span>
+            ) : (
+              <span className="block space-y-0.5">
+                {nowBoard.attention.map(({ task }) => {
+                  const overdue = task.dueAtUtc && Date.parse(task.dueAtUtc) < now.getTime();
+                  return (
+                    <span
+                      key={task.id}
+                      className="flex items-baseline gap-2 text-sm text-[#111827] dark:text-[#F1F5F9]"
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 self-center ${
+                          overdue ? 'bg-[#DC2626]' : 'bg-[#F59E0B]'
+                        }`}
+                      />
+                      <span className="truncate font-medium">{task.subjectLabel || task.title}</span>
+                      {task.dueAtUtc && (
+                        <span
+                          className={`text-[11px] shrink-0 ${
+                            overdue
+                              ? 'text-[#DC2626] font-semibold'
+                              : 'text-[#6B7280] dark:text-[#94A3B8]'
+                          }`}
+                        >
+                          {overdue ? 'overdue · ' : ''}
+                          {taskDueLabel(task.dueAtUtc)}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+                {nowBoard.pendingCount > nowBoard.attention.length && (
+                  <span className="block text-[11px] text-[#6B7280] dark:text-[#94A3B8] pl-3.5">
+                    +{nowBoard.pendingCount - nowBoard.attention.length} more pending
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
+          {nowBoard.overdueCount > 0 && (
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FEE2E2] text-[#B91C1C] dark:bg-[#7F1D1D]/50 dark:text-[#FCA5A5] shrink-0">
+              {nowBoard.overdueCount} late
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('timetable')}
+          className="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-[#F6F7FA] dark:hover:bg-[#1A1F2B] transition-colors"
+        >
+          <span className="w-8 h-8 rounded-xl bg-[#DCFCE7] dark:bg-[#14532D]/40 text-[#15803D] dark:text-[#4ADE80] inline-flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8]">
+              Today
+            </span>
+            <span className="block text-sm font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
+              {nowBoard.classesLeft > 0
+                ? `${nowBoard.classesLeft} class${nowBoard.classesLeft === 1 ? '' : 'es'} left${nowBoard.nextClass ? ` · next ${courseDisplayName(nowBoard.nextClassCourse) || nowBoard.nextClass.title} at ${nowBoard.nextClass.startLocal}` : ''}`
+                : 'No more classes today'}
+              {nowBoard.pendingCount > 0 && ` · ${nowBoard.pendingCount} task${nowBoard.pendingCount === 1 ? '' : 's'} pending`}
+            </span>
+          </span>
+        </button>
+      </section>
 
       {/* Main 2-column Daily Overview Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

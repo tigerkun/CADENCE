@@ -48,8 +48,8 @@ self.addEventListener('push', (event) => {
       body: data.body,
       tag: data.tag,
       renotify: false,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
+      icon: '/mascot-192.png',
+      badge: '/mascot-192.png',
       data: {
         deepLink: data.deepLink,
       },

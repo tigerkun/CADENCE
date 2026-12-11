@@ -4,6 +4,7 @@ import {
   Bell,
   Calendar,
   Check,
+  ChevronDown,
   CreditCard,
   Download,
   ExternalLink,
@@ -2541,6 +2542,13 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
               </div>
             </section>
 
+            {/* Advanced: gym, mess & money settings — collapsed by default */}
+            <details className="group rounded-2xl border border-[#E4E7EF] dark:border-[#262B38] bg-white/60 dark:bg-[#161922]/60">
+              <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-2 text-sm font-semibold text-[#374151] dark:text-[#CBD5E1] select-none">
+                <span>Gym, Mess &amp; Money settings</span>
+                <ChevronDown className="w-4 h-4 text-[#6B7280] transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="px-4 pb-4 space-y-4">
             {/* S4b: Gym, Recovery, Wake Lock & Screen Time Settings */}
             <section
               data-testid="s4-settings-section"
@@ -2905,6 +2913,8 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 </div>
               </div>
             </section>
+              </div>
+            </details>
 
             {/* Quiet Hours & Notification Preferences (L9 + 8 PM Habit Nudge) */}
             <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
@@ -2969,6 +2979,13 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
               </p>
             </section>
 
+            {/* Advanced: sync flags, planner & feature controls — collapsed by default */}
+            <details className="group rounded-2xl border border-[#E4E7EF] dark:border-[#262B38] bg-white/60 dark:bg-[#161922]/60">
+              <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-2 text-sm font-semibold text-[#374151] dark:text-[#CBD5E1] select-none">
+                <span>Planner, sync &amp; feature controls</span>
+                <ChevronDown className="w-4 h-4 text-[#6B7280] transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="px-4 pb-4 space-y-4">
             {/* Feature Flags & Calendar Write Safety Controls */}
             <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -3253,6 +3270,8 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 </label>
               ))}
             </section>
+              </div>
+            </details>
           </div>
 
           {/* Right Column: Account, PWA, JSON Backup, Privacy & Delete All (S5, S7) */}

@@ -189,6 +189,68 @@
   animation: cadence-mascot-blink 4.8s ease-in-out infinite;
 }
 
+/* Extra personality — a little celebratory wobble for Cady */
+@keyframes cadence-mascot-wave {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-4deg) translateY(-2px); }
+  75% { transform: rotate(4deg) translateY(-2px); }
+}
+
+.cadence-mascot-wave {
+  animation:
+    cadence-mascot-float 3.4s ease-in-out infinite,
+    cadence-mascot-wave 2.6s ease-in-out infinite;
+}
+
+/* Ambient drifting color orbs behind the whole app shell */
+@keyframes cadence-orb-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(4rem, 3rem, 0) scale(1.08); }
+}
+@keyframes cadence-orb-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-5rem, -2rem, 0) scale(1.12); }
+}
+@keyframes cadence-orb-drift-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3rem, -4rem, 0) scale(0.94); }
+}
+
+.cadence-ambient-orb {
+  position: fixed;
+  border-radius: 9999px;
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: -1;
+  will-change: transform;
+}
+.cadence-ambient-orb-a {
+  width: 34rem; height: 34rem;
+  top: -12rem; right: -8rem;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.20), transparent 65%);
+  animation: cadence-orb-drift-a 26s ease-in-out infinite;
+}
+.cadence-ambient-orb-b {
+  width: 30rem; height: 30rem;
+  top: 30%; left: -14rem;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.16), transparent 65%);
+  animation: cadence-orb-drift-b 32s ease-in-out infinite;
+}
+.cadence-ambient-orb-c {
+  width: 28rem; height: 28rem;
+  bottom: -10rem; right: 20%;
+  background: radial-gradient(circle, rgba(244, 114, 182, 0.14), transparent 65%);
+  animation: cadence-orb-drift-c 38s ease-in-out infinite;
+}
+.dark .cadence-ambient-orb-a { background: radial-gradient(circle, rgba(99, 102, 241, 0.28), transparent 65%); }
+.dark .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(34, 211, 238, 0.20), transparent 65%); }
+.dark .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(217, 70, 239, 0.18), transparent 65%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cadence-ambient-orb { animation: none; }
+  .cadence-mascot-wave { animation: cadence-mascot-float 3.4s ease-in-out infinite; }
+}
+
 /* Warm positive shell background — soft brand-color washes */
 .cadence-app-bg {
   background-color: #F6F7FA;

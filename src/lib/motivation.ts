@@ -57,6 +57,24 @@ const DEFAULT_POOL: MotivationQuote[] = [
   { tag: 'calm', text: 'Chaos is temporary. Your timetable is not.' },
 ];
 
+/** One-per-day wake-up lines — Cady the mascot being a menace. */
+const WAKE_POOL: string[] = [
+  'Good morning. Your GPA called — it wants to go outside today.',
+  'Rise and grind? More like rise and gently revise.',
+  'New day, same you — but with better deadlines managed.',
+  'The syllabus feared this day. You showed up anyway. Iconic.',
+  'Morning! Fun fact: students who open Cadence first statistically panic less. (Cady ran the numbers.)',
+  'You woke up. That already puts you ahead of 40% of your excuses.',
+  'Today is a fresh save file. Previous day’s stress does not carry over.',
+  'Cady checked the timetable so you do not have to emotionally prepare for 9 AM.',
+  'Plot: you are the main character and the deadline is the final boss. Hydrate.',
+];
+
+/** Pick today’s wake-up line — changes daily via `seed`. */
+export function pickWakeQuote(seed = 0): string {
+  return WAKE_POOL[Math.abs(seed) % WAKE_POOL.length];
+}
+
 function pick(pool: MotivationQuote[], seed: number): MotivationQuote {
   return pool[Math.abs(seed) % pool.length];
 }
