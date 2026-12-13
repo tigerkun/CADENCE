@@ -282,11 +282,21 @@ function requireShortcutSecret(req: Request, res: Response, next: NextFunction):
 // Persistent Firestore-backed daily AI call cap + 80% budget alert (only consumed on cache misses)
 async function consumeDailyAiQuota(req: Request, res: Response): Promise<boolean> {
   const authed = req as AuthedRequest;
-  const check = await persistentAiQuota.consume({
+  let check = await persistentAiQuota.consume({
     uid: authed.personalUid,
     idToken: authed.firebaseIdToken,
     authVia: authed.authVia,
   });
+  // Transient Firestore blips (cold start, contention) fail closed — retry once
+  // after a short pause before blocking the request.
+  if (!check.allowed && check.source === 'firestore_unavailable') {
+    await new Promise((r) => setTimeout(r, 900));
+    check = await persistentAiQuota.consume({
+      uid: authed.personalUid,
+      idToken: authed.firebaseIdToken,
+      authVia: authed.authVia,
+    });
+  }
   if (!check.allowed) {
     if (check.source === 'firestore_unavailable') {
       res.status(503).json({

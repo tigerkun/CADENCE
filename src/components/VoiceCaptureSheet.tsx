@@ -192,7 +192,24 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
           });
         };
 
-        let res = await sendVoiceRequest(payload.blob, payload.mimeType);
+        // iOS Safari records audio/mp4 (M4A), which Gemini's inlineData rejects.
+        // Transcode to 16kHz WAV up front so the first request succeeds instead
+        // of burning a roundtrip on a guaranteed 422.
+        let uploadBlob = payload.blob;
+        let uploadMime = payload.mimeType;
+        if (payload.blob) {
+          const normMime = normalizeVoiceAudioMimeType(payload.mimeType || payload.blob.type, 'audio/mp4');
+          if (normMime === 'audio/mp4' || normMime === 'audio/aac') {
+            try {
+              uploadBlob = await transcodeBlobToWav(payload.blob);
+              uploadMime = 'audio/wav';
+            } catch {
+              // Keep original — server-side WAV fallback still applies
+            }
+          }
+        }
+
+        let res = await sendVoiceRequest(uploadBlob, uploadMime);
         let errJson: { error?: string; retryWithWav?: boolean } | null = null;
 
         if (!res.ok) {
@@ -200,13 +217,13 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
           // Spike (a) / B5: Retry with 16kHz mono WAV ONLY when the audio format/container itself was rejected
           // (never retry on 401/403 auth or 429 daily quota errors).
           const shouldRetryWav =
-            Boolean(payload.blob) &&
-            (!payload.mimeType || !payload.mimeType.includes('wav')) &&
+            Boolean(uploadBlob) &&
+            (!uploadMime || !uploadMime.includes('wav')) &&
             (errJson.retryWithWav === true || isLikelyAudioFormatRejection(errJson.error || '', res.status));
 
-          if (shouldRetryWav && payload.blob) {
+          if (shouldRetryWav && uploadBlob) {
             try {
-              const wavBlob = await transcodeBlobToWav(payload.blob);
+              const wavBlob = await transcodeBlobToWav(uploadBlob);
               res = await sendVoiceRequest(wavBlob, 'audio/wav');
               errJson = res.ok
                 ? null
@@ -218,7 +235,12 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
         }
 
         if (!res.ok) {
-          throw new Error(errJson?.error || 'Could not extract tasks from recording.');
+          const serverMsg = errJson?.error || '';
+          const friendly =
+            res.status === 503 && /cap could not be verified/i.test(serverMsg)
+              ? 'AI quota check is temporarily unreachable — wait a few seconds and try again.'
+              : serverMsg || 'Could not extract tasks from recording.';
+          throw new Error(friendly);
         }
 
         const data = (await res.json()) as {
