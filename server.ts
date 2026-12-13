@@ -910,6 +910,8 @@ async function startServer() {
     try {
       const {
         text,
+        audioBase64,
+        mimeType,
         activeScreen = 'today',
         todayLocal = '',
         timeZone = 'Asia/Kolkata',
@@ -918,6 +920,8 @@ async function startServer() {
         habitNames = [],
       } = req.body as {
         text?: string;
+        audioBase64?: string;
+        mimeType?: string;
         activeScreen?: string;
         todayLocal?: string;
         timeZone?: string;
@@ -926,13 +930,41 @@ async function startServer() {
         habitNames?: string[];
       };
 
-      const cleanUtterance = sanitizePlainText(String(text || ''), 800);
-      if (!cleanUtterance) {
-        res.status(400).json({ error: 'Provide a command utterance in text.' });
-        return;
+      if (!(await consumeDailyAiQuota(req, res))) return;
+
+      let cleanUtterance = sanitizePlainText(String(text || ''), 800);
+
+      // Hands-free path: transcribe recorded audio first, then route the
+      // transcript through the same command pipeline (one quota call total).
+      if (!cleanUtterance && typeof audioBase64 === 'string' && audioBase64.length > 0) {
+        if (audioBase64.length > 10 * 1024 * 1024) {
+          res.status(400).json({ error: 'Audio clip too large. Keep commands under 90 seconds.' });
+          return;
+        }
+        try {
+          const { parts, cleanMime } = buildVoiceTaskMultimodalParts({
+            prompt: 'Transcribe this student voice command accurately into plain text. Output only the transcription.',
+            audioBase64,
+            mimeType: typeof mimeType === 'string' ? mimeType : null,
+          });
+          if (!cleanMime) throw new Error('Unsupported audio format.');
+          const tr = await transcribeWithFallback({ contents: { parts } });
+          cleanUtterance = sanitizePlainText((tr.text ?? '').trim(), 800);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Could not transcribe voice command.';
+          res.status(422).json({ error: `Voice command transcription failed: ${msg}` });
+          return;
+        }
+        if (!cleanUtterance) {
+          res.status(422).json({ error: 'Could not hear a command in that recording. Try again closer to the mic.' });
+          return;
+        }
       }
 
-      if (!(await consumeDailyAiQuota(req, res))) return;
+      if (!cleanUtterance) {
+        res.status(400).json({ error: 'Provide a command utterance as text or audio.' });
+        return;
+      }
 
       const systemPrompt = [
         'You are the Cadence student-hub voice command router.',

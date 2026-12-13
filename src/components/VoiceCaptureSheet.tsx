@@ -123,6 +123,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
   const analyserRafRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const recordedBlobRef = useRef<Blob | null>(null);
+  const recordTargetRef = useRef<'task' | 'command'>('task');
 
   const cleanupMedia = useCallback(() => {
     if (timerRef.current) {
@@ -311,6 +312,7 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
 
   const startRecording = async () => {
     setErrorMsg(null);
+    recordTargetRef.current = mode === 'command' ? 'command' : 'task';
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setErrorMsg('Microphone recording is unavailable in this browser. Switch to Type Instead.');
       setMode('type');
@@ -386,6 +388,12 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
           return;
         }
 
+        if (recordTargetRef.current === 'command') {
+          recordedBlobRef.current = null;
+          await runCommandAudio(blob, mimeType);
+          return;
+        }
+
         await runExtraction({ blob, mimeType, courseId: selectedCourseId || null });
       };
 
@@ -457,14 +465,17 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
         );
         setCommandResult(res);
         setActiveCommandPlan(plan);
-        if (res.status === 'executed') {
+        if (res.status === 'executed' || res.status === 'answered' || res.status === 'partial') {
           const entry = {
             id: `cmd_${Date.now()}`,
             timestampUtc: new Date().toISOString(),
             transcript: plan.transcript,
             source: 'typed' as const,
-            status: res.answerCards.length > 0 && res.undoEntryIds.length === 0 ? ('answered' as const) : ('executed' as const),
-            summary: res.summary || res.toastMessage || 'Executed command',
+            status: res.status,
+            summary:
+              ('summary' in res ? res.summary : undefined) ||
+              res.answerCards[0]?.headline ||
+              'Executed command',
             actions: res.completedSteps.map((s) => ({
               actionName: s.toolName,
               summary: s.summary,
@@ -481,8 +492,12 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
           if (typeof window !== 'undefined') {
             (window as Window & { __cadenceVoiceLatencyStats?: typeof nextStats }).__cadenceVoiceLatencyStats = nextStats;
           }
-          if (res.toastMessage) {
-            showToast(res.toastMessage);
+          const toastMsg = 'toastMessage' in res ? res.toastMessage : null;
+          if (toastMsg) {
+            showToast(toastMsg);
+          } else if (res.status === 'answered' && res.answerCards[0]) {
+            const card = res.answerCards[0];
+            showToast(`${card.title}: ${card.headline}`);
           }
         }
       } catch (err) {
@@ -493,6 +508,64 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
     },
     [commandHistory, dispatchAction, getStateSnapshot, recordCommandHistory, showToast]
   );
+
+  // Hands-free command: record audio -> server transcribes -> same plan engine.
+  const runCommandAudio = async (blob: Blob, mimeType: string) => {
+    setCommandBusy(true);
+    setErrorMsg(null);
+    setCommandResult(null);
+    setCommandOverrides({});
+    const t0 = performance.now();
+    try {
+      const headers = await getServerAuthHeaders();
+      const todayLocal = getLocalDateParts(new Date(), profile.timeZone).dateLocal;
+      const snap = getStateSnapshot();
+      // Same up-front WAV transcode as task extraction — mp4/aac is rejected downstream.
+      let uploadBlob = blob;
+      let uploadMime = mimeType;
+      const normMime = normalizeVoiceAudioMimeType(mimeType || blob.type, 'audio/mp4');
+      if (normMime === 'audio/mp4' || normMime === 'audio/aac') {
+        try {
+          uploadBlob = await transcodeBlobToWav(blob);
+          uploadMime = 'audio/wav';
+        } catch {
+          // keep original
+        }
+      }
+      const res = await fetch('/api/ai/voice-command', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          audioBase64: await blobToBase64(uploadBlob),
+          mimeType: normalizeVoiceAudioMimeType(uploadMime, 'audio/mp4'),
+          activeScreen,
+          todayLocal,
+          timeZone: profile.timeZone,
+          courseCodes: snap.courses.map((c) => c.code),
+          friendNames: (snap.splitPeople ?? []).map((p) => p.name),
+          habitNames: (snap.habits ?? []).map((h) => h.title),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Voice command request failed.');
+        return;
+      }
+      const latencyMs = Math.max(1, Math.round(performance.now() - t0));
+      if (data.transcript) setCommandText(data.transcript);
+      const plan: import('../voice/executor').VoiceCommandPlan = {
+        transcript: data.transcript || '(voice command)',
+        calls: Array.isArray(data.calls) ? data.calls : [],
+        overallConfidence: typeof data.overallConfidence === 'number' ? data.overallConfidence : 0.9,
+        assistantNote: data.assistantNote,
+      };
+      await executePlanWithEngine(plan, { latencyMs });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Voice command request failed.');
+    } finally {
+      setCommandBusy(false);
+    }
+  };
 
   const handleCommandSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -892,15 +965,31 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                       placeholder='Ask or act: e.g. "What is my next class?", "Log bench press 8 reps at 60 kg", "Update Lab Report weight to 20%"'
                       className="w-full rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3 text-[#111827] dark:text-[#F1F5F9] placeholder:text-[#6B7280]"
                     />
-                    <button
-                      type="submit"
-                      disabled={commandBusy || !commandText.trim()}
-                      data-testid="voice-command-submit"
-                      className="w-full min-h-[44px] rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] disabled:opacity-50 inline-flex items-center justify-center gap-2"
-                    >
-                      {commandBusy && <Loader2 className="w-4 h-4 animate-spin" />}
-                      <span>{commandBusy ? 'Running command…' : 'Run Cadence Command'}</span>
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => (isRecording ? stopRecording() : void startRecording())}
+                        className={`min-h-[44px] px-4 rounded-xl text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                          isRecording
+                            ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                            : 'bg-[#0D9488] hover:bg-[#0F766E]'
+                        }`}
+                        aria-label={isRecording ? 'Stop recording command' : 'Record voice command'}
+                        data-testid="voice-command-mic"
+                      >
+                        {isRecording ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-4 h-4" />}
+                        <span>{isRecording ? 'Stop' : 'Speak'}</span>
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={commandBusy || !commandText.trim()}
+                        data-testid="voice-command-submit"
+                        className="flex-1 min-h-[44px] rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8] disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                      >
+                        {commandBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                        <span>{commandBusy ? 'Running command…' : 'Run Cadence Command'}</span>
+                      </button>
+                    </div>
                   </form>
 
                   {/* Disambiguation Choice Chips */}
@@ -966,8 +1055,10 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                       />
                     )}
 
-                  {/* Executed Answer Cards & Action Results */}
-                  {commandResult?.status === 'executed' && (
+                  {/* Executed / Answered / Partial — Answer Cards & Action Results */}
+                  {(commandResult?.status === 'executed' ||
+                    commandResult?.status === 'answered' ||
+                    commandResult?.status === 'partial') && (
                     <div className="space-y-2.5">
                       {commandResult.answerCards.map((card, i) => (
                         <div
@@ -1003,7 +1094,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                           data-testid="voice-command-done"
                           className="rounded-xl bg-[#DCFCE7] dark:bg-[#052E16]/50 border border-[#15803D]/30 p-3 flex items-center justify-between gap-2 text-xs text-[#15803D] dark:text-[#34D399]"
                         >
-                          <span>{commandResult.toastMessage || commandResult.summary || 'Command completed.'}</span>
+                          <span>
+                            {('toastMessage' in commandResult ? commandResult.toastMessage : null) ||
+                              ('summary' in commandResult ? commandResult.summary : null) ||
+                              'Command completed.'}
+                          </span>
                           {commandResult.undoEntryIds.length > 0 && (
                             <button
                               type="button"
@@ -1013,6 +1108,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                               Undo
                             </button>
                           )}
+                        </div>
+                      )}
+                      {commandResult.status === 'partial' && (
+                        <div className="rounded-xl bg-[#FFFBEB] dark:bg-[#451A03]/40 border border-[#D97706]/40 p-3 text-xs text-[#92400E] dark:text-[#FBBF24]">
+                          Stopped early: {commandResult.failedStep.error}
                         </div>
                       )}
                     </div>
