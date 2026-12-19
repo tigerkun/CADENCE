@@ -414,6 +414,42 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
 
+  // --- Security headers: applied to every app response ---
+  // CSP is deliberately deferred: Firebase Auth (identitytoolkit/securetoken),
+  // Google APIs (googleapis.com: classroom/gmail/calendar), Gemini (@google/genai),
+  // and existing inline styles/scripts make a safe CSP non-trivial to prove.
+  function setSecurityHeaders(res: Response): void {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()'
+    );
+  }
+  app.use((_req, res, next) => {
+    setSecurityHeaders(res);
+    next();
+  });
+
+  // Per-IP fixed-window rate limiter for public (unauthed) endpoints.
+  type RateWindow = { count: number; resetAt: number };
+  const publicRateLimit = new Map<string, RateWindow>();
+  function rateLimit(ip: string, limit: number, windowMs: number): { allowed: boolean; remaining: number } {
+    const now = Date.now();
+    const entry = publicRateLimit.get(ip);
+    if (!entry || now >= entry.resetAt) {
+      publicRateLimit.set(ip, { count: 1, resetAt: now + windowMs });
+      return { allowed: true, remaining: Math.max(0, limit - 1) };
+    }
+    if (entry.count >= limit) return { allowed: false, remaining: 0 };
+    entry.count += 1;
+    return { allowed: true, remaining: Math.max(0, limit - entry.count) };
+  }
+  function clientIp(req: Request): string {
+    return req.ip || String(req.socket?.remoteAddress ?? 'unknown');
+  }
+
   // Same-origin Firebase Auth proxy. When authDomain is this app's own host,
   // Firebase JS navigates to /__/auth/handler on THIS origin; we forward it to
   // the project's firebaseapp.com host so the whole sign-in flow stays
@@ -438,13 +474,16 @@ async function startServer() {
       });
       const buf = Buffer.from(await upstream.arrayBuffer());
       res.status(upstream.status);
+      // Explicit header allowlist: only forward safe caching/content/cookie headers.
+      const allowedResponseHeaders = new Set(['content-type', 'cache-control', 'content-language']);
       upstream.headers.forEach((value, key) => {
         const k = key.toLowerCase();
-        if (k === 'content-encoding' || k === 'transfer-encoding' || k === 'content-length') return;
+        if (!allowedResponseHeaders.has(k)) return;
         res.setHeader(key, value);
       });
       const setCookies = upstream.headers.getSetCookie?.() ?? [];
       for (const cookie of setCookies) res.append('Set-Cookie', cookie);
+      setSecurityHeaders(res);
       res.send(buf);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -456,11 +495,23 @@ async function startServer() {
   app.use(express.json({ limit: '12mb' }));
 
   app.get('/api/ping', (_req, res) => {
-    res.json({ ok: true, model: GEMINI_TEXT_MODEL });
+    const { allowed, remaining } = rateLimit(clientIp(_req), 60, 60_000);
+    if (!allowed) {
+      res.status(429).json({ error: 'Too many requests. Try again later.' });
+      return;
+    }
+    res.setHeader('RateLimit-Remaining', String(remaining));
+    res.json({ ok: true });
   });
 
   // F5 + S7-lite: Published-URL & Background Alerts readiness check (strictly non-secret)
   app.get('/api/deployment-check', async (_req, res) => {
+    const { allowed: dcAllowed, remaining: dcRemaining } = rateLimit(clientIp(_req), 30, 60_000);
+    if (!dcAllowed) {
+      res.status(429).json({ error: 'Too many requests. Try again later.' });
+      return;
+    }
+    res.setHeader('RateLimit-Remaining', String(dcRemaining));
     const ownerUid =
       ALLOWED_USER_UID ||
       (process.env.ALLOWED_USER_UID || '').trim() ||
@@ -535,7 +586,18 @@ async function startServer() {
     }
 
     res.setHeader('Cache-Control', 'no-store');
-    res.json(buildDeploymentCheckPayload(process.env, { ok: firestoreOk }, new Date(), bgProbe));
+    const full = buildDeploymentCheckPayload(process.env, { ok: firestoreOk }, new Date(), bgProbe);
+    // Strip internal fields from the public response: auth mode, error strings,
+    // subscription counts. The unit-tested builder keeps them; the HTTP surface redacts.
+    const {
+      firestoreAuthMode,
+      firestoreAuthSummary,
+      firestoreAuthError,
+      lastError,
+      activeSubscriptionCount,
+      ...publicBackgroundAlerts
+    } = full.backgroundAlerts;
+    res.json({ ...full, backgroundAlerts: publicBackgroundAlerts });
   });
 
   // Personal AI quota & Shortcut secret status (requires owner Firebase ID token)
@@ -907,7 +969,7 @@ async function startServer() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Voice task extraction failed';
       console.error('[/api/ai/voice-task]', msg);
-      res.status(500).json({ error: msg });
+      res.status(500).json({ error: 'Voice task extraction failed.' });
     }
   });
 
@@ -1035,7 +1097,7 @@ async function startServer() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Voice command routing failed';
       console.error('[/api/ai/voice-command]', msg);
-      res.status(500).json({ error: msg });
+      res.status(500).json({ error: 'Voice command routing failed.' });
     }
   });
 
@@ -1081,6 +1143,10 @@ async function startServer() {
       }
       if (typeof text === 'string' && text.length > 6000) {
         res.status(400).json({ error: 'Input text exceeds 6000 character cap.' });
+        return;
+      }
+      if (typeof imageBase64 === 'string' && imageBase64.length > 10 * 1024 * 1024) {
+        res.status(400).json({ error: 'Image payload too large. Keep screenshots under ~10MB.' });
         return;
       }
 
@@ -1206,7 +1272,7 @@ async function startServer() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Extraction failed';
       console.error('[/api/ai/extract]', msg);
-      res.status(500).json({ error: msg });
+      res.status(500).json({ error: 'Extraction failed.' });
     }
   });
 
