@@ -1025,17 +1025,27 @@ async function startServer() {
           res.status(400).json({ error: 'Audio clip too large. Keep commands under 90 seconds.' });
           return;
         }
+        let cleanMime: string | null = null;
         try {
-          const { parts, cleanMime } = buildVoiceTaskMultimodalParts({
+          const { parts, cleanMime: resolvedMime } = buildVoiceTaskMultimodalParts({
             prompt: 'Transcribe this student voice command accurately into plain text. Output only the transcription.',
             audioBase64,
             mimeType: typeof mimeType === 'string' ? mimeType : null,
           });
+          cleanMime = resolvedMime;
           if (!cleanMime) throw new Error('Unsupported audio format.');
           const tr = await transcribeWithFallback({ contents: { parts } });
           cleanUtterance = sanitizePlainText((tr.text ?? '').trim(), 800);
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : 'Could not transcribe voice command.';
+          // PR 4.3: WAV fallback — if the model rejects the container, retry as WAV.
+          if (cleanMime && cleanMime !== 'audio/wav' && isLikelyAudioFormatRejection(msg)) {
+            res.status(422).json({
+              error: `Audio format (${cleanMime}) rejected; retry as WAV.`,
+              retryWithWav: true,
+            });
+            return;
+          }
           res.status(422).json({ error: `Voice command transcription failed: ${msg}` });
           return;
         }
@@ -1063,9 +1073,15 @@ async function startServer() {
           utterance: cleanUtterance,
           activeScreen: String(activeScreen || 'today'),
           entities: {
-            courseCodes: Array.isArray(courseCodes) ? courseCodes.slice(0, 20).map(String) : [],
-            friendNames: Array.isArray(friendNames) ? friendNames.slice(0, 30).map(String) : [],
-            habitNames: Array.isArray(habitNames) ? habitNames.slice(0, 20).map(String) : [],
+            courseCodes: Array.isArray(courseCodes)
+              ? courseCodes.slice(0, 20).map((c) => sanitizePlainText(String(c), 40)).filter(Boolean)
+              : [],
+            friendNames: Array.isArray(friendNames)
+              ? friendNames.slice(0, 30).map((f) => sanitizePlainText(String(f), 40)).filter(Boolean)
+              : [],
+            habitNames: Array.isArray(habitNames)
+              ? habitNames.slice(0, 20).map((h) => sanitizePlainText(String(h), 40)).filter(Boolean)
+              : [],
           },
         },
         async (declarations) => {
