@@ -446,7 +446,9 @@ async function startServer() {
       const setCookies = upstream.headers.getSetCookie?.() ?? [];
       for (const cookie of setCookies) res.append('Set-Cookie', cookie);
       res.send(buf);
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[firebase-auth-proxy] upstream error:', msg);
       res.status(502).type('text/plain').send('Firebase auth proxy unreachable.');
     }
   });
