@@ -490,11 +490,15 @@ async function startServer() {
       pushesSentToday?: number;
       dailyPushCap?: number;
       activeSubscriptionCount?: number;
+      internalTickFailureCount?: number;
+      internalTickLastFailureAt?: string | null;
     } = {
       alertStoreReachable: authDiag.reachable,
       firestoreAuthMode: authDiag.authMode,
       firestoreAuthSummary: authDiag.summary,
       firestoreAuthError: authDiag.error,
+      internalTickFailureCount: alertTickFailureCount,
+      internalTickLastFailureAt: alertTickLastFailureAt,
     };
 
     if (authDiag.reachable) {
@@ -515,6 +519,8 @@ async function startServer() {
           dailyPushCap:
             alertState?.prefs?.dailyPushCap ?? DEFAULT_BACKGROUND_ALERT_PREFS.dailyPushCap,
           activeSubscriptionCount: subsDoc?.subscriptions?.length ?? 0,
+          internalTickFailureCount: alertTickFailureCount,
+          internalTickLastFailureAt: alertTickLastFailureAt,
         };
       } catch (err) {
         bgProbe = {
@@ -2583,6 +2589,8 @@ export class ErrorOverlay extends HTMLElement {}
   // cron endpoint uses, so reminders fire even without an external cron caller.
   // Still gated by BACKGROUND_ALERTS=on and only runs while the process is alive
   // (Render keeps it warm via the /api/ping keep-alive).
+  let alertTickFailureCount = 0;
+  let alertTickLastFailureAt: string | null = null;
   const runInternalAlertTick = async () => {
     if (!isBackgroundAlertsEnvOn()) return;
     try {
@@ -2594,8 +2602,11 @@ export class ErrorOverlay extends HTMLElement {}
         store: serverDocStore,
         pushSender: isVapidConfigured(process.env) ? createWebPushSender(process.env) : undefined,
       });
-    } catch {
-      // Tick failures must never take down the server; next interval retries.
+    } catch (err) {
+      alertTickFailureCount += 1;
+      alertTickLastFailureAt = new Date().toISOString();
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[background-alert-tick] failure:', msg);
     }
   };
   const alertTickTimer = setInterval(runInternalAlertTick, 30 * 60 * 1000);
