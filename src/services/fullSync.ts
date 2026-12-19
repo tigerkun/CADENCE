@@ -560,7 +560,17 @@ async function runGmailSync(
       });
       return { cursor: cursors[key], result: { mode: 'incremental', ...stats, capped: false }, capped: false };
     }
-    // Expired → fall through to backfill below.
+    // Expired → apply pending deletes before backfill so deletions aren't lost.
+    if (expired && pendingDeletes.length > 0) {
+      const uniqDeletes = [...new Set(pendingDeletes)];
+      for (let i = 0; i < uniqDeletes.length; i += META_CONCURRENCY) {
+        const chunk = uniqDeletes.slice(i, i + META_CONCURRENCY);
+        await store.markMailRemoved(params.ownerId, chunk, nowIso);
+        fsUsage.writes += chunk.length;
+      }
+      stats.deleted += uniqDeletes.length;
+    }
+    // Fall through to backfill below.
   }
 
   // Backfill (fresh or expired history): resumable messages.list walk.
