@@ -35,9 +35,23 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
 
   const [mode, setMode] = useState<'search' | 'quick_add'>('search');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [quickText, setQuickText] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const queryTimer = useRef<number | null>(null);
+
+  // PR 5.7: 300ms search debounce so keystrokes don't re-run global search on every char.
+  useEffect(() => {
+    if (queryTimer.current) window.clearTimeout(queryTimer.current);
+    queryTimer.current = window.setTimeout(() => {
+      setDebouncedQuery(query);
+      queryTimer.current = null;
+    }, 300);
+    return () => {
+      if (queryTimer.current) window.clearTimeout(queryTimer.current);
+    };
+  }, [query]);
 
   useEffect(() => {
     if (!open) return;
@@ -47,7 +61,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
 
   const searchResults = useMemo(
     () =>
-      runGlobalSearch(query, {
+      runGlobalSearch(debouncedQuery, {
         courses,
         tasks,
         academicEvents,
@@ -84,7 +98,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
   const ownerId = user?.uid ?? profile.ownerId ?? 'local';
 
   const handleOpenResult = async (res: (typeof searchResults)[number]) => {
-    const cleaned = query.trim();
+    const cleaned = debouncedQuery.trim();
     if (cleaned) {
       await updateUiPrefs({
         recentSearches: pushRecentSearch(uiPrefs.recentSearches, cleaned),
