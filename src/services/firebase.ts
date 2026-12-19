@@ -301,44 +301,39 @@ export const completeRedirectSignIn = async (): Promise<RedirectSignInCompletion
   return { ...outcome, user: result.user };
 };
 
-const GOOGLE_TOKEN_PROACTIVE_REFRESH_MS = 5 * 60 * 1000; // 5 min before expiry
+export interface GoogleTokenStatus {
+  /** Whether a Google OAuth access token is available and fresh (not expired). */
+  hasValidToken: boolean;
+  /** If expired: the token exists but is past TTL. UI should prompt re-auth. */
+  isExpired: boolean;
+  /** If true, no token exists in memory or storage. */
+  isMissing: boolean;
+}
 
-let refreshPromise: Promise<string | null> | null = null;
-
-async function attemptTokenRefresh(): Promise<string | null> {
-  const user = auth.currentUser;
-  if (!user) return null;
-  if (refreshPromise) return refreshPromise;
-  refreshPromise = (async () => {
-    try {
-      const u = auth.currentUser;
-      if (!u) return null;
-      // Force-refresh Firebase ID token; this may trigger Google token refresh
-      await u.getIdToken(true);
-      // After refresh, check if we have a new Google access token
-      const stored = readStoredGoogleToken();
-      if (stored?.token) {
-        cachedAccessToken = stored.token;
-        cachedTokenStoredAtMs = stored.storedAtMs;
-        return stored.token;
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      refreshPromise = null;
+/** Check Google OAuth access token status without returning the token itself.
+ *  Use this to surface "Google session expired — tap to reconnect" before sync fails. */
+export function getGoogleTokenStatus(): GoogleTokenStatus {
+  if (cachedAccessToken) {
+    const age = Date.now() - cachedTokenStoredAtMs;
+    if (age >= GOOGLE_TOKEN_TTL_CHECK_MS) {
+      return { hasValidToken: false, isExpired: true, isMissing: false };
     }
-  })();
-  return refreshPromise;
+    return { hasValidToken: true, isExpired: false, isMissing: false };
+  }
+  const stored = readStoredGoogleToken();
+  if (stored) {
+    const age = Date.now() - stored.storedAtMs;
+    if (age >= GOOGLE_TOKEN_TTL_CHECK_MS) {
+      return { hasValidToken: false, isExpired: true, isMissing: false };
+    }
+    return { hasValidToken: true, isExpired: false, isMissing: false };
+  }
+  return { hasValidToken: false, isExpired: false, isMissing: true };
 }
 
 export const getAccessToken = (): string | null => {
   if (cachedAccessToken) {
     const age = Date.now() - cachedTokenStoredAtMs;
-    // Proactive refresh window: if within 5 min of expiry, kick off async refresh
-    if (age >= GOOGLE_TOKEN_TTL_CHECK_MS - GOOGLE_TOKEN_PROACTIVE_REFRESH_MS && age < GOOGLE_TOKEN_TTL_CHECK_MS) {
-      void attemptTokenRefresh(); // fire-and-forget; current call still returns cached
-    }
     // Drop the in-memory copy once it is past the conservative TTL
     if (age >= GOOGLE_TOKEN_TTL_CHECK_MS) {
       cachedAccessToken = null;
@@ -348,10 +343,6 @@ export const getAccessToken = (): string | null => {
     return cachedAccessToken;
   }
   return restorePersistedToken();
-};
-
-export const forceRefreshGoogleAccessToken = async (): Promise<string | null> => {
-  return attemptTokenRefresh();
 };
 
 export const clearAccessToken = (): void => {

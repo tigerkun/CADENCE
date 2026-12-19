@@ -621,6 +621,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [tokenExpiredNotice, setTokenExpiredNotice] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const tokenCheckIntervalRef = useRef<number | null>(null);
 
   const [profile, setProfile] = useState<UserProfile>(initial.profile);
   const [academicTerm, setAcademicTerm] = useState<AcademicTerm>(initial.academicTerm);
@@ -1070,6 +1071,21 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             setHasGoogleToken(Boolean(token));
             setTokenExpiredNotice(false);
           });
+          // Proactive token status check: surface "expired" state before sync tries
+          const checkTokenStatus = () => {
+            const status = fb.getGoogleTokenStatus();
+            setHasGoogleToken(status.hasValidToken);
+            if (status.isExpired && user) {
+              setTokenExpiredNotice(true);
+            }
+          };
+          checkTokenStatus();
+          // Re-check periodically while app is visible
+          tokenCheckIntervalRef.current = window.setInterval(() => {
+            if (typeof document !== 'undefined' && !document.hidden) {
+              checkTokenStatus();
+            }
+          }, 60_000);
         })
         .catch(() => {
           // Offline / restricted environment — continue with local-first snapshot
@@ -1091,6 +1107,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       active = false;
       if (idleHandle !== null && win?.cancelIdleCallback) win.cancelIdleCallback(idleHandle);
       if (timerHandle !== null && typeof window !== 'undefined') window.clearTimeout(timerHandle);
+      if (tokenCheckIntervalRef.current) window.clearInterval(tokenCheckIntervalRef.current);
       unsubAuth?.();
     };
   }, []);
