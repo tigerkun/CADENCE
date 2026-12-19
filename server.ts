@@ -2616,9 +2616,29 @@ export class ErrorOverlay extends HTMLElement {}
   const alertTickBootTimer = setTimeout(runInternalAlertTick, 60 * 1000);
   alertTickBootTimer.unref?.();
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Cadence server listening on http://0.0.0.0:${PORT}`);
   });
+
+  let isShuttingDown = false;
+  async function gracefulShutdown(signal: string) {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`[shutdown] ${signal} received, starting graceful shutdown...`);
+    clearInterval(alertTickTimer);
+    clearTimeout(alertTickBootTimer);
+    server.close(() => {
+      console.log('[shutdown] HTTP server closed');
+      process.exit(0);
+    });
+    // Force exit after 10s if connections don't drain
+    setTimeout(() => {
+      console.error('[shutdown] Force exit after timeout');
+      process.exit(1);
+    }, 10_000);
+  }
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 startServer();
