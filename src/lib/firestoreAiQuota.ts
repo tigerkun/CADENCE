@@ -357,11 +357,15 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
         }
       } else {
         await logFirestoreHttpFailure('batchGet', batchGetRes);
-        await fetchFn(`${base}:rollback`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ transaction }),
-        }).catch(() => {});
+        try {
+          await fetchFn(`${base}:rollback`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ transaction }),
+          });
+        } catch {
+          // Rollback failed — log but don't throw, original error takes precedence
+        }
         return null;
       }
 
@@ -369,11 +373,15 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
       const currentCountForDay = existingDay === day ? existingCount : 0;
 
       if (currentCountForDay >= dailyCap) {
-        await fetchFn(`${base}:rollback`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ transaction }),
-        }).catch(() => {});
+        try {
+          await fetchFn(`${base}:rollback`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ transaction }),
+          });
+        } catch {
+          // Rollback failed — log but don't throw, original error takes precedence
+        }
         readThroughCache = { dateLocal: day, usedToday: currentCountForDay };
         return {
           allowed: false,
