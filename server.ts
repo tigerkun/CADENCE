@@ -2611,10 +2611,23 @@ export class ErrorOverlay extends HTMLElement {}
       console.error('[background-alert-tick] failure:', msg);
     }
   };
-  const alertTickTimer = setInterval(runInternalAlertTick, 30 * 60 * 1000);
-  alertTickTimer.unref?.();
-  const alertTickBootTimer = setTimeout(runInternalAlertTick, 60 * 1000);
-  alertTickBootTimer.unref?.();
+
+  let alertTickTimeout: ReturnType<typeof setTimeout> | null = null;
+  let alertTickBootTimeout: ReturnType<typeof setTimeout> | null = null;
+  function scheduleNextAlertTick() {
+    alertTickTimeout = setTimeout(() => {
+      runInternalAlertTick().finally(() => {
+        if (!isShuttingDown) scheduleNextAlertTick();
+      });
+    }, 30 * 60 * 1000);
+    alertTickTimeout.unref?.();
+  }
+  alertTickBootTimeout = setTimeout(() => {
+    runInternalAlertTick().finally(() => {
+      if (!isShuttingDown) scheduleNextAlertTick();
+    });
+  }, 60 * 1000);
+  alertTickBootTimeout.unref?.();
 
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Cadence server listening on http://0.0.0.0:${PORT}`);
@@ -2625,8 +2638,8 @@ export class ErrorOverlay extends HTMLElement {}
     if (isShuttingDown) return;
     isShuttingDown = true;
     console.log(`[shutdown] ${signal} received, starting graceful shutdown...`);
-    clearInterval(alertTickTimer);
-    clearTimeout(alertTickBootTimer);
+    if (alertTickTimeout) clearTimeout(alertTickTimeout);
+    if (alertTickBootTimeout) clearTimeout(alertTickBootTimeout);
     server.close(() => {
       console.log('[shutdown] HTTP server closed');
       process.exit(0);
