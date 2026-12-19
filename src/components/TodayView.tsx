@@ -516,9 +516,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
     syncStatus.gmail.state === 'syncing';
 
   const dateHeadline = useMemo(() => {
-    const dt = dayOffset === 0 ? now : new Date(now.getTime() + 86400 * 1000);
+    const tz = profile.timeZone;
+    const todayLocal = getLocalDateParts(now, tz).dateLocal;
+    const targetLocal = dayOffset === 0 ? todayLocal : addDaysToLocalDate(todayLocal, dayOffset);
+    const dt = new Date(`${targetLocal}T12:00:00`);
     return new Intl.DateTimeFormat('en-IN', {
-      timeZone: profile.timeZone,
+      timeZone: tz,
       weekday: 'long',
       day: 'numeric',
       month: 'long',
