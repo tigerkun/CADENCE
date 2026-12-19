@@ -1075,7 +1075,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           const checkTokenStatus = () => {
             const status = fb.getGoogleTokenStatus();
             setHasGoogleToken(status.hasValidToken);
-            if (status.isExpired && user) {
+            if (status.isExpired) {
               setTokenExpiredNotice(true);
             }
           };
