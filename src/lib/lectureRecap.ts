@@ -26,8 +26,8 @@ export function validateLectureAudioDuration(durationSeconds: number): {
   ok: boolean;
   error?: string;
 } {
-  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-    return { ok: false, error: 'Recording duration must be greater than 0 seconds.' };
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 1) {
+    return { ok: false, error: 'Recording duration must be at least 1 second.' };
   }
   if (durationSeconds > MAX_LECTURE_AUDIO_SECONDS) {
     return {
