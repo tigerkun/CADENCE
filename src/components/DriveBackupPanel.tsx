@@ -265,6 +265,7 @@ export default function DriveBackupPanel() {
           type="file"
           accept="application/json,.json"
           data-testid="drive-local-restore-input"
+          aria-label="Local backup JSON file"
           onChange={handleLocalFileChange}
           className="hidden"
         />

@@ -919,6 +919,11 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   {isRecording && (
                     <div className="w-full max-w-xs h-2 rounded-full bg-[#E4E7EF] dark:bg-[#262B38] overflow-hidden">
                       <div
+                        role="progressbar"
+                        aria-valuenow={Math.round(audioLevel)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label="Audio input level"
                         className="cadence-bar-fill h-full bg-[#2563EB] dark:bg-[#3B82F6] transition-all duration-75"
                         style={{ width: `${Math.max(8, audioLevel)}%` }}
                       />
@@ -926,13 +931,13 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
                   )}
 
                   {!isOnline && (
-                    <p className="text-xs text-[#B45309] dark:text-[#FBBF24]">
+                    <p className="text-xs text-[#B45309] dark:text-[#FBBF24]" aria-live="polite">
                       Offline: recording saves locally in IndexedDB and extracts when you reconnect.
                     </p>
                   )}
 
                   {pendingQueueCount > 0 && (
-                    <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                    <p className="text-xs text-[#4B5563] dark:text-[#94A3B8]" aria-live="polite">
                       {pendingQueueCount} offline voice recording{pendingQueueCount > 1 ? 's' : ''} queued in Tasks.
                     </p>
                   )}
