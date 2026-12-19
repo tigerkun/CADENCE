@@ -305,8 +305,7 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
   async function runFirestoreAtomicConsume(
     uid: string,
     bearerToken: string,
-    day: string,
-    nowIso: string
+    nowMs: number
   ): Promise<PersistentDailyAiCapCheck | null> {
     const base = dbDocumentsBase();
     const docName = docRelativePath(uid);
@@ -315,7 +314,12 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
       Authorization: `Bearer ${bearerToken}`,
     };
 
-    // Retry up to 3 times on Firestore transaction contention (409 ABORTED)
+    const day = getLocalDateKey(nowMs, timeZone);
+    const nowIso = new Date(nowMs).toISOString();
+
+    // Retry up to 3 times on Firestore transaction contention (409 ABORTED).
+    // nowMs is captured fresh at each consume() entry point; retries reuse it
+    // so a single request stays in one day bucket deterministically.
     for (let attempt = 0; attempt < 3; attempt++) {
       const beginRes = await fetchFn(`${base}:beginTransaction`, {
         method: 'POST',
@@ -474,7 +478,7 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
       for (const token of primary) {
         tried.add(token);
         try {
-          const fsResult = await runFirestoreAtomicConsume(uid, token, day, nowIso);
+          const fsResult = await runFirestoreAtomicConsume(uid, token, nowMs);
           if (fsResult) return fsResult;
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -487,7 +491,7 @@ export function createPersistentDailyAiQuota(config: PersistentDailyAiQuotaConfi
         if (adcToken && !tried.has(adcToken)) {
           tried.add(adcToken);
           try {
-            const fsResult = await runFirestoreAtomicConsume(uid, adcToken, day, nowIso);
+            const fsResult = await runFirestoreAtomicConsume(uid, adcToken, nowMs);
             if (fsResult) return fsResult;
           } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : String(err);
