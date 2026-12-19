@@ -256,7 +256,7 @@ export const MailSyncPanel: React.FC = () => {
             </div>
             <div className="h-1.5 rounded-full bg-[#E4E7EF] dark:bg-[#262B38] overflow-hidden">
               <div
-                className="h-full bg-[#2563EB] transition-all"
+                className="h-full cadence-accent-bg transition-all"
                 style={{
                   width: gmailStats?.gmailEstimate
                     ? `${Math.min(100, Math.round((boundedSyncProgress.processed / gmailStats.gmailEstimate) * 100))}%`
