@@ -106,7 +106,7 @@ export async function writeSyncState(
       stripUndefinedDeep(doc) as SyncStateDoc
     );
   } catch (err) {
-    fb.handleFirestoreError(err, fb.OperationType.WRITE, `${uid}/${SYNC_STATE_COLLECTION}/${SYNC_STATE_DOC_ID}`, true);
+    fb.handleFirestoreError(err, fb.OperationType.WRITE, `${uid}/${SYNC_STATE_COLLECTION}/${SYNC_STATE_DOC_ID}`, false);
   }
 }
 
