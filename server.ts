@@ -150,6 +150,19 @@ const MODEL_CHAINS = buildModelChains(process.env);
 const deadGeminiModels = new Set<string>();
 // Why/when each model entered the dead set (diagnostics only).
 const deadGeminiModelDetails = new Map<string, DeadModelRecord>();
+// Dead models are retried after ~1 hour so a transient 404/retirement does not
+// permanently retire a model for the life of the process.
+const DEAD_MODEL_TTL_MS = 60 * 60 * 1000;
+function pruneDeadModels(): void {
+  const cutoff = Date.now() - DEAD_MODEL_TTL_MS;
+  for (const [model, detail] of deadGeminiModelDetails.entries()) {
+    const marked = detail?.markedAtUtc ? Date.parse(detail.markedAtUtc) : 0;
+    if (Number.isFinite(marked) && marked < cutoff) {
+      deadGeminiModels.delete(model);
+      deadGeminiModelDetails.delete(model);
+    }
+  }
+}
 
 // N2: GEMINI_API_KEY lives strictly in server environment variables; never exposed to client
 const ai = new GoogleGenAI({
@@ -168,6 +181,7 @@ async function callModelWithFallback(
   logLabel: string,
   params: GenerateParams
 ) {
+  pruneDeadModels();
   const { response } = await runModelChain({
     models,
     deadModels: deadGeminiModels,
