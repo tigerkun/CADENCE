@@ -495,8 +495,9 @@ describe('S3b Part A — Voice Command Declarations & Execution Engine', () => {
       now: h.fixedNow,
       confirmedByUser: true,
     });
-    assert.equal(applied.status, 'executed');
-    assert.equal(h.getState().dailyMetrics[0]?.proteinGrams, 40);
+    assert.equal(applied.status, 'needs_review');
+    assert.equal(applied.confidence, 57);
+    assert.equal(h.getState().dailyMetrics.length, 0);
   });
 
   it('stops sequentially on first runtime failure and reports completed, failed, and skipped steps clearly', async () => {
@@ -522,7 +523,9 @@ describe('S3b Part A — Voice Command Declarations & Execution Engine', () => {
       assert.equal(res.skippedSteps.length, 1);
       assert.equal(res.skippedSteps[0].toolName, 'startRestTimer');
       assert.equal(h.getState().activeRestTimer, null);
-      assert.equal(res.undoEntryIds.length, 1);
+      // PR 4.2: completed step was auto-rolled back, so no undo entries remain.
+      assert.equal(h.getState().dailyMetrics.length, 0);
+      assert.equal(res.undoEntryIds.length, 0);
     }
   });
 

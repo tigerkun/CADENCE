@@ -154,6 +154,7 @@ export type VoiceExecutionResult =
       status: 'needs_review';
       transcript: string;
       reason: string;
+      confidence: number;
       pendingActions: VoicePendingActionPreview[];
       plan: VoiceCommandPlan;
     }
@@ -166,12 +167,14 @@ export type VoiceExecutionResult =
       skippedSteps: Array<{ callIndex: number; callId: string; toolName: string }>;
       answerCards: VoiceAnswerCard[];
       undoEntryIds: string[];
+      rollbackErrors?: string[];
     }
   | {
       status: 'rejected';
       transcript: string;
       error: string;
       failedStep?: VoiceFailedStep;
+      rollbackErrors?: string[];
     };
 
 export interface VoiceExecuteOptions {
@@ -1945,42 +1948,62 @@ export async function executeVoiceCommandPlan(
     (c): c is Extract<PreparedCall, { kind: 'action' }> => c.kind === 'action'
   );
 
-  // Phase 2: Confirmation & Low-Confidence Gates (skipped only after explicit user tap)
+  const hasConfirmAction = actionCalls.some((a) => a.policy === 'confirm');
+  const totalAffectedItems = actionCalls.reduce((sum, a) => sum + a.affectedItemCount, 0);
+  const isBulkOverLimit = totalAffectedItems > BULK_CONFIRM_THRESHOLD;
+  const hasOverwriteDiffs = actionCalls.some((a) => a.overwriteDiffs.length > 0);
+
+  // Phase 2: Confirmation & Low-Confidence Gates.
+  // Pending previews are built once -- needed by both the review and confirmation screens.
+  const pendingActions: VoicePendingActionPreview[] = actionCalls.map((a) => ({
+    callIndex: a.callIndex,
+    callId: a.callId,
+    toolName: a.toolName,
+    actionName: a.actionName,
+    policy: a.policy,
+    summary: a.summary,
+    preparedInput: a.preparedInput,
+    editableArgs: a.editableArgs,
+    confidence: a.confidence,
+    affectedItemCount: a.affectedItemCount,
+    ...(a.overwriteDiffs.length > 0 ? { overwriteDiffs: a.overwriteDiffs } : {}),
+    ...(a.policy === 'confirm'
+      ? { confirmationKind: 'destructive' as const }
+      : a.overwriteDiffs.length > 0
+        ? { confirmationKind: 'overwrite' as const }
+        : isBulkOverLimit
+          ? { confirmationKind: 'bulk' as const }
+          : {}),
+  }));
+
+  // Low-confidence review is ALWAYS enforced: confirmedByUser cannot bypass it.
+  const overallLow =
+    typeof plan.overallConfidence === 'number' && plan.overallConfidence < LOW_CONFIDENCE_THRESHOLD;
+  const anyCallLow = actionCalls.some((a) => a.confidence < LOW_CONFIDENCE_THRESHOLD);
+  if (overallLow || anyCallLow) {
+    const reviewConfidence = typeof plan.overallConfidence === 'number'
+      ? plan.overallConfidence
+      : Math.min(...actionCalls.map((a) => a.confidence));
+    return {
+      status: 'needs_review',
+      transcript,
+      reason: 'Low confidence match -- review or edit details before applying.',
+      confidence: Math.round(reviewConfidence * 100),
+      pendingActions,
+      plan,
+    };
+  }
+
+  // Confirmation gate -- skipped only after explicit user tap (confirmedByUser).
   if (!options.confirmedByUser && actionCalls.length > 0) {
-    const hasConfirmAction = actionCalls.some((a) => a.policy === 'confirm');
-    const totalAffectedItems = actionCalls.reduce((sum, a) => sum + a.affectedItemCount, 0);
-    const isBulkOverLimit = totalAffectedItems > BULK_CONFIRM_THRESHOLD;
-    const hasOverwriteDiffs = actionCalls.some((a) => a.overwriteDiffs.length > 0);
-
-    const pendingActions: VoicePendingActionPreview[] = actionCalls.map((a) => ({
-      callIndex: a.callIndex,
-      callId: a.callId,
-      toolName: a.toolName,
-      actionName: a.actionName,
-      policy: a.policy,
-      summary: a.summary,
-      preparedInput: a.preparedInput,
-      editableArgs: a.editableArgs,
-      confidence: a.confidence,
-      affectedItemCount: a.affectedItemCount,
-      ...(a.overwriteDiffs.length > 0 ? { overwriteDiffs: a.overwriteDiffs } : {}),
-      ...(a.policy === 'confirm'
-        ? { confirmationKind: 'destructive' as const }
-        : a.overwriteDiffs.length > 0
-          ? { confirmationKind: 'overwrite' as const }
-          : isBulkOverLimit
-            ? { confirmationKind: 'bulk' as const }
-            : {}),
-    }));
-
     if (hasConfirmAction || isBulkOverLimit || hasOverwriteDiffs) {
       const firstOverwrite = actionCalls.find((a) => a.overwriteDiffs.length > 0);
       const diffPreview = firstOverwrite
         ? firstOverwrite.overwriteDiffs
             .slice(0, 2)
             .map((d) => `${d.label}: ${d.oldValue} -> ${d.newValue}`)
-            .join('; ')
-        : '';
+            .join("; ")
+        : "";
       const reason = hasConfirmAction
         ? 'This command deletes data and needs your confirmation.'
         : hasOverwriteDiffs
@@ -1990,19 +2013,6 @@ export async function executeVoiceCommandPlan(
         status: 'needs_confirmation',
         transcript,
         reason,
-        pendingActions,
-        plan,
-      };
-    }
-
-    const overallLow =
-      typeof plan.overallConfidence === 'number' && plan.overallConfidence < LOW_CONFIDENCE_THRESHOLD;
-    const anyCallLow = actionCalls.some((a) => a.confidence < LOW_CONFIDENCE_THRESHOLD);
-    if (overallLow || anyCallLow) {
-      return {
-        status: 'needs_review',
-        transcript,
-        reason: 'Low confidence match — review or edit details before applying.',
         pendingActions,
         plan,
       };
@@ -2059,6 +2069,19 @@ export async function executeVoiceCommandPlan(
         toolName: step.toolName,
         error: dispatchResult.error,
       };
+      // PR 4.2: auto-rollback completed steps on partial failure (LIFO).
+      const rollbackErrors: string[] = [];
+      for (let j = completedSteps.length - 1; j >= 0; j--) {
+        const undoId = completedSteps[j].undoEntryId;
+        if (!undoId) continue;
+        try {
+          await deps.dispatcher.undoById(undoId);
+        } catch (err) {
+          rollbackErrors.push(
+            `rollback failed for ${completedSteps[j].actionName}: ${err instanceof Error ? err.message : String(err)}`
+          );
+        }
+      }
       if (completedSteps.length > 0) {
         return {
           status: 'partial',
@@ -2068,7 +2091,8 @@ export async function executeVoiceCommandPlan(
           failedStep,
           skippedSteps,
           answerCards,
-          undoEntryIds,
+          undoEntryIds: [],
+          ...(rollbackErrors.length > 0 ? { rollbackErrors } : {}),
         };
       }
       return {
@@ -2076,6 +2100,7 @@ export async function executeVoiceCommandPlan(
         transcript,
         error: dispatchResult.error,
         failedStep,
+        ...(rollbackErrors.length > 0 ? { rollbackErrors } : {}),
       };
     }
 
