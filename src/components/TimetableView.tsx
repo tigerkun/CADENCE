@@ -903,9 +903,6 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           </span>
                         </div>
                         <div className="text-[11px] text-[var(--cadence-ink-soft)] line-clamp-2 leading-tight">
-                          {course.name}
-                        </div>
-                        <div className="font-mono text-[10px] tabular-nums text-[var(--cadence-ink-soft)]">
                           {formatTimeWithPref(block.startLocal, uiPrefs.timeFormat)}–{formatTimeWithPref(block.endLocal, uiPrefs.timeFormat)}
                         </div>
                         {course.location && (

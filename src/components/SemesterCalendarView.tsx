@@ -693,7 +693,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                   key={cell.dateLocal}
                   type="button"
                   onClick={() => setSelectedDateLocal(cell.dateLocal)}
-                  className={`min-h-[76px] sm:min-h-[112px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
+                  className={`min-h-[76px] sm:min-h-[112px] p-1.5 sm:p-2 text-left flex flex-col justify-between transition-colors hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] focus-visible:outline-2 focus-visible:outline-[var(--cadence-accent-text)] ${
                     !cell.inCurrentMonth
                       ? 'bg-[#F6F7FA]/55 dark:bg-[#0D0F14]/55 text-[#9CA3AF] dark:text-[#475569]'
                       : holidays.length > 0
@@ -712,7 +712,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                       <span
                         className={`font-mono tabular-nums text-xs sm:text-sm font-semibold leading-none ${
                           isToday
-                            ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#2563EB] text-white'
+                            ? 'inline-flex items-center justify-center w-6 h-6 rounded-full cadence-accent-bg text-[var(--cadence-accent-fg)]'
                             : !inTerm
                             ? 'text-[#6B7280] dark:text-[#94A3B8]'
                             : 'text-[#111827] dark:text-[#F1F5F9]'
@@ -725,7 +725,7 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                         {override && (
                           <span
                             title={override.label}
-                            className="text-[10px] font-mono font-semibold text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-0.5"
+                            className="text-[10px] font-mono font-semibold text-[var(--cadence-accent-text)] inline-flex items-center gap-0.5"
                           >
                             <Repeat className="w-2.5 h-2.5" />
                             <span className="hidden sm:inline">{DAY_ABBR[override.followsDayOfWeek]}</span>
@@ -749,20 +749,18 @@ export const SemesterCalendarView: React.FC<SemesterCalendarViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Desktop/tablet crisp unboxed event rows */}
-                    <div className="hidden sm:block space-y-0.5">
-                      {visibleLines.map((ln) => (
-                        <div
-                          key={ln.id}
-                          className={`text-[11px] leading-tight truncate ${ln.tone}`}
-                        >
-                          {ln.text}
-                        </div>
-                      ))}
-                      {overflowCount > 0 && (
-                        <div className="text-[10px] font-mono tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
-                          +{overflowCount} more
-                        </div>
+                    {/* Desktop/tablet: workload dot + total count, detail on tap */}
+                    <div className="hidden sm:block flex items-center justify-end gap-1 pt-0.5">
+                      {workload.band !== 'none' && (
+                        <span
+                          className={`w-2 h-2 rounded-full ${intensityBarColor(workload.band)}`}
+                          title={`${workload.totalIntensity} item${workload.totalIntensity === 1 ? '' : 's'} today`}
+                        />
+                      )}
+                      {workload.totalIntensity > 0 && (
+                        <span className="text-[10px] font-mono tabular-nums text-[var(--cadence-ink-soft)]">
+                          {workload.totalIntensity}
+                        </span>
                       )}
                     </div>
 
