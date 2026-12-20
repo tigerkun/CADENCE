@@ -47,7 +47,9 @@ export const auth = getAuth(app);
 
 // B4: Persistent Firebase Auth so both installed PWA and signed-in Safari tabs stay authenticated
 if (typeof window !== 'undefined') {
-  setPersistence(auth, browserLocalPersistence).catch(() => {});
+  setPersistence(auth, browserLocalPersistence).catch((err) => {
+    console.error('[cadence] Firebase Auth persistence setup failed; falling back to default persistence.', err);
+  });
 }
 
 export function resolveFirestoreConfig(config: {
@@ -334,10 +336,11 @@ export function getGoogleTokenStatus(): GoogleTokenStatus {
 export const getAccessToken = (): string | null => {
   if (cachedAccessToken) {
     const age = Date.now() - cachedTokenStoredAtMs;
-    // Drop the in-memory copy once it is past the conservative TTL
+    // Drop the stale in-memory copy once past the conservative TTL; do not destroy the
+    // stored copy so a silent refresh can replace it, and a later restore attempt can
+    // still read it while fresh.
     if (age >= GOOGLE_TOKEN_TTL_CHECK_MS) {
       cachedAccessToken = null;
-      clearStoredGoogleToken();
       return null;
     }
     return cachedAccessToken;
@@ -348,6 +351,29 @@ export const getAccessToken = (): string | null => {
 export const clearAccessToken = (): void => {
   cachedAccessToken = null;
   clearStoredGoogleToken();
+};
+
+/**
+ * Silently obtain a fresh Google Workspace access token when an existing Firebase
+ * session is present (prompt: 'none' — no UI unless the user has no Google session).
+ * Used to avoid forcing a full re-auth when only the Workspace access token has
+ * aged past its conservative TTL.
+ */
+export const refreshGoogleAccessTokenSilently = async (): Promise<string | null> => {
+  if (!auth.currentUser) return null;
+  try {
+    provider.setCustomParameters({ prompt: 'none' });
+    const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) {
+      cacheToken(credential.accessToken, Date.now(), result.user.email ?? undefined);
+      return credential.accessToken;
+    }
+    return null;
+  } catch {
+    // Silent refresh not available (user revoked, no session, popup blocked).
+    return null;
+  }
 };
 
 export const getFirebaseIdToken = async (): Promise<string | null> => {

@@ -1123,7 +1123,11 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (fb.isStandaloneDisplayMode()) setIsStandalonePwa(true);
           unsubAuth = fb.initAuth((authUser, token) => {
             setUser(authUser);
-            setHasGoogleToken(Boolean(token));
+            // A Firebase user means the user is signed in — stay that way until they
+            // log out, even if the Workspace access token has aged past its TTL
+            // (it is silently refreshed on the next sync). Do not force re-auth on
+            // every reload/tab restore.
+            setHasGoogleToken(Boolean(authUser));
             setTokenExpiredNotice(false);
           });
           // Proactive token status check: surface "expired" state before sync tries
@@ -1142,8 +1146,9 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             }
           }, 60_000);
         })
-        .catch(() => {
-          // Offline / restricted environment — continue with local-first snapshot
+        .catch((err) => {
+          // Offline / restricted environment — continue with local-first snapshot.
+          console.error('[cadence] Firebase runtime load failed; continuing local-first.', err);
         });
     };
 
@@ -1585,10 +1590,15 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const runBoundedSync = useCallback(async (opts?: { trigger?: 'auto' | 'manual' }) => {
     const trigger = opts?.trigger ?? 'manual';
-    const token = getLoadedAccessToken();
+    let token = getLoadedAccessToken();
+    if (!token && user) {
+      const { fb } = await loadFirebaseRuntime();
+      const refreshed = await fb.refreshGoogleAccessTokenSilently();
+      token = refreshed ?? getLoadedAccessToken();
+    }
     if (!token || !user) {
       // Visible state instead of a silent no-op: the panel shows Reconnect.
-      if (user && !token) setHasGoogleToken(false);
+      if (user && !token) setHasGoogleToken(true); // Firebase session still valid
       return;
     }
     const nowMs = Date.now();
@@ -1710,9 +1720,19 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Browser-direct Google Workspace Sync (S3, P4, P5, Phase A)
   const runWorkspaceSync = useCallback(
     async (opts?: { forceRefresh?: boolean; hiddenIdsOverride?: string[]; selectedIdsOverride?: string[] }) => {
-      const token = getLoadedAccessToken();
+      let token = getLoadedAccessToken();
+      if (!token && user) {
+        // Silent refresh: Workspace access token aged past its conservative TTL but the
+        // Firebase session is still valid — refresh without forcing a popup/re-auth.
+        const { fb } = await loadFirebaseRuntime();
+        const refreshed = await fb.refreshGoogleAccessTokenSilently();
+        token = refreshed ?? getLoadedAccessToken();
+      }
       if (!token) {
-        setHasGoogleToken(false);
+        // Keep the signed-in state when a Firebase session exists; only the Workspace
+        // access token is missing/expired. Surface a reconnect prompt (expired) vs a
+        // first-time sign-in (disconnected) accordingly.
+        setHasGoogleToken(Boolean(user));
         setTokenExpiredNotice(Boolean(user));
         const fallbackAuthState: SourceAuthState = user ? 'expired' : 'disconnected';
         setSyncStatus((prev) => ({
