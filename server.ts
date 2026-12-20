@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { GoogleGenAI, Type } from '@google/genai';
+import { OAuth2Client } from 'google-auth-library';
 import { z } from 'zod';
 import { CURATED_EXERCISES, EXERCISE_BY_ID } from './src/data/exercises';
 import {
@@ -116,6 +117,22 @@ const FIRESTORE_DATABASE_ID = FIREBASE_CONFIG_META.databaseId;
 const ALLOWED_USER_EMAIL = (process.env.ALLOWED_USER_EMAIL || 'tejasgaur94@gmail.com').trim().toLowerCase();
 const ALLOWED_USER_UID = (process.env.ALLOWED_USER_UID || '').trim();
 const SHORTCUT_SECRET = (process.env.SHORTCUT_SECRET || '').trim();
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const GOOGLE_CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+// Narrow set of Google Workspace scopes the app actually needs. Must match what the
+// /api/google/auth consent flow requests so the stored refresh token covers them.
+const GOOGLE_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.app.created',
+  'https://www.googleapis.com/auth/calendar.events.readonly',
+  'https://www.googleapis.com/auth/classroom.courses.readonly',
+  'https://www.googleapis.com/auth/classroom.coursework.me.readonly',
+  'https://www.googleapis.com/auth/classroom.student-submissions.me.readonly',
+  'https://www.googleapis.com/auth/classroom.announcements.readonly',
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/drive.file',
+];
+const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
+const GOOGLE_TOKENINFO_ENDPOINT = 'https://oauth2.googleapis.com/tokeninfo';
 const AI_DAILY_CALL_CAP = Math.max(1, Number(process.env.AI_DAILY_CALL_CAP || 150));
 
 const PERSONAL_AUTH_CONFIG: PersonalAuthConfig = {
@@ -871,6 +888,144 @@ async function startServer() {
     inbox.health = inbox.health.filter((h) => !ids.has(h.id));
     saveInbox(inbox);
     res.json({ ok: true });
+  });
+
+  // ---------------- Bug L: Google OAuth refresh-token server flow ----------------
+  // iOS Shortcuts /api/health and the in-app Google API calls use a short-lived
+  // access token (~1h) that Firebase does not refresh on its own. To keep
+  // Gmail/Classroom/Calendar sync alive after a fresh sign-in, the user completes
+  // a server-side OAuth flow (access_type=offline + prompt=consent) once via
+  // /api/google/auth, which stores a refresh token per Firebase UID. The client
+  // can then mint a fresh access token on demand via /api/google/access-token.
+  function publicOrigin(req: Request): string {
+    const proto = (req.headers['x-forwarded-proto'] as string) || (req.secure ? 'https' : 'http');
+    const host = (req.headers['x-forwarded-host'] as string) || req.hostname;
+    return `${proto}://${host}`;
+  }
+
+  async function exchangeRefreshToken(refreshToken: string): Promise<{ access_token: string; expires_in: number; scope?: string }> {
+    const res = await fetch(GOOGLE_TOKEN_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        refreshToken,
+      }).toString(),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`refresh token exchange failed (${res.status}): ${text}`);
+    }
+    const json = await res.json() as { access_token?: string; expires_in?: number; scope?: string };
+    if (!json.access_token) throw new Error('refresh token exchange returned no access token');
+    return { access_token: json.access_token, expires_in: json.expires_in ?? 3600, scope: json.scope };
+  }
+
+  async function verifyGrantedScopes(accessToken: string): Promise<{ ok: boolean; missing: string[] }> {
+    try {
+      const res = await fetch(`${GOOGLE_TOKENINFO_ENDPOINT}?access_token=${encodeURIComponent(accessToken)}`);
+      if (!res.ok) return { ok: false, missing: [...GOOGLE_SCOPES] };
+      const json = (await res.json()) as { scope?: string };
+      const granted = new Set((json.scope || '').split(/\s+/));
+      const missing = GOOGLE_SCOPES.filter((s) => !granted.has(s));
+      return { ok: missing.length === 0, missing };
+    } catch {
+      return { ok: false, missing: [...GOOGLE_SCOPES] };
+    }
+  }
+
+  // Start the server-side OAuth flow. Requires a personal Firebase session so we
+  // can bind the refresh token to a Firebase UID.
+  app.get('/api/google/auth', requirePersonalAuth, async (req, res) => {
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+      res.status(503).json({ error: 'GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET not configured on server.' });
+      return;
+    }
+    const authResult = await verifyPersonalFirebaseAuth(req.headers.authorization, PERSONAL_AUTH_CONFIG);
+    if (!authResult.ok) { res.status(401).json({ error: authResult.error }); return; }
+    const uid = authResult.uid;
+    const state = Buffer.from(JSON.stringify({ uid })).toString('base64url');
+    const oauth2 = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, `${publicOrigin(req)}/api/google/callback`);
+    const url = oauth2.generateAuthUrl({
+      access_type: 'offline',
+      prompt: 'consent',
+      scope: GOOGLE_SCOPES.join(' '),
+      state,
+    });
+    res.redirect(url);
+  });
+
+  // OAuth callback: exchange the code, store the refresh token per Firebase UID,
+  // and verify the granted scopes include gmail.readonly.
+  app.get('/api/google/callback', async (req, res) => {
+    const { code, state, error } = req.query ?? {};
+    if (error) { res.status(400).json({ error: `Google OAuth error: ${error}` }); return; }
+    if (!code || !state) { res.status(400).json({ error: 'Missing code or state.' }); return; }
+    let uid: string;
+    try {
+      uid = JSON.parse(Buffer.from(String(state), 'base64url').toString('utf8')).uid;
+    } catch { res.status(400).json({ error: 'Invalid state.' }); return; }
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) { res.status(503).json({ error: 'OAuth credentials not configured on server.' }); return; }
+    const oauth2 = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, `${publicOrigin(req)}/api/google/callback`);
+    const { tokens } = await oauth2.getToken(code as string);
+    const refreshToken = tokens.refresh_token;
+    const accessToken = tokens.access_token;
+    if (!refreshToken) {
+      res.status(400).json({ error: 'No refresh token returned. Re-consent with prompt=consent.' }); return;
+    }
+    if (accessToken) {
+      const scopes = await verifyGrantedScopes(accessToken);
+      if (!scopes.ok) {
+        res.status(400).json({ error: `Missing granted Google scopes: ${(scopes.missing ?? []).join(', ')}. Re-consent.` }); return;
+      }
+    }
+    const safeUid = uid.replace(/[^a-zA-Z0-9_-]/g, '_');
+    await serverDocStore.setDoc(`serverOnly/${safeUid}/docs/googleRefreshToken`, {
+      uid,
+      refreshToken,
+      scope: tokens.scope,
+      updatedAtUtc: new Date().toISOString(),
+    });
+    res.send('<h1>Google refresh token stored.</h1><p>You may close this tab. Cadence can now refresh your Google access token on demand.</p>');
+  });
+
+  // Mint a fresh Google access token from the stored refresh token (per Firebase
+  // UID). Used by the client when its cached access token has expired.
+  app.post('/api/google/access-token', requirePersonalAuth, async (req, res) => {
+    const authResult = await verifyPersonalFirebaseAuth(req.headers.authorization, PERSONAL_AUTH_CONFIG);
+    if (!authResult.ok) { res.status(401).json({ error: authResult.error }); return; }
+    const uid = authResult.uid;
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) { res.status(503).json({ error: 'OAuth credentials not configured on server.' }); return; }
+    const safeUid = uid.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const doc = await serverDocStore.getDoc<{ refreshToken?: string; updatedAtUtc?: string }>(`serverOnly/${safeUid}/docs/googleRefreshToken`);
+    const refreshToken = doc?.refreshToken;
+    if (!refreshToken) { res.status(404).json({ error: 'No refresh token stored. Complete /api/google/auth first.' }); return; }
+    const tokenRes = await fetch(GOOGLE_TOKEN_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        refreshToken,
+      }).toString(),
+    });
+    if (!tokenRes.ok) {
+      const text = await tokenRes.text().catch(() => '');
+      res.status(502).json({ error: `refresh token exchange failed (${tokenRes.status}): ${text}` });
+      return;
+    }
+    const json = (await tokenRes.json()) as { access_token?: string; expires_in?: number };
+    const accessToken = json.access_token;
+    if (!accessToken) { res.status(502).json({ error: 'Refresh token exchange returned no access token.' }); return; }
+    const scopes = await verifyGrantedScopes(accessToken);
+    if (!scopes.ok) { res.status(400).json({ error: `Missing granted Google scopes: ${(scopes.missing ?? []).join(', ')}.` }); return; }
+    res.json({
+      access_token: accessToken,
+      expires_in: json.expires_in ?? 3600,
+    });
   });
 
   // ---------------- Single Multimodal Voice-to-Task ----------------

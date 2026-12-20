@@ -1593,8 +1593,10 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const trigger = opts?.trigger ?? 'manual';
     let token = getLoadedAccessToken();
     if (!token && user) {
+      // Bug L: mint a fresh access token from the server-stored refresh token,
+      // falling back to silent popup refresh when no server token is stored.
       const { fb } = await loadFirebaseRuntime();
-      const refreshed = await fb.refreshGoogleAccessTokenSilently();
+      const refreshed = await fb.refreshGoogleAccessTokenFromServer() ?? await fb.refreshGoogleAccessTokenSilently();
       token = refreshed ?? getLoadedAccessToken();
     }
     if (!token || !user) {
@@ -1723,10 +1725,10 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (opts?: { forceRefresh?: boolean; hiddenIdsOverride?: string[]; selectedIdsOverride?: string[] }) => {
       let token = getLoadedAccessToken();
       if (!token && user) {
-        // Silent refresh: Workspace access token aged past its conservative TTL but the
-        // Firebase session is still valid — refresh without forcing a popup/re-auth.
+        // Bug L: mint a fresh access token from the server-stored refresh token,
+        // falling back to silent popup refresh when no server token is stored.
         const { fb } = await loadFirebaseRuntime();
-        const refreshed = await fb.refreshGoogleAccessTokenSilently();
+        const refreshed = await fb.refreshGoogleAccessTokenFromServer() ?? await fb.refreshGoogleAccessTokenSilently();
         token = refreshed ?? getLoadedAccessToken();
       }
       if (!token) {

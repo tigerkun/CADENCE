@@ -359,6 +359,7 @@ export const clearAccessToken = (): void => {
  * Used to avoid forcing a full re-auth when only the Workspace access token has
  * aged past its conservative TTL.
  */
+
 export const refreshGoogleAccessTokenSilently = async (): Promise<string | null> => {
   if (!auth.currentUser) return null;
   try {
@@ -374,7 +375,34 @@ export const refreshGoogleAccessTokenSilently = async (): Promise<string | null>
     // Silent refresh not available (user revoked, no session, popup blocked).
     return null;
   }
-};
+}
+
+/**
+ * Mint a fresh Google Workspace access token from the refresh token stored
+ * server-side per Firebase UID (Bug L). Used when the client-side access token
+ * has expired (~1h) and Firebase does not refresh it on its own.
+ */
+export async function refreshGoogleAccessTokenFromServer(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  const idToken = await getFirebaseIdToken();
+  if (!idToken) return null;
+  try {
+    const res = await fetch('/api/google/access-token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { access_token?: string };
+    if (!json.access_token) return null;
+    cacheToken(json.access_token, Date.now());
+    return json.access_token;
+  } catch {
+    return null;
+  }
+}
 
 export const getFirebaseIdToken = async (): Promise<string | null> => {
   if (!auth.currentUser) return null;
