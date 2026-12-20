@@ -3,20 +3,50 @@
 
 @layer base {
   :root {
-    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    /* Editorial typography: serif display for titles, delicate sans for body. */
+    --font-display: ui-serif, Georgia, 'Times New Roman', serif;
     --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    --cadence-accent: #1D4ED8;
-    --cadence-accent-hover: #1E40AF;
+
+    /* Warm earthy editorial palette — light. */
+    --cadence-bg: #FFFFFF;
+    --cadence-bg-soft: #FAF9F7;
+    --cadence-bg-linen: #F6F4F0;
+    --cadence-ink: #1F1D1B;
+    --cadence-ink-soft: #6E6962;
+    --cadence-ink-faint: #9E968A;
+    --cadence-accent: #6F745B;
+    --cadence-accent-hover: #5C614A;
     --cadence-accent-fg: #FFFFFF;
-    --cadence-accent-text: #1D4ED8;
+    --cadence-accent-text: #6F745B;
+    --cadence-accent-bg: #EAE5DC;
+    --cadence-border: #E7E3DA;
+    --cadence-border-focus: #6F745B;
+    --cadence-shadow: none;
+
+    /* Editorial type scale (rem). */
+    --text-eyebrow: 0.75rem;
+    --text-display-sm: 1.5rem;
+    --text-display: 2rem;
+    --text-display-lg: 2.75rem;
   }
 
   .dark {
-    --cadence-accent: #2563EB;
-    --cadence-accent-hover: #3B82F6;
-    --cadence-accent-fg: #FFFFFF;
-    --cadence-accent-text: #60A5FA;
+    /* Warm earthy editorial palette — dark. */
+    --cadence-bg: #181614;
+    --cadence-bg-soft: #211E1B;
+    --cadence-bg-linen: #2A2723;
+    --cadence-ink: #EDEADD;
+    --cadence-ink-soft: #A8A29A;
+    --cadence-ink-faint: #7A7268;
+    --cadence-accent: #8A917B;
+    --cadence-accent-hover: #A3AB94;
+    --cadence-accent-fg: #181614;
+    --cadence-accent-text: #A3AB94;
+    --cadence-accent-bg: #3A342C;
+    --cadence-border: #33302C;
+    --cadence-border-focus: #8A917B;
+    --cadence-shadow: none;
   }
 
   html {
@@ -42,12 +72,11 @@
 
   .cadence-accent-bg {
     background-color: var(--cadence-accent);
-    background-image: linear-gradient(135deg, #4F46E5 0%, #7C3AED 55%, #0891B2 120%);
     color: var(--cadence-accent-fg);
   }
 
   .cadence-accent-bg:hover:not(:disabled) {
-    background-image: linear-gradient(135deg, #4338CA 0%, #6D28D9 55%, #0E7490 120%);
+    background-color: var(--cadence-accent-hover);
   }
 
   .cadence-accent-text {
@@ -69,6 +98,59 @@
     font-family: var(--font-display);
     text-wrap: balance;
     letter-spacing: -0.015em;
+  }
+
+  /* Editorial typography utilities. */
+  .text-eyebrow {
+    font-size: var(--text-eyebrow);
+    font-family: var(--font-body);
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--cadence-ink-soft);
+  }
+  .text-display-sm {
+    font-family: var(--font-display);
+    font-size: var(--text-display-sm);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--cadence-ink);
+  }
+  .text-display {
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--cadence-ink);
+  }
+  .text-display-lg {
+    font-family: var(--font-display);
+    font-size: var(--text-display-lg);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--cadence-ink);
+  }
+  .text-ink-soft { color: var(--cadence-ink-soft); }
+  .text-ink-faint { color: var(--cadence-ink-faint); }
+
+  /* Hairline section divider — replaces bordered box chrome. */
+  .cadence-hairline {
+    border-bottom: 1px solid var(--cadence-border);
+    margin: 1.5rem 0;
+  }
+  .cadence-hairline-sm {
+    border-bottom: 1px solid var(--cadence-border);
+    margin: 1rem 0;
+  }
+
+  /* Soft fill surface for feature/summary panels — no thick border. */
+  .cadence-panel {
+    background-color: var(--cadence-bg-soft);
+    border: 1px solid var(--cadence-border);
+    border-radius: 1rem;
+  }
+  .dark .cadence-panel {
+    border-color: var(--cadence-border);
   }
 
   ::selection {
@@ -243,24 +325,24 @@
 .cadence-ambient-orb-a {
   width: 34rem; height: 34rem;
   top: -12rem; right: -8rem;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.20), transparent 65%);
+  background: radial-gradient(circle, rgba(111, 116, 91, 0.14), transparent 65%);
   animation: cadence-orb-drift-a 26s ease-in-out infinite;
 }
 .cadence-ambient-orb-b {
   width: 30rem; height: 30rem;
   top: 30%; left: -14rem;
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.16), transparent 65%);
+  background: radial-gradient(circle, rgba(234, 229, 220, 0.11), transparent 65%);
   animation: cadence-orb-drift-b 32s ease-in-out infinite;
 }
 .cadence-ambient-orb-c {
   width: 28rem; height: 28rem;
   bottom: -10rem; right: 20%;
-  background: radial-gradient(circle, rgba(244, 114, 182, 0.14), transparent 65%);
+  background: radial-gradient(circle, rgba(170, 162, 154, 0.10), transparent 65%);
   animation: cadence-orb-drift-c 38s ease-in-out infinite;
 }
-.dark .cadence-ambient-orb-a { background: radial-gradient(circle, rgba(99, 102, 241, 0.28), transparent 65%); }
-.dark .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(34, 211, 238, 0.20), transparent 65%); }
-.dark .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(217, 70, 239, 0.18), transparent 65%); }
+.dark .cadence-ambient-orb-a { background: radial-gradient(circle, rgba(138, 145, 123, 0.16), transparent 65%); }
+.dark .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(42, 39, 35, 0.12), transparent 65%); }
+.dark .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(110, 102, 94, 0.11), transparent 65%); }
 
 @media (prefers-reduced-motion: reduce) {
   .cadence-ambient-orb { animation: none; }
@@ -287,11 +369,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  background: #F6F7FA;
+  background: var(--cadence-bg-soft);
   transition: opacity 0.35s ease;
 }
 .dark .cadence-splash {
-  background: #0B0D12;
+  background: var(--cadence-bg);
 }
 .cadence-splash-leaving {
   opacity: 0;
@@ -302,33 +384,36 @@
 }
 .cadence-splash-title {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 2rem;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  font-size: 2.25rem;
+  letter-spacing: -0.025em;
+  color: var(--cadence-ink);
   animation: cadence-splash-rise 0.5s ease 0.35s both;
 }
 .cadence-splash-tag {
   font-size: 0.85rem;
-  color: #6B7280;
+  color: var(--cadence-ink-soft);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-family: var(--font-body);
+  font-weight: 600;
   animation: cadence-splash-rise 0.5s ease 0.5s both;
 }
-.dark .cadence-splash-tag { color: #94A3B8; }
+.dark .cadence-splash-tag { color: var(--cadence-ink-soft); }
 
 /* Warm positive shell background — soft brand-color washes */
 .cadence-app-bg {
-  background-color: #F6F7FA;
+  background-color: var(--cadence-bg);
   background-image:
-    radial-gradient(60rem 30rem at 85% -10%, rgba(99, 102, 241, 0.10), transparent 60%),
-    radial-gradient(50rem 26rem at -10% 30%, rgba(34, 211, 238, 0.08), transparent 60%),
-    radial-gradient(42rem 24rem at 60% 110%, rgba(244, 114, 182, 0.07), transparent 60%);
+    radial-gradient(60rem 30rem at 85% -10%, rgba(111, 116, 91, 0.06), transparent 60%),
+    radial-gradient(50rem 26rem at -10% 30%, rgba(234, 229, 220, 0.07), transparent 60%);
 }
 
 .dark .cadence-app-bg {
-  background-color: #0D0F14;
+  background-color: var(--cadence-bg);
   background-image:
-    radial-gradient(60rem 30rem at 85% -10%, rgba(99, 102, 241, 0.18), transparent 60%),
-    radial-gradient(50rem 26rem at -10% 30%, rgba(34, 211, 238, 0.12), transparent 60%),
-    radial-gradient(42rem 24rem at 60% 110%, rgba(217, 70, 239, 0.10), transparent 60%);
+    radial-gradient(60rem 30rem at 85% -10%, rgba(138, 145, 123, 0.08), transparent 60%),
+    radial-gradient(50rem 26rem at -10% 30%, rgba(42, 39, 35, 0.09), transparent 60%);
 }
 
 /* Staggered card entrance for view roots */
@@ -363,13 +448,15 @@
 
 /* Gradient hero card (Today view) */
 .cadence-hero-card {
-  background: linear-gradient(135deg, #FFFFFF 0%, #F5F3FF 55%, #EFF6FF 100%);
-  border-color: #DDD6FE;
+  background-color: var(--cadence-bg-soft);
+  border: 1px solid var(--cadence-border);
+  border-radius: 1rem;
 }
 
 .dark .cadence-hero-card {
-  background: linear-gradient(135deg, #161922 0%, #1E1B4B 55%, #172554 100%);
-  border-color: #3730A3;
+  background-color: var(--cadence-bg-soft);
+  border: 1px solid var(--cadence-border);
+  border-radius: 1rem;
 }
 
 /* Tab-switch view entrance — quick fade + rise so navigation feels connected */
@@ -390,14 +477,14 @@ button:not(:disabled):active,
 
 /* Gentle lift for tappable cards/lists */
 .cadence-lift {
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
 }
 .cadence-lift:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.14);
+  transform: translateY(-1px);
+  border-color: var(--cadence-border-focus);
 }
 .dark .cadence-lift:hover {
-  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.55);
+  border-color: var(--cadence-border-focus);
 }
 
 /* Pop when something completes (habit checks, task done) */

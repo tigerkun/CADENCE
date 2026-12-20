@@ -20,13 +20,13 @@ export const CadenceMascot: React.FC<{ size?: number; className?: string }> = ({
   >
     <defs>
       <linearGradient id="cadenceMascotBody" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#6366F1" />
-        <stop offset="0.55" stopColor="#8B5CF6" />
-        <stop offset="1" stopColor="#22D3EE" />
+        <stop stopColor="#EAE5DC" />
+        <stop offset="0.55" stopColor="#6F745B" />
+        <stop offset="1" stopColor="#5C614A" />
       </linearGradient>
       <linearGradient id="cadenceMascotCup" x1="0" y1="0" x2="0" y2="1">
-        <stop stopColor="#4338CA" />
-        <stop offset="1" stopColor="#312E81" />
+        <stop stopColor="#9E968A" />
+        <stop offset="1" stopColor="#6E6962" />
       </linearGradient>
     </defs>
 
@@ -51,8 +51,8 @@ export const CadenceMascot: React.FC<{ size?: number; className?: string }> = ({
     <g className="cadence-mascot-eyes">
       <ellipse cx="25.5" cy="33" rx="3.3" ry="4" fill="#FFFFFF" />
       <ellipse cx="38.5" cy="33" rx="3.3" ry="4" fill="#FFFFFF" />
-      <circle cx="26.4" cy="34" r="1.85" fill="#1E1B4B" />
-      <circle cx="39.4" cy="34" r="1.85" fill="#1E1B4B" />
+      <circle cx="26.4" cy="34" r="1.85" fill="#1F1D1B" />
+      <circle cx="39.4" cy="34" r="1.85" fill="#1F1D1B" />
       <circle cx="27.1" cy="33.2" r="0.65" fill="#FFFFFF" />
       <circle cx="40.1" cy="33.2" r="0.65" fill="#FFFFFF" />
     </g>
@@ -60,7 +60,7 @@ export const CadenceMascot: React.FC<{ size?: number; className?: string }> = ({
     {/* Confident smirk */}
     <path
       d="M26.5 41.5c3.7 3 7.3 3 11 0"
-      stroke="#1E1B4B"
+      stroke="#1F1D1B"
       strokeWidth="2.2"
       strokeLinecap="round"
     />
@@ -68,7 +68,7 @@ export const CadenceMascot: React.FC<{ size?: number; className?: string }> = ({
     {/* Ear cups */}
     <rect x="7.5" y="29" width="9" height="15" rx="4.5" fill="url(#cadenceMascotCup)" />
     <rect x="47.5" y="29" width="9" height="15" rx="4.5" fill="url(#cadenceMascotCup)" />
-    <circle cx="12" cy="36.5" r="2" fill="#22D3EE" />
-    <circle cx="52" cy="36.5" r="2" fill="#22D3EE" />
+    <circle cx="12" cy="36.5" r="2" fill="#C9A87F" />
+    <circle cx="52" cy="36.5" r="2" fill="#C9A87F" />
   </svg>
 );
