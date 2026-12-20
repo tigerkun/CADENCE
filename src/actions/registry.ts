@@ -543,12 +543,34 @@ export const ACTION_REGISTRY: {
     execute: async ({ taskId }, ctx) => {
       const state = ctx.getState();
       const existing = state.tasks.find((t) => t.id === taskId) ?? null;
+      // Bug A: tombstone classroom-sourced deletions so re-sync cannot resurrect them.
+      if (existing?.source === 'classroom' && existing.externalId) {
+        const nextDeleted = [
+          ...new Set([...(state.profile.deletedClassroomExternalIds ?? []), existing.externalId]),
+        ];
+        await ctx.persistDoc('settings', 'profile', {
+          ...state.profile,
+          deletedClassroomExternalIds: nextDeleted,
+          updatedAtUtc: new Date().toISOString(),
+        });
+      }
       ctx.applyPatch({ tasks: state.tasks.filter((t) => t.id !== taskId) });
       await ctx.deleteDoc('tasks', taskId);
       return {
         result: { deletedId: taskId },
         undo: async () => {
           if (!existing) return;
+          // Undo removes the tombstone so the restored task can re-sync normally.
+          if (existing.source === 'classroom' && existing.externalId) {
+            const nextDeleted = (state.profile.deletedClassroomExternalIds ?? []).filter(
+              (id) => id !== existing.externalId
+            );
+            await ctx.persistDoc('settings', 'profile', {
+              ...state.profile,
+              deletedClassroomExternalIds: nextDeleted,
+              updatedAtUtc: new Date().toISOString(),
+            });
+          }
           ctx.applyPatch({ tasks: upsertById(ctx.getState().tasks, existing, true) });
           await ctx.persistDoc('tasks', existing.id, existing as unknown as Record<string, unknown>);
         },

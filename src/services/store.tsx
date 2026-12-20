@@ -1698,6 +1698,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           forceRefresh: opts?.forceRefresh,
           selectedCourseIds: effectiveSelectedIds,
           hiddenCourseIds: effectiveHiddenIds,
+          deletedExternalIds: profile.deletedClassroomExternalIds ?? [],
         }),
         gws.fetchGmailDigestHeaders(token, {
           whitelist: whitelistInfo.whitelist,

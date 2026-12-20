@@ -386,6 +386,72 @@ describe('Phase A3/A4/A5 — Mocked HTTP Pagination, Windowing & Error Propagati
     assert.equal(out.announcements[0].materials?.[0].title, 'Unit3.pdf');
   });
 
+  it('Bug A: does not resurrect a deleted Classroom task on re-sync (tombstone by externalId)', async () => {
+    clearGoogleReadCache();
+    const nowMs = Date.parse('2026-12-08T00:00:00Z');
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/v1/courses?')) {
+        return new Response(
+          JSON.stringify({ courses: [{ id: 'c1', name: 'Computer Architecture', courseState: 'ACTIVE' }] }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/courses/c1/courseWork?')) {
+        return new Response(
+          JSON.stringify({
+            courseWork: [
+              { id: 'cw1', title: 'Lab 3', topicId: 't_unit3', alternateLink: 'https://classroom.google.com/c/1/a/1' },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/courses/c1/courseWork/-/studentSubmissions')) {
+        return new Response(
+          JSON.stringify({ studentSubmissions: [{ courseWorkId: 'cw1', state: 'RETURNED', late: true, assignedGrade: 9 }] }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ announcements: [] }), { status: 200 });
+    }) as typeof fetch;
+
+    const extId = 'classroom_c1_cw1';
+
+    // User deleted the task -> existingTasks is empty (tombstone not yet recorded).
+    const resurrected = await fetchClassroomSync('tok', 'u1', [], 'Asia/Kolkata', {
+      selectedCourseIds: ['c1'],
+      forceRefresh: true,
+      nowMs,
+      fetchFn: mockFetch,
+    });
+    assert.equal(
+      resurrected.mergedTasks.find((t) => t.externalId === extId)?.id,
+      `task_gc_${extId.split('_').pop()}`,
+      'deleted classroom task must not reappear as a new task'
+    );
+
+    // With the tombstone recorded, re-sync must skip the deleted courseWork entirely.
+    const keptDeleted = await fetchClassroomSync('tok', 'u1', [], 'Asia/Kolkata', {
+      selectedCourseIds: ['c1'],
+      forceRefresh: true,
+      nowMs,
+      deletedExternalIds: [extId],
+      fetchFn: mockFetch,
+    });
+    assert.equal(keptDeleted.mergedTasks.find((t) => t.externalId === extId), undefined);
+    assert.equal(keptDeleted.mergedTasks.length, 0);
+
+    // Same courseWork must collapse to exactly one task (dedup by externalId).
+    const deduped = await fetchClassroomSync('tok', 'u1', [], 'Asia/Kolkata', {
+      selectedCourseIds: ['c1'],
+      forceRefresh: true,
+      nowMs,
+      fetchFn: mockFetch,
+    });
+    assert.equal(deduped.mergedTasks.filter((t) => t.externalId === extId).length, 1);
+  });
+
   it('throws WorkspaceAuthError instead of returning empty list on 403 API not enabled', async () => {
     clearGoogleReadCache();
     const mockFetch = (async () =>

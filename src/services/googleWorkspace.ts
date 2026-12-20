@@ -448,6 +448,7 @@ export async function fetchClassroomSync(
     fetchFn?: typeof fetch;
     selectedCourseIds?: string[];
     hiddenCourseIds?: string[];
+    deletedExternalIds?: string[];
   }
 ): Promise<ClassroomSyncOutput> {
   const nowMs = opts?.nowMs ?? Date.now();
@@ -459,6 +460,9 @@ export async function fetchClassroomSync(
   const hiddenSorted = Array.from(
     new Set((opts?.hiddenCourseIds ?? []).map((id) => id.trim()).filter(Boolean))
   ).sort();
+  const deletedSet = new Set(
+    (opts?.deletedExternalIds ?? []).map((id) => id.trim()).filter(Boolean)
+  );
   const cacheScopeKey = selectedSorted
     ? `sel:${selectedSorted.join(',')}`
     : hiddenSorted.length > 0
@@ -636,6 +640,7 @@ export async function fetchClassroomSync(
               if (Number.isFinite(cwTs) && cwTs > latestActivityMs) latestActivityMs = cwTs;
 
               const extId = `classroom_${course.id}_${cw.id}`;
+              if (deletedSet.has(extId)) continue;
               const prev = existingByExternalId.get(extId);
               const { dueAtUtc, hasDueTime } = convertClassroomDueDate(
                 { dueDate: cw.dueDate, dueTime: cw.dueTime },

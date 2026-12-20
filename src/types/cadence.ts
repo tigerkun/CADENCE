@@ -123,6 +123,8 @@ export interface UserProfile {
   // Current-Classes Policy: explicit allowlist replaces denylist
   selectedClassroomCourseIds?: string[];
   excludedClassroomCourseIds?: string[];
+  /** Classroom courseWork externalIds the user has deleted — prevents re-import resurrection (Bug A). */
+  deletedClassroomExternalIds?: string[];
   classroomSelectionConfirmed?: boolean;
   /** Who last wrote the selection set: the user, timetable auto-preselect, or legacy migration. */
   classroomSelectionSource?: 'user' | 'preselect' | 'migration';
