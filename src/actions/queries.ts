@@ -1,4 +1,5 @@
 import { computeCourseAttendance, type AttendanceSummary } from '../lib/attendance';
+import { courseLabelText } from '../lib/courseLabels';
 import {
   DEFAULT_TIMEZONE,
   addDaysToLocalDate,
@@ -476,7 +477,11 @@ export function queryFreeSlots(
     const s = timeLocalToMinutes(cls.startLocal);
     const e = timeLocalToMinutes(cls.endLocal);
     if (e > s) {
-      rawBusy.push({ start: s, end: e, label: `${cls.code} ${cls.name}` });
+      rawBusy.push({
+        start: s,
+        end: e,
+        label: courseLabelText(cls.code, cls.name),
+      });
     }
   }
 

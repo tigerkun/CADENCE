@@ -14,6 +14,7 @@ import {
   convertClassroomDueDate,
   resolveRelativeDateExpression,
 } from '../dates';
+import { courseLabelText } from '../courseLabels';
 import {
   clampSubtaskDeadlines,
   computeTaskPriority,
@@ -124,6 +125,17 @@ describe('1. Urgency & Priority Score Edges (L1, L2)', () => {
     );
     assert.equal(clamped[0].dueAtUtc, addDays(1));
     assert.equal(clamped[1].dueAtUtc, parentDue);
+  });
+
+  it('Bug I: course label dedupes code when it is already part of the title', () => {
+    // code === name -> single label, not "CSE2003 CSE2003"
+    assert.equal(courseLabelText('CSE2003', 'CSE2003'), 'CSE2003');
+    // code is a prefix of name (e.g. section appended) -> name once
+    assert.equal(courseLabelText('CSE2003', 'CSE2003 (LT)'), 'CSE2003 (LT)');
+    // distinct code and name -> both shown once
+    assert.equal(courseLabelText('CSE2003', 'Computer Architecture'), 'CSE2003 Computer Architecture');
+    assert.equal(courseLabelText('', 'Computer Architecture'), 'Computer Architecture');
+    assert.equal(courseLabelText('CSE2003', ''), 'CSE2003');
   });
 });
 

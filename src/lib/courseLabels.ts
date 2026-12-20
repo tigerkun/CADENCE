@@ -12,3 +12,18 @@ export function courseDisplayName(course: { code: string; name: string } | null 
     .trim();
   return cleaned || course.code || '';
 }
+
+/**
+ * Compose a course label from code + name without duplicating when the code is
+ * already part of the name (Classroom sometimes stores the code as the name).
+ * "CSE2003" + "CSE2003 (LT)" -> "CSE2003 (LT)"  (dedupe when code === title)
+ * "CSE2003" + "Computer Architecture" -> "CSE2003 Computer Architecture"
+ */
+export function courseLabelText(code: string, name: string): string {
+  const c = (code || '').trim();
+  const n = (name || '').trim();
+  if (!c) return n;
+  if (!n) return c;
+  if (n === c || n.startsWith(`${c} `)) return n;
+  return `${c} ${n}`;
+}
