@@ -137,8 +137,9 @@ export function classifyClassroomCourses(params: {
     if (!activityIso) return true; // unknown age → keep discoverable
     const ts = Date.parse(activityIso);
     if (!Number.isFinite(ts)) return true;
-    if (!Number.isFinite(termStartMs)) return true;
-    return ts >= termStartMs;
+    if (Number.isFinite(termStartMs)) return ts >= termStartMs; // term configured → use term boundary
+    // No term configured: treat courses older than 90 days as previous-term.
+    return nowMs - ts <= NINETY_DAYS_MS;
   };
 
   for (const course of activeCourses) {

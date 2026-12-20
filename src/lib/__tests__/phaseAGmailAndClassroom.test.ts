@@ -196,6 +196,27 @@ describe('Phase A4 — Current-Classes Policy & Migration', () => {
     assert.deepEqual(classified.unconfirmedCourses.map((c) => c.id), []);
     assert.equal(classified.newCourses.find((c) => c.id === 'gc_old_term'), undefined);
   });
+
+  it('Bug E: without a configured term, courses older than 90 days never surface as new', () => {
+    const previousTerm = [
+      ...activeCourses,
+      { id: 'gc_old_term', name: 'Winter 2024-25 History', updateTime: '2025-05-01T10:00:00Z' },
+      { id: 'gc_recent', name: 'New Club', updateTime: '2026-12-05T10:00:00Z' },
+    ];
+    const classified = classifyClassroomCourses({
+      activeCourses: previousTerm,
+      timetableCourses: TIMETABLE_COURSES,
+      selection: {
+        selectedIds: ['gc_cao'],
+        excludedIds: [],
+        confirmed: true,
+        migratedFromHidden: false,
+      },
+      nowMs: Date.parse('2026-12-08T00:00:00Z'),
+    });
+    assert.deepEqual(classified.newCourses.map((c) => c.id), ['gc_new', 'gc_recent']);
+    assert.equal(classified.newCourses.find((c) => c.id === 'gc_old_term'), undefined);
+  });
 });
 
 describe('Phase A5 — Error Visibility State Classification', () => {
