@@ -38,7 +38,7 @@ export const MailSyncPanel: React.FC = () => {
     fullSyncRunning,
     boundedSyncProgress,
     cancelBoundedSync,
-    runBoundedSync,
+    syncNow,
     refreshBoundedSyncData,
     hasGoogleToken,
     signInWithGoogle,
@@ -216,17 +216,17 @@ export const MailSyncPanel: React.FC = () => {
               <button
                 type="button"
                 data-testid="resume-bounded-sync-btn"
-                onClick={() => void runBoundedSync()}
+                onClick={() => void syncNow()}
                 className="min-h-[40px] px-3.5 rounded-xl bg-[#111827] text-white dark:bg-white dark:text-[#111827] text-xs font-medium"
               >
-                Resume backfill
+                Sync now
               </button>
             ) : (
               <button
                 type="button"
                 data-testid="run-bounded-sync-btn"
                 disabled={fullSyncRunning}
-                onClick={() => void runBoundedSync()}
+                onClick={() => void syncNow()}
                 className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <RefreshCw className="w-3.5 h-3.5" />

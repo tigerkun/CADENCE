@@ -1818,7 +1818,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     type="button"
                     data-testid="refresh-email-digest-btn"
                     disabled={isPullingEmails}
-                    onClick={() => void pullGmailDigest({ forceRefresh: true })}
+                    onClick={() => void syncNow()}
                     className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
                     title="Bypass 15-min cache and fetch Gmail headers now"
                   >

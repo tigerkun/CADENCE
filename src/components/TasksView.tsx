@@ -76,7 +76,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
     deleteTask,
     markTaskOpened,
     dismissShortcutExtract,
-    refreshClassroomSync,
     saveClassroomSelection,
     removeExcludedClassroomData,
     signInWithGoogle,
@@ -84,6 +83,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     removeCadenceAlert,
     getServerAuthHeaders,
     showToast,
+    syncNow,
   } = useCadence();
 
   const [tab, setTab] = useState<'pending' | 'missed' | 'completed' | 'announcements'>('pending');
@@ -277,15 +277,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   const handleManualClassroomRefresh = async () => {
-    setSyncingClassroom(true);
-    try {
-      await refreshClassroomSync();
-      showToast('Classroom to-dos and announcements refreshed.');
-    } catch {
-      showToast('Could not refresh Classroom sync.');
-    } finally {
-      setSyncingClassroom(false);
-    }
+    await syncNow();
+    showToast('Synced Calendar, Classroom & Gmail.');
   };
 
   const handleAddManualTask = async (e: React.FormEvent) => {
