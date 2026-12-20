@@ -93,6 +93,26 @@ describe('1. Urgency & Priority Score Edges (L1, L2)', () => {
     assert.deepEqual(parts.completed.map((x) => x.task.id).sort(), ['done', 'turned_in']);
   });
 
+  it('Bug H: pending count excludes overdue tasks so Today and Tasks views agree', () => {
+    const tasks: TaskItem[] = [
+      makeTask({ id: 'due_soon', dueAtUtc: addHours(5), weightPct: 10, effort: 'medium' }),
+      // Overdue by 2 days but not 14d+ stale -> active but isOverdue -> NOT pending.
+      makeTask({ id: 'overdue_2d', dueAtUtc: addDays(-2), weightPct: 10, effort: 'medium' }),
+      makeTask({ id: 'also_overdue', dueAtUtc: addDays(-1), weightPct: 20, effort: 'high' }),
+    ];
+    const parts = partitionAndRankTasks(tasks, BASE_NOW);
+    // Both overdue tasks live in activeRanked (not stale, not completed).
+    assert.deepEqual(
+      parts.activeRanked.map((x) => x.task.id).sort(),
+      ['also_overdue', 'due_soon', 'overdue_2d']
+    );
+    assert.equal(parts.activeRanked.find((x) => x.task.id === 'overdue_2d')!.priority.isOverdue, true);
+    assert.equal(parts.activeRanked.find((x) => x.task.id === 'also_overdue')!.priority.isOverdue, true);
+    // The "pending" count (what Today and Tasks must both show) excludes overdue.
+    const pendingCount = parts.activeRanked.filter((x) => !x.priority.isOverdue).length;
+    assert.equal(pendingCount, 1);
+  });
+
   it('clamps subtask mini-deadlines to never exceed parent due date (L2)', () => {
     const parentDue = addDays(3);
     const clamped = clampSubtaskDeadlines(

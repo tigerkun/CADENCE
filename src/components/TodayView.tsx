@@ -363,7 +363,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
       todayShapeLabel: shapeLabel,
       attention,
       overdueCount: overdue.length,
-      pendingCount: activeRanked.length,
+      // Match TasksView's "Pending" tab exactly: pending = active & not overdue.
+      // (Previously counted all activeRanked including overdue, causing Today
+      // to show N while Tasks showed 0 when every active task was overdue.)
+      pendingCount: activeRanked.filter((x) => !x.priority.isOverdue).length,
       nextExam,
     };
   }, [timelineData.items, now, profile.timeZone, activeRanked, upcomingExams, courses, selectedDateLocal, todayParts.dateLocal]);
