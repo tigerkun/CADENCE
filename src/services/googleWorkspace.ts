@@ -449,6 +449,8 @@ export async function fetchClassroomSync(
     selectedCourseIds?: string[];
     hiddenCourseIds?: string[];
     deletedExternalIds?: string[];
+    permanentExcludedCourseIds?: string[];
+    academicTerm?: { semesterStartDate?: string; semesterEndDate?: string };
   }
 ): Promise<ClassroomSyncOutput> {
   const nowMs = opts?.nowMs ?? Date.now();
@@ -460,9 +462,22 @@ export async function fetchClassroomSync(
   const hiddenSorted = Array.from(
     new Set((opts?.hiddenCourseIds ?? []).map((id) => id.trim()).filter(Boolean))
   ).sort();
+  const permanentSorted = Array.from(
+    new Set((opts?.permanentExcludedCourseIds ?? []).map((id) => id.trim()).filter(Boolean))
+  ).sort();
   const deletedSet = new Set(
     (opts?.deletedExternalIds ?? []).map((id) => id.trim()).filter(Boolean)
   );
+  const permanentSet = new Set(permanentSorted);
+  const termStartRaw = opts?.academicTerm?.semesterStartDate;
+  const termStartMs = termStartRaw ? Date.parse(`${termStartRaw}T00:00:00`) : NaN;
+  const inCurrentTerm = (c: ClassroomCourseSummary): boolean => {
+    const activityIso = c.lastActivityUtc || c.updateTime;
+    const ts = activityIso ? Date.parse(activityIso) : NaN;
+    if (!Number.isFinite(ts)) return true; // unknown age → keep
+    if (!Number.isFinite(termStartMs)) return true;
+    return ts >= termStartMs;
+  };
   const cacheScopeKey = selectedSorted
     ? `sel:${selectedSorted.join(',')}`
     : hiddenSorted.length > 0
@@ -503,6 +518,10 @@ export async function fetchClassroomSync(
   const classroomCourses: ClassroomCourseSummary[] = coursePages
     .flatMap((p) => p.courses ?? [])
     .filter((c) => !c.courseState || c.courseState === 'ACTIVE')
+    // Bug E: never resurface permanently excluded classes or previous-term
+    // classes (activity before the current semester start).
+    .filter((c) => !permanentSet.has(c.id))
+    .filter((c) => inCurrentTerm(c))
     .map((c) => ({
       id: c.id,
       name: c.name,
@@ -512,7 +531,7 @@ export async function fetchClassroomSync(
     }));
 
   const selectedSet = selectedSorted ? new Set(selectedSorted) : null;
-  const hiddenSet = new Set(hiddenSorted);
+  const hiddenSet = new Set([...hiddenSorted, ...permanentSorted]);
   const targetCourses = selectedSet
     ? classroomCourses.filter((c) => selectedSet.has(c.id))
     : classroomCourses.filter((c) => !hiddenSet.has(c.id));

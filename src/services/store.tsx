@@ -1775,6 +1775,8 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           selectedCourseIds: effectiveSelectedIds,
           hiddenCourseIds: effectiveHiddenIds,
           deletedExternalIds: profile.deletedClassroomExternalIds ?? [],
+          permanentExcludedCourseIds: profile.permanentExcludedClassroomCourseIds ?? [],
+          academicTerm,
         }),
         gws.fetchGmailDigestHeaders(token, {
           whitelist: whitelistInfo.whitelist,
@@ -2211,10 +2213,17 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const cleanExcluded = Array.from(new Set(excludedIds.map((x) => x.trim()).filter(Boolean))).filter(
         (id) => !cleanSelected.includes(id)
       );
+      // Bug E: tombstone excluded classes permanently so they never resurface
+      // as "new classes found" on re-sync.
+      const existingPermanent = profile.permanentExcludedClassroomCourseIds ?? [];
+      const nextPermanent = Array.from(
+        new Set([...existingPermanent, ...cleanExcluded])
+      );
       await updateProfile({
         selectedClassroomCourseIds: cleanSelected,
         excludedClassroomCourseIds: cleanExcluded,
         hiddenClassroomCourseIds: cleanExcluded,
+        permanentExcludedClassroomCourseIds: nextPermanent,
         classroomSelectionConfirmed: confirmed,
         classroomSelectionSource: 'user',
         classroomSelectionUpdatedAtUtc: new Date().toISOString(),
@@ -2223,7 +2232,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         void runWorkspaceSync({ forceRefresh: true, selectedIdsOverride: cleanSelected });
       }
     },
-    [runWorkspaceSync, updateProfile]
+    [runWorkspaceSync, updateProfile, profile]
   );
 
   const removeExcludedClassroomData = useCallback(

@@ -123,6 +123,8 @@ export interface UserProfile {
   // Current-Classes Policy: explicit allowlist replaces denylist
   selectedClassroomCourseIds?: string[];
   excludedClassroomCourseIds?: string[];
+  /** Classes the user explicitly excluded — tombstoned permanently so they never resurface as "new". */
+  permanentExcludedClassroomCourseIds?: string[];
   /** Classroom courseWork externalIds the user has deleted — prevents re-import resurrection (Bug A). */
   deletedClassroomExternalIds?: string[];
   classroomSelectionConfirmed?: boolean;

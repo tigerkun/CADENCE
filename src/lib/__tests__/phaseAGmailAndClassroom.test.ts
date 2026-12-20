@@ -168,10 +168,33 @@ describe('Phase A4 — Current-Classes Policy & Migration', () => {
         confirmed: true,
         migratedFromHidden: false,
       },
+      academicTerm: { semesterStartDate: '2026-07-01', semesterEndDate: '2026-12-20' },
       nowMs: Date.parse('2026-12-08T00:00:00Z'),
     });
     assert.deepEqual(classified.newCourses.map((c) => c.id), ['gc_new']);
     assert.deepEqual(classified.stale90dCourseIds, ['gc_old_club']);
+  });
+
+  it('Bug E: previous-term Classroom course never surfaces as "new classes found"', () => {
+    const previousTerm = [
+      ...activeCourses,
+      { id: 'gc_old_term', name: 'Winter 2024-25 History', updateTime: '2025-05-01T10:00:00Z' },
+    ];
+    const classified = classifyClassroomCourses({
+      activeCourses: previousTerm,
+      timetableCourses: TIMETABLE_COURSES,
+      selection: {
+        selectedIds: ['gc_cao'],
+        excludedIds: [],
+        confirmed: true,
+        migratedFromHidden: false,
+      },
+      academicTerm: { semesterStartDate: '2026-07-01', semesterEndDate: '2026-12-20' },
+      nowMs: Date.parse('2026-12-08T00:00:00Z'),
+    });
+    assert.deepEqual(classified.newCourses.map((c) => c.id), ['gc_new']);
+    assert.deepEqual(classified.unconfirmedCourses.map((c) => c.id), []);
+    assert.equal(classified.newCourses.find((c) => c.id === 'gc_old_term'), undefined);
   });
 });
 

@@ -61,6 +61,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const {
     profile,
     uiPrefs,
+    academicTerm,
     courses,
     classroomCourses,
     classroomAnnouncements,
@@ -149,6 +150,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         activeCourses: classroomCourses,
         timetableCourses: courses,
         selection: classroomSelection,
+        academicTerm,
       }),
     [classroomCourses, classroomSelection, courses]
   );
