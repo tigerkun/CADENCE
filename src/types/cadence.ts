@@ -832,7 +832,7 @@ export interface DriveBackupMeta {
   recentBackups: DriveBackupFileMeta[];
 }
 
-export type AccentPresetId = 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
+export type AccentPresetId = 'blue' | 'emerald' | 'violet' | 'amber' | 'rose' | 'sage';
 export type UiTextSize = 'small' | 'normal' | 'large';
 export type UiDensity = 'compact' | 'comfortable';
 export type UiTimeFormat = '12h' | '24h';

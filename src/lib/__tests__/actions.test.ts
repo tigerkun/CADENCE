@@ -1346,19 +1346,19 @@ const ACTION_TEST_SPECS: { [K in ActionName]: ActionTestSpec<K> } = {
       assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'settings' && c.docId === 'uiPrefs'));
     },
     assertUndone: (before, afterUndo) => {
-      assert.equal(afterUndo.uiPrefs?.accentPreset, before.uiPrefs?.accentPreset ?? 'blue');
+      assert.equal(afterUndo.uiPrefs?.accentPreset, before.uiPrefs?.accentPreset ?? 'sage');
     },
   },
   'uiPrefs.reset': {
     invalidInput: 'bad-input',
     validInput: () => ({}),
     assertApplied: (_b, after, calls) => {
-      assert.equal(after.uiPrefs?.accentPreset, 'blue');
+      assert.equal(after.uiPrefs?.accentPreset, 'sage');
       assert.equal(after.uiPrefs?.priorityPreset, 'balanced');
       assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'settings' && c.docId === 'uiPrefs'));
     },
     assertUndone: (before, afterUndo) => {
-      assert.equal(afterUndo.uiPrefs?.accentPreset, before.uiPrefs?.accentPreset ?? 'blue');
+      assert.equal(afterUndo.uiPrefs?.accentPreset, before.uiPrefs?.accentPreset ?? 'sage');
     },
   },
   'billSplit.savePerson': {

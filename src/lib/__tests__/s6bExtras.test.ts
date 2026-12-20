@@ -261,7 +261,7 @@ describe('Customization Pack — Validated UI Prefs, WCAG AA, Priority Presets, 
       'u_test'
     );
 
-    assert.equal(validated.accentPreset, 'blue');
+    assert.equal(validated.accentPreset, 'sage');
     assert.equal(validated.textSize, 'normal');
     assert.equal(validated.density, 'comfortable');
     assert.equal(validated.timeFormat, '12h');
@@ -726,7 +726,7 @@ describe('S6b Backup Round-Trip, Delete All Data Coverage & Voice Fixtures (20 f
       true
     );
     assert.equal(c4Ok.status, 'executed');
-    assert.equal(state.uiPrefs?.accentPreset, 'blue');
+    assert.equal(state.uiPrefs?.accentPreset, 'sage');
 
     // --- X9 Bill Splitting (4 fixtures) ---
     // 9. Add friend Diya

@@ -92,9 +92,21 @@ export const ACCENT_PRESETS: Record<AccentPresetId, AccentPresetSpec> = {
     darkOnAccent: '#FFFFFF',
     darkTextOnDark: '#FB7185',
   },
+  sage: {
+    id: 'sage',
+    label: 'Warm Sage',
+    lightBg: '#6F745B',
+    lightHover: '#5C614A',
+    lightOnAccent: '#FFFFFF',
+    lightTextOnWhite: '#6F745B',
+    darkBg: '#8A917B',
+    darkHover: '#A3AB94',
+    darkOnAccent: '#181614',
+    darkTextOnDark: '#A3AB94',
+  },
 };
 
-export const ACCENT_PRESET_IDS: AccentPresetId[] = ['blue', 'emerald', 'violet', 'amber', 'rose'];
+export const ACCENT_PRESET_IDS: AccentPresetId[] = ['blue', 'emerald', 'violet', 'amber', 'rose', 'sage'];
 
 export const COURSE_ICON_IDS: CourseIconId[] = [
   'book',
@@ -167,7 +179,7 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 export function createDefaultUiPrefs(ownerId: string = 'local'): UiPrefs {
   return {
     ownerId,
-    accentPreset: 'blue',
+    accentPreset: 'sage',
     textSize: 'normal',
     density: 'comfortable',
     timeFormat: '12h',
