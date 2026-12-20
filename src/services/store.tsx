@@ -170,7 +170,7 @@ function createDefaultDriveBackupMeta(): DriveBackupMeta {
   };
 }
 
-function createInitialSnapshot(ownerId: string): PersistedLocalSnapshot {
+export function createInitialSnapshot(ownerId: string): PersistedLocalSnapshot {
   const sample = createSampleCampusData(ownerId);
   return {
     schemaVersion: SCHEMA_VERSION,

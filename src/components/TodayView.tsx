@@ -60,7 +60,7 @@ import {
 } from '../lib/timeline';
 import { formatTimeWithPref } from '../lib/uiPrefs';
 import { useCadence } from '../services/store';
-import { DEFAULT_GYM_EQUIPMENT, type AttendanceStatus, type TodayCardId } from '../types/cadence';
+import { DEFAULT_GYM_EQUIPMENT, type AttendanceStatus, type TaskItem, type TodayCardId } from '../types/cadence';
 
 const StudyPlannerModal = lazy(() => import('./StudyPlannerModal'));
 
@@ -84,6 +84,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     uiPrefs,
     academicTerm,
     courses,
+    classroomCourses,
     attendanceLogs,
     tasks,
     academicEvents,
@@ -159,9 +160,49 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [dayOffset, todayParts.dateLocal]
   );
 
+  // Bug H: TodayView must count the same dataset as TasksView's Pending tab.
+  // TasksView filters tasks by classroom selection; TodayView previously used
+  // raw `tasks`, so its pending count disagreed whenever classroom courses were
+  // selected/excluded. Compute the same classroom-visible set here.
+  const selectedClassroomIds = useMemo(
+    () => new Set(profile.selectedClassroomCourseIds ?? []),
+    [profile.selectedClassroomCourseIds]
+  );
+  const excludedClassroomIds = useMemo(
+    () => new Set(profile.excludedClassroomCourseIds ?? []),
+    [profile.excludedClassroomCourseIds]
+  );
+  const activeClassroomIds = useMemo(
+    () => new Set(classroomCourses.map((c) => c.id)),
+    [classroomCourses]
+  );
+  const classroomCourseIdOf = (t: TaskItem): string | undefined => {
+    if (t.classroomCourseId) return t.classroomCourseId;
+    if (t.externalId?.startsWith('classroom_')) {
+      const rest = t.externalId.slice('classroom_'.length);
+      const sep = rest.indexOf('_');
+      if (sep > 0) return rest.slice(0, sep);
+    }
+    return undefined;
+  };
+  const visibleTasks = useMemo(
+    () =>
+      tasks.filter((t) => {
+        const isClassroom = t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'));
+        if (!isClassroom) return true;
+        const cid = classroomCourseIdOf(t);
+        if (!cid) return true;
+        if (excludedClassroomIds.has(cid)) return false;
+        if (selectedClassroomIds.size > 0 && !selectedClassroomIds.has(cid)) return false;
+        if (activeClassroomIds.size > 0 && !activeClassroomIds.has(cid)) return false;
+        return true;
+      }),
+    [tasks, selectedClassroomIds, excludedClassroomIds, activeClassroomIds]
+  );
+
   const { activeRanked, staleOverdue } = useMemo(
-    () => partitionAndRankTasks(tasks, now, uiPrefs.priorityPreset),
-    [tasks, now, uiPrefs.priorityPreset]
+    () => partitionAndRankTasks(visibleTasks, now, uiPrefs.priorityPreset),
+    [visibleTasks, now, uiPrefs.priorityPreset]
   );
 
   // Context-aware motivational line — reacts to the nearest exam & task load.
@@ -243,9 +284,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [courses, tasks, academicEvents, messSchedule, dayOrderOverrides, workoutLogs, payments]
   );
 
+  // Bug G: sample data must never render in the live timeline for real users,
+  // regardless of hasSampleData (which only gates the sample banner / Setup Wizard).
   const visibleTimelineItems = useMemo(
-    () => (hasSampleData ? timelineData.items : timelineData.items.filter((i) => !i.isSample)),
-    [timelineData.items, hasSampleData]
+    () => timelineData.items.filter((i) => !i.isSample),
+    [timelineData.items]
   );
 
   const liveBanner = useMemo(() => {
