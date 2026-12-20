@@ -146,6 +146,56 @@ describe('S5a — Read-Only Gmail Digest, Newsletter Skip, Batching & Review Que
       assert.equal(built.event.sourceMessageId, 'm_exam_1');
     }
   });
+
+  it('Bug F: same sender/subject/date re-synced under a new messageId is flagged duplicate', () => {
+    const first = buildEmailReviewItemFromExtraction({
+      extracted: {
+        messageId: 'm_exam_1',
+        actionable: true,
+        category: 'exam',
+        title: 'CS304 Midsem Exam',
+        summary: 'Held in LH-101 at 10:00 AM',
+        dateLocal: '2026-09-20',
+        timeLocal: '10:00',
+        courseHint: 'CS304',
+        confidence: 'high',
+      },
+      from: 'sharma@campus.edu',
+      subject: 'CS304 Midsem',
+      receivedAtUtc: '2026-09-10T04:00:00Z',
+      courses: sampleCourses,
+      tasks: [],
+      academicEvents: [],
+      emailReviewQueue: [],
+      processedEmailIds: [],
+    });
+    assert.equal(first.duplicateOf, undefined);
+
+    // Same event re-synced with a brand-new Gmail messageId must not queue again.
+    const dup = buildEmailReviewItemFromExtraction({
+      extracted: {
+        messageId: 'm_exam_1_resync',
+        actionable: true,
+        category: 'exam',
+        title: 'CS304 Midsem Exam',
+        summary: 'Held in LH-101 at 10:00 AM',
+        dateLocal: '2026-09-20',
+        timeLocal: '10:00',
+        courseHint: 'CS304',
+        confidence: 'high',
+      },
+      from: 'sharma@campus.edu',
+      subject: 'CS304 Midsem',
+      receivedAtUtc: '2026-09-11T04:00:00Z',
+      courses: sampleCourses,
+      tasks: [],
+      academicEvents: [],
+      emailReviewQueue: [first],
+      processedEmailIds: [],
+    });
+    assert.equal(dup.duplicateOf, first.id);
+    assert.equal(dup.possibleDuplicateReason, 'Same email already in review queue');
+  });
 });
 
 describe('S5b — Money, Recurring Dues, Mess Realism & Campus Maps', () => {

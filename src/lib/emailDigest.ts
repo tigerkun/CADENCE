@@ -559,6 +559,25 @@ export function buildEmailReviewItemFromExtraction(params: {
     possibleDuplicateReason = `Already added as event "${existingEventByMsg.title}"`;
   }
 
+  // Signature dedup: same sender + subject + date under a different Gmail
+  // messageId is the same event re-synced - queue it once only.
+  if (!duplicateOf && dateLocal) {
+    const normFrom = normalizeTitleTokens(from);
+    const normSubject = normalizeTitleTokens(subject);
+    const sigMatch = emailReviewQueue.find((q) => {
+      if (q.messageId === extracted.messageId) return false;
+      if (!q.dateLocal || q.dateLocal !== dateLocal) return false;
+      return (
+        normalizeTitleTokens(q.from) === normFrom &&
+        normalizeTitleTokens(q.subject) === normSubject
+      );
+    });
+    if (sigMatch) {
+      duplicateOf = sigMatch.id;
+      possibleDuplicateReason = 'Same email already in review queue';
+    }
+  }
+
   // Fuzzy duplicate warning (still surfaceable, just flagged)
   if (!possibleDuplicateReason) {
     const normTitle = normalizeTitleTokens(cleanTitle);
