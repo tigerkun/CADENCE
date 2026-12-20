@@ -97,7 +97,7 @@ Removed/relocated: Planned Study Blocks → Tasks, Reminders → Life → Remind
 
 ## GATES (run after EVERY commit)
 - `npx tsc --noEmit` — clean
-- `npm test` — 427 pass, 0 fail
+- `npm test` — 428 pass, 0 fail
 - `npm run build` — vite + esbuild + PWA generateW succeeded
 
 ## Commits (pushed to origin main up to 69c2ab0; Bugs E–L commits are LOCAL, not pushed)
@@ -105,10 +105,7 @@ Pushed (earlier editorial UI work): 7c0946b, 1928741, f487f41, 4c884ac, cd90006,
 LOCAL (not pushed):
 - 50c7e7e fix(sync): exclude previous-term Classroom classes when no term configured (Bug E)
 - d4e16df fix(ux): quarantine sample data + align Today pending count with TasksView (Bug G, Bug H)
-- TodayView: use resolveClassroomSelectionState for classroom filter + deletedExternalIds filter + self-heal tombstone (Bug H)
-- TasksView: filter deletedExternalIds in visibleTasks (Bug H self-heal)
-- emailDigest.ts: dedupeEmailQueue compaction (Bug F)
-- store.tsx: pullGmailDigest dedupe existing queue on load (Bug F)
+- 427977f fix(sync/ux): Bugs E-H — classroom tombstones, Tasks pending sync, email dedupe compaction (Bug E/G/H/F)
 Previously committed on this branch (Bugs I, K, L): b0cdf05, d122c8f, d74e86a.
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).
