@@ -529,17 +529,18 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       {/* Header & Subtab Navigation */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
+          <div className="text-eyebrow">TIMETABLE</div>
+          <h1 className="text-display sm:text-display-lg">
             Timetable &amp; Semester Calendar
           </h1>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-xs text-[var(--cadence-ink-soft)]">
             Weekly grid, Month &amp; Semester views, skip calculator ({profile.attendanceMode === 'semester_total' ? 'Semester-total' : 'To-date'} · {profile.attendanceScope === 'overall' ? 'Overall' : 'Per-subject'}), exams &amp; term dates
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 cursor-pointer">
-            <FileUp className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+          <label className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1.5 cursor-pointer">
+            <FileUp className="w-4 h-4 text-[var(--cadence-accent-text)]" />
             <span>Photo / PDF</span>
             <input
               type="file"
@@ -551,7 +552,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               }}
             />
           </label>
-          <label className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 cursor-pointer">
+          <label className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1.5 cursor-pointer">
             <Calendar className="w-4 h-4 text-[#15803D] dark:text-[#34D399]" />
             <span>.ics</span>
             <input
@@ -567,7 +568,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           <button
             type="button"
             onClick={openNewCourseForm}
-            className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
+            className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium hover:cadence-accent-bg inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>Add Course</span>
@@ -576,7 +577,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       </div>
 
       {/* Subtab Bar */}
-      <div className="no-print inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
+      <div className="no-print flex flex-wrap gap-1 -mb-px border-b border-[var(--cadence-border)] pb-1">
         {(
           [
             ['grid', 'Weekly Grid', true],
@@ -597,10 +598,10 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               type="button"
               data-testid={`timetable-subtab-${key}`}
               onClick={() => setSubtab(key)}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 whitespace-nowrap transition-colors ${
                 subtab === key
-                  ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
+                  : 'border-b-transparent text-[var(--cadence-ink-soft)]'
               }`}
             >
               {label}
@@ -612,7 +613,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       {(subtab === 'month' || subtab === 'semester') && (
         <Suspense
           fallback={
-            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+            <div className="rounded-2xl cadence-panel overflow-hidden p-8 text-center text-xs text-[var(--cadence-ink-soft)]">
               Loading semester calendar…
             </div>
           }
@@ -630,7 +631,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       {subtab === 'exam_prep' && flags.examPrepEnabled && (
         <Suspense
           fallback={
-            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+            <div className="rounded-2xl cadence-panel overflow-hidden p-8 text-center text-xs text-[var(--cadence-ink-soft)]">
               Loading Exam Prep…
             </div>
           }
@@ -643,7 +644,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       {subtab === 'grades' && flags.gradesTrackerEnabled && (
         <Suspense
           fallback={
-            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+            <div className="rounded-2xl cadence-panel overflow-hidden p-8 text-center text-xs text-[var(--cadence-ink-soft)]">
               Loading Grades Tracker…
             </div>
           }
@@ -656,7 +657,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       {subtab === 'contacts' && flags.courseContactsEnabled && (
         <Suspense
           fallback={
-            <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-8 text-center text-xs text-[#6B7280]">
+            <div className="rounded-2xl cadence-panel overflow-hidden p-8 text-center text-xs text-[var(--cadence-ink-soft)]">
               Loading Course Contacts…
             </div>
           }
@@ -666,7 +667,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       )}
 
       {importing && (
-        <div className="rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 flex items-center gap-2.5 text-sm text-[#2563EB] dark:text-[#60A5FA]">
+        <div className="rounded-xl cadence-panel overflow-hidden p-4 flex items-center gap-2.5 text-sm text-[var(--cadence-accent-text)]">
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Extracting timetable rows…</span>
         </div>
@@ -674,12 +675,11 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
 
       {/* OCR / ICS Import Review Table (M1b: highlights low-confidence cells in amber) */}
       {ocrDraftRows && (
-        <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+        <section className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
-                Review Imported Timetable ({ocrDraftRows.length} rows)
-              </h2>
+              <div className="text-eyebrow">IMPORT REVIEW</div>
+              <h2 className="text-display-sm">Review Imported Timetable ({ocrDraftRows.length} rows)</h2>
               <p className="text-xs text-[#B45309] dark:text-[#FBBF24]">
                 Rows highlighted in amber had low OCR confidence — verify times &amp; rooms before saving.
               </p>
@@ -687,7 +687,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             <button
               type="button"
               onClick={() => setOcrDraftRows(null)}
-              className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280] hover:text-[#111827]"
+              className="min-h-[40px] px-3 rounded-lg text-xs text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)]"
             >
               Cancel
             </button>
@@ -695,7 +695,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#E4E7EF] dark:border-[#262B38] text-[#6B7280] dark:text-[#94A3B8]">
+                <tr className="border-b border-[var(--cadence-border)] dark:border-[var(--cadence-border)] text-[var(--cadence-ink-soft)]">
                   <th className="py-2 pr-2">Code</th>
                   <th className="py-2 pr-2">Name</th>
                   <th className="py-2 pr-2">Day</th>
@@ -719,7 +719,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                             prev ? prev.map((r, idx) => (idx === i ? { ...r, code: e.target.value } : r)) : null
                           )
                         }
-                        className="w-20 rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
+                        className="w-20 rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 py-1 md-compact"
                       />
                     </td>
                     <td className="py-2 pr-2">
@@ -730,7 +730,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                             prev ? prev.map((r, idx) => (idx === i ? { ...r, name: e.target.value } : r)) : null
                           )
                         }
-                        className="w-40 rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
+                        className="w-40 rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 py-1 md-compact"
                       />
                     </td>
                     <td className="py-2 pr-2">
@@ -741,7 +741,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                             prev ? prev.map((r, idx) => (idx === i ? { ...r, dayOfWeek: Number(e.target.value) } : r)) : null
                           )
                         }
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
+                        className="rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 py-1 md-compact"
                       >
                         {DAY_LABELS.map((dl, dIdx) => (
                           <option key={dl} value={dIdx}>
@@ -759,7 +759,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                             prev ? prev.map((r, idx) => (idx === i ? { ...r, startLocal: e.target.value } : r)) : null
                           )
                         }
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
+                        className="rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 py-1 md-compact"
                       />
                     </td>
                     <td className="py-2 pr-2">
@@ -771,7 +771,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                             prev ? prev.map((r, idx) => (idx === i ? { ...r, endLocal: e.target.value } : r)) : null
                           )
                         }
-                        className="rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
+                        className="rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 py-1 md-compact"
                       />
                     </td>
                     <td className="py-2 pr-2">
@@ -782,7 +782,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                             prev ? prev.map((r, idx) => (idx === i ? { ...r, location: e.target.value } : r)) : null
                           )
                         }
-                        className="w-28 rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 py-1 md-compact"
+                        className="w-28 rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 py-1 md-compact"
                       />
                     </td>
                     <td className="py-2">
@@ -806,7 +806,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             <button
               type="button"
               onClick={() => void handleConfirmOcrDraft()}
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8]"
+              className="min-h-[44px] px-5 rounded-xl cadence-accent-bg text-white text-sm font-medium hover:cadence-accent-bg"
             >
               Confirm &amp; Import Courses
             </button>
@@ -826,8 +826,8 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 onClick={() => setSelectedDay(d)}
                 className={`min-h-[44px] flex-1 min-w-[54px] rounded-xl text-xs font-semibold transition-colors ${
                   selectedDay === d
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]'
+                    ? 'cadence-accent-bg text-white'
+                    : 'cadence-panel overflow-hidden text-[var(--cadence-ink-soft)]'
                 }`}
               >
                 {DAY_LABELS[d]}
@@ -836,9 +836,9 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           </div>
 
           {/* Mobile Single-Day Agenda */}
-          <div className="md:hidden rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+          <div className="md:hidden rounded-2xl cadence-panel overflow-hidden divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
             {slotsByDay[selectedDay].length === 0 ? (
-              <div className="p-6 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="p-6 text-center text-xs text-[var(--cadence-ink-soft)]">
                 No classes on {DAY_LABELS[selectedDay]}.
               </div>
             ) : (
@@ -847,17 +847,17 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   key={`${course.id}_${block.blockId}`}
                   type="button"
                   onClick={() => setSelectedCourseId(course.id)}
-                  className="w-full text-left p-4 flex items-center gap-3 hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+                  className="w-full text-left p-4 flex items-center gap-3 hover:bg-[var(--cadence-bg-soft)] dark:hover:bg-[var(--cadence-bg-soft)]"
                 >
                   <div
                     className="w-3 h-10 rounded-full shrink-0"
                     style={{ backgroundColor: uiPrefs.courseStylesById[course.id]?.color || course.color }}
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                    <div className="text-sm font-semibold text-[var(--cadence-ink)] truncate">
                       {courseDisplayName(course)}
                     </div>
-                    <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] font-mono tabular-nums">
+                    <div className="text-xs text-[var(--cadence-ink-soft)] font-mono tabular-nums">
                       {formatTimeWithPref(block.startLocal, uiPrefs.timeFormat)} – {formatTimeWithPref(block.endLocal, uiPrefs.timeFormat)}
                       {course.location ? ` · ${course.location}` : ''}
                     </div>
@@ -872,17 +872,17 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             {WORK_DAYS.map((d) => (
               <div
                 key={d}
-                className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden flex flex-col"
+                className="rounded-2xl cadence-panel overflow-hidden overflow-hidden flex flex-col"
               >
-                <div className="px-3.5 py-2.5 border-b border-[#E4E7EF] dark:border-[#262B38] text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] flex items-center justify-between">
+                <div className="px-3.5 py-2.5 border-b border-[var(--cadence-border)] dark:border-[var(--cadence-border)] text-xs font-semibold text-[var(--cadence-ink)] flex items-center justify-between">
                   <span>{DAY_LABELS[d]}</span>
-                  <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                  <span className="font-mono text-[var(--cadence-ink-soft)]">
                     {slotsByDay[d].length}
                   </span>
                 </div>
                 <div className="p-2.5 space-y-2 flex-1">
                   {slotsByDay[d].length === 0 ? (
-                    <div className="py-8 text-center text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+                    <div className="py-8 text-center text-[11px] text-[var(--cadence-ink-soft)]">
                       Free
                     </div>
                   ) : (
@@ -891,25 +891,25 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                         key={`${course.id}_${block.blockId}`}
                         type="button"
                         onClick={() => setSelectedCourseId(course.id)}
-                        className="w-full text-left rounded-xl p-2.5 border border-[#E4E7EF] dark:border-[#262B38] hover:border-[#2563EB]/50 transition-colors bg-[#F6F7FA] dark:bg-[#0D0F14] space-y-1"
+                        className="w-full text-left rounded-xl p-2.5 border-[var(--cadence-border)] hover:border-[var(--cadence-accent)]/50 transition-colors bg-[var(--cadence-bg-soft)] space-y-1"
                       >
                         <div className="flex items-center gap-1.5">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: uiPrefs.courseStylesById[course.id]?.color || course.color }}
                           />
-                          <span className="text-xs font-bold text-[#111827] dark:text-[#F1F5F9] truncate">
+                          <span className="text-xs font-bold text-[var(--cadence-ink)] truncate">
                             {courseDisplayName(course)}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#4B5563] dark:text-[#94A3B8] line-clamp-2 leading-tight">
+                        <div className="text-[11px] text-[var(--cadence-ink-soft)] line-clamp-2 leading-tight">
                           {course.name}
                         </div>
-                        <div className="font-mono text-[10px] tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
+                        <div className="font-mono text-[10px] tabular-nums text-[var(--cadence-ink-soft)]">
                           {formatTimeWithPref(block.startLocal, uiPrefs.timeFormat)}–{formatTimeWithPref(block.endLocal, uiPrefs.timeFormat)}
                         </div>
                         {course.location && (
-                          <div className="text-[10px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                          <div className="text-[10px] text-[var(--cadence-ink-soft)] truncate">
                             {course.location}
                           </div>
                         )}
@@ -927,16 +927,16 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       {subtab === 'attendance' && (
         <div className="space-y-4">
           {/* Overall Summary Strip */}
-          <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-2xl cadence-panel overflow-hidden p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="text-xs text-[var(--cadence-ink-soft)]">
                 Overall Attendance ({profile.attendanceMode === 'semester_total' ? 'Semester-total' : 'To-date'} mode · Target {profile.defaultTargetAttendancePct}%)
               </div>
               <div className="flex items-baseline gap-3">
-                <span className="font-mono text-2xl font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                <span className="font-mono text-2xl font-bold tabular-nums text-[var(--cadence-ink)]">
                   {overallAttendance.currentPct.toFixed(1)}%
                 </span>
-                <span className="text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                <span className="text-xs text-[var(--cadence-ink-soft)]">
                   {overallAttendance.attended} attended · {overallAttendance.missed} missed · {overallAttendance.cancelled} cancelled
                 </span>
               </div>
@@ -955,7 +955,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           </div>
 
           {/* Per-Course Breakdown */}
-          <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+          <div className="rounded-2xl cadence-panel overflow-hidden divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
             {courses.map((course) => {
               const summary = computeCourseAttendance(
                 course,
@@ -984,12 +984,12 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedCourseId(course.id)}
-                        className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] hover:underline truncate"
+                        className="text-sm font-semibold text-[var(--cadence-ink)] hover:underline truncate"
                       >
                         {courseDisplayName(course)}
                       </button>
                     </div>
-                    <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <div className="text-xs text-[var(--cadence-ink-soft)]">
                       Attended {summary.attended} · Missed {summary.missed} · Term total {summary.totalTermOccurrences} · Target {summary.targetPct}%
                     </div>
                   </div>
@@ -1015,21 +1015,21 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={(e) => void handleAddExam(e)}
-            className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+            className="lg:col-span-5 rounded-2xl cadence-panel overflow-hidden p-5 space-y-3"
           >
-            <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">Add Exam / Quiz</h2>
+            <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">Add Exam / Quiz</h2>
             <input
               type="text"
               required
               value={examLabel}
               onChange={(e) => setExamLabel(e.target.value)}
               placeholder="e.g. CS301 Mid-Semester Exam"
-              className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             />
             <select
               value={examCourseId}
               onChange={(e) => setExamCourseId(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             >
               <option value="">Link course (optional)</option>
               {courses.map((c) => (
@@ -1044,13 +1044,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 required
                 value={examDate}
                 onChange={(e) => setExamDate(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
               />
               <input
                 type="time"
                 value={examTime}
                 onChange={(e) => setExamTime(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
               />
             </div>
             <input
@@ -1058,19 +1058,19 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               value={examRoom}
               onChange={(e) => setExamRoom(e.target.value)}
               placeholder="Exam Hall / Room (e.g. Main Hall A)"
-              className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             />
             <button
               type="submit"
-              className="w-full min-h-[44px] rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8]"
+              className="w-full min-h-[44px] rounded-xl cadence-accent-bg text-white text-sm font-medium hover:cadence-accent-bg"
             >
               Save Exam
             </button>
           </form>
 
-          <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+          <div className="lg:col-span-7 rounded-2xl cadence-panel overflow-hidden divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
             {exams.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="p-8 text-center text-xs text-[var(--cadence-ink-soft)]">
                 No exams added yet. Add midsems, quizzes, or endsems to track countdowns and set Cadence Calendar alerts.
               </div>
             ) : (
@@ -1090,10 +1090,10 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   return (
                   <div key={ex.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <div className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                      <div className="text-sm font-semibold text-[var(--cadence-ink)]">
                         {ex.title}
                       </div>
-                      <div className="text-xs text-[#4B5563] dark:text-[#94A3B8]">
+                      <div className="text-xs text-[var(--cadence-ink-soft)]">
                         {formatUtcForDisplay(startUtc, profile.timeZone)}
                         {ex.room ? ` · ${ex.room}` : ''}
                       </div>
@@ -1107,7 +1107,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
+                          className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-accent-text)] inline-flex items-center gap-1"
                         >
                           <MapPin className="w-3.5 h-3.5" />
                           <span>Open in Maps</span>
@@ -1127,7 +1127,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                               popupMinutesBefore: 60,
                             })
                           }
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9]"
+                          className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)]"
                         >
                           {ex.calendarEventId ? 'Update Alert' : 'Add Cal Alert'}
                         </button>
@@ -1135,7 +1135,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void deleteAcademicEvent(ex.id)}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C]"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                         aria-label="Delete exam"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1153,19 +1153,19 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       {subtab === 'term' && (
         <div className="space-y-5">
           {/* Import Academic Calendar CTA Card */}
-          <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-2xl cadence-panel overflow-hidden p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1 max-w-xl">
-              <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
                 Import College Academic Calendar
               </h2>
-              <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <p className="text-xs text-[var(--cadence-ink-soft)]">
                 Upload a photo, screenshot, PDF, or .ics file of your semester calendar. Review low-confidence rows and resolve ambiguous years before saving holidays, breaks, exam weeks, fee deadlines, and working-Saturday day-order swaps.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowAcademicCalendarImport(true)}
-              className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8] inline-flex items-center gap-2 shrink-0"
+              className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-semibold hover:cadence-accent-bg inline-flex items-center gap-2 shrink-0"
             >
               <FileUp className="w-4 h-4" />
               <span>Import Academic Calendar (Photo / PDF / .ics)</span>
@@ -1175,14 +1175,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Semester Bounds + Day-Order Overrides */}
             <div className="lg:col-span-5 space-y-5">
-              <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">Semester Bounds</h2>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-4">
+                <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">Semester Bounds</h2>
+                <p className="text-xs text-[var(--cadence-ink-soft)]">
                   Controls the total class occurrences denominator (T) in semester-total attendance calculations.
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Start Date</label>
+                    <label className="text-xs text-[var(--cadence-ink-soft)]">Start Date</label>
                     <input
                       type="date"
                       value={academicTerm.semesterStartDate}
@@ -1191,11 +1191,11 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           void updateAcademicTerm({ semesterStartDate: e.target.value });
                         }
                       }}
-                      className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                      className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-[#6B7280] dark:text-[#94A3B8]">End Date</label>
+                    <label className="text-xs text-[var(--cadence-ink-soft)]">End Date</label>
                     <input
                       type="date"
                       value={academicTerm.semesterEndDate}
@@ -1204,21 +1204,21 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           void updateAcademicTerm({ semesterEndDate: e.target.value });
                         }
                       }}
-                      className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                      className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Day-Order Overrides */}
-              <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+              <div className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-4">
                 <div className="flex items-center gap-2">
-                  <Repeat className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
-                  <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                  <Repeat className="w-4 h-4 text-[var(--cadence-accent-text)]" />
+                  <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
                     Day-Order Swaps
                   </h2>
                 </div>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[var(--cadence-ink-soft)]">
                   When a working Saturday (or weekday) follows another weekday&rsquo;s timetable. Honored automatically by Today&rsquo;s timeline and attendance totals.
                 </p>
                 <form onSubmit={(e) => void handleAddDayOrderOverride(e)} className="space-y-2.5">
@@ -1228,13 +1228,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                       required
                       value={overrideDate}
                       onChange={(e) => setOverrideDate(e.target.value)}
-                      className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                      className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                       aria-label="Day-order swap date"
                     />
                     <select
                       value={overrideFollowsDow}
                       onChange={(e) => setOverrideFollowsDow(Number(e.target.value))}
-                      className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                      className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                       aria-label="Follows weekday"
                     >
                       {DAY_LABELS.map((dl, idx) => (
@@ -1252,11 +1252,11 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                       value={overrideLabel}
                       onChange={(e) => setOverrideLabel(e.target.value)}
                       placeholder="e.g. Working Saturday (Wednesday Timetable)"
-                      className="flex-1 min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                      className="flex-1 min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                     />
                     <button
                       type="submit"
-                      className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] shrink-0"
+                      className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium hover:cadence-accent-bg shrink-0"
                     >
                       Add Swap
                     </button>
@@ -1264,7 +1264,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 </form>
 
                 {dayOrderOverrides.length === 0 ? (
-                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  <p className="text-xs text-[var(--cadence-ink-soft)]">
                     No day-order swaps configured yet.
                   </p>
                 ) : (
@@ -1275,10 +1275,10 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                       .map((ov) => (
                         <div key={ov.dateLocal} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                           <div className="min-w-0">
-                            <div className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                            <div className="font-mono font-semibold text-[var(--cadence-ink)]">
                               {ov.dateLocal} · Follows {DAY_LABELS[ov.followsDayOfWeek]}
                             </div>
-                            <div className="text-[#4B5563] dark:text-[#94A3B8] truncate">{ov.label}</div>
+                            <div className="text-[var(--cadence-ink-soft)] truncate">{ov.label}</div>
                           </div>
                           <button
                             type="button"
@@ -1297,20 +1297,20 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             {/* Right Column: Academic Events + Legacy Quick Holidays */}
             <div className="lg:col-span-7 space-y-5">
               {/* Academic Calendar Events */}
-              <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
+              <div className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                    <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
                       Academic Calendar Events ({academicEvents.length})
                     </h2>
-                    <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                    <p className="text-xs text-[var(--cadence-ink-soft)]">
                       Holidays &amp; breaks automatically pause classes and adjust your attendance denominator.
                     </p>
                   </div>
                 </div>
 
                 {academicEvents.length === 0 ? (
-                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                  <p className="text-xs text-[var(--cadence-ink-soft)]">
                     No academic events yet. Use &ldquo;Import Academic Calendar&rdquo; above to load your semester schedule.
                   </p>
                 ) : (
@@ -1333,10 +1333,10 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           >
                             <div className="min-w-0 space-y-0.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                                <span className="font-semibold text-[var(--cadence-ink)]">
                                   {ev.title}
                                 </span>
-                                <span className="text-[11px] font-medium text-[#4B5563] dark:text-[#94A3B8]">
+                                <span className="text-[11px] font-medium text-[var(--cadence-ink-soft)]">
                                   · {EVENT_TYPE_LABELS[ev.type]}
                                 </span>
                                 {needsReview && (
@@ -1346,13 +1346,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div className="font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                              <div className="font-mono text-[var(--cadence-ink-soft)]">
                                 {dateRange}
                                 {!ev.allDay && ev.startTimeLocal ? ` · ${formatTimeDisplay(ev.startTimeLocal)}` : ''}
                                 {ev.room ? ` · ${ev.room}` : ''}
                               </div>
                               {ev.notes && (
-                                <div className="text-[#4B5563] dark:text-[#94A3B8]">{ev.notes}</div>
+                                <div className="text-[var(--cadence-ink-soft)]">{ev.notes}</div>
                               )}
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
@@ -1375,7 +1375,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void deleteAcademicEvent(ev.id)}
-                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C]"
+                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                                 aria-label={`Delete ${ev.title}`}
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1389,8 +1389,8 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               </div>
 
               {/* Manual Single-Day Holidays */}
-              <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-4">
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+              <div className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-4">
+                <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
                   Quick Single-Day Holidays (excluded from attendance &amp; timeline)
                 </h2>
                 <form onSubmit={(e) => void handleAddHoliday(e)} className="flex flex-wrap gap-2">
@@ -1399,7 +1399,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     required
                     value={holidayDate}
                     onChange={(e) => setHolidayDate(e.target.value)}
-                    className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                    className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                   />
                   <input
                     type="text"
@@ -1407,11 +1407,11 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     value={holidayLabel}
                     onChange={(e) => setHolidayLabel(e.target.value)}
                     placeholder="Holiday name (e.g. Diwali Break)"
-                    className="flex-1 min-w-[160px] min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                    className="flex-1 min-w-[160px] min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                   />
                   <button
                     type="submit"
-                    className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8]"
+                    className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium hover:cadence-accent-bg"
                   >
                     Add Holiday
                   </button>
@@ -1424,11 +1424,11 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     .map((ev) => (
                       <div key={ev.id} className="py-2.5 flex items-center justify-between text-xs gap-2">
                         <div className="min-w-0">
-                          <span className="font-mono font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                          <span className="font-mono font-semibold text-[var(--cadence-ink)]">
                             {ev.startDate === ev.endDate ? ev.startDate : `${ev.startDate} → ${ev.endDate}`}
                           </span>
-                          <span className="mx-2 text-[#6B7280]">·</span>
-                          <span className="text-[#4B5563] dark:text-[#94A3B8]">{ev.title}</span>
+                          <span className="mx-2 text-[var(--cadence-ink-soft)]">·</span>
+                          <span className="text-[var(--cadence-ink-soft)]">{ev.title}</span>
                         </div>
                         <button
                           type="button"
@@ -1453,18 +1453,18 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between gap-2">
+          <div className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-2xl cadence-panel overflow-hidden overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--cadence-border)] dark:border-[var(--cadence-border)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
                   className="w-3 h-3 rounded-full shrink-0"
                   style={{ backgroundColor: selectedCourse.color }}
                 />
                 <div className="min-w-0">
-                  <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9] truncate">
+                  <h2 className="text-base font-semibold text-[var(--cadence-ink)] truncate">
                     {selectedCourse.code} · {selectedCourse.name}
                   </h2>
-                  <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate">
+                  <p className="text-xs text-[var(--cadence-ink-soft)] truncate">
                     {selectedCourse.professor || 'Professor not set'}
                     {selectedCourse.location ? ` · ${selectedCourse.location}` : ''}
                   </p>
@@ -1473,7 +1473,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedCourseId(null)}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563] dark:text-[#94A3B8]"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--cadence-ink-soft)]"
                 aria-label="Close class details"
               >
                 <X className="w-5 h-5" />
@@ -1493,13 +1493,13 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   dayOrderOverrides
                 );
                 return (
-                  <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3.5 flex items-center justify-between">
+                  <div className="rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] p-3.5 flex items-center justify-between">
                     <div>
-                      <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">Attendance</div>
-                      <div className="font-mono text-xl font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
+                      <div className="text-xs text-[var(--cadence-ink-soft)]">Attendance</div>
+                      <div className="font-mono text-xl font-bold tabular-nums text-[var(--cadence-ink)]">
                         {s.currentPct.toFixed(1)}%
                       </div>
-                      <div className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                      <div className="text-xs text-[var(--cadence-ink-soft)]">
                         {s.attended} attended · {s.missed} missed · {s.cancelled} cancelled
                       </div>
                     </div>
@@ -1527,7 +1527,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     setSelectedCourseId(null);
                     onOpenVoiceCapture(cid);
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] text-white text-xs font-medium inline-flex items-center gap-1.5"
+                  className="min-h-[40px] px-3.5 rounded-xl cadence-accent-bg text-white text-xs font-medium inline-flex items-center gap-1.5"
                 >
                   <Mic className="w-3.5 h-3.5" />
                   <span>Dictate HW for {selectedCourse.code}</span>
@@ -1540,9 +1540,9 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+                    className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
                   >
-                    <MapPin className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <MapPin className="w-3.5 h-3.5 text-[var(--cadence-accent-text)]" />
                     <span>Open in Maps</span>
                   </a>
                 )}
@@ -1550,7 +1550,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleAddProfessorToWhitelist(selectedCourse.professorEmail!)}
-                    className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+                    className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
                   >
                     <Mail className="w-3.5 h-3.5" />
                     <span>Whitelist Prof Email</span>
@@ -1560,29 +1560,29 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
 
               {/* Weekly Blocks + Quick Attendance Today */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#4B5563] dark:text-[#94A3B8]">
+                <div className="text-xs font-semibold text-[var(--cadence-ink-soft)]">
                   Weekly Schedule Blocks
                 </div>
                 {Object.values(selectedCourse.scheduleBlocksById).map((blk) => (
                   <div
                     key={blk.blockId}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-[#E4E7EF] dark:border-[#262B38] text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-[var(--cadence-border)] dark:border-[var(--cadence-border)] text-xs"
                   >
-                    <span className="font-mono text-[#111827] dark:text-[#F1F5F9]">
+                    <span className="font-mono text-[var(--cadence-ink)]">
                       {DAY_LABELS[blk.dayOfWeek]} · {formatTimeDisplay(blk.startLocal)} – {formatTimeDisplay(blk.endLocal)}
                     </span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => void setAttendanceStatus(selectedCourse.id, blk.blockId, todayLocal, 'attended')}
-                        className="px-2 py-1 rounded-md border border-[#E4E7EF] dark:border-[#262B38] hover:bg-[#DCFCE7] dark:hover:bg-[#052E16]"
+                        className="px-2 py-1 rounded-md border-[var(--cadence-border)] hover:bg-[#DCFCE7] dark:hover:bg-[#052E16]"
                       >
                         +Attended
                       </button>
                       <button
                         type="button"
                         onClick={() => void setAttendanceStatus(selectedCourse.id, blk.blockId, todayLocal, 'missed')}
-                        className="px-2 py-1 rounded-md border border-[#E4E7EF] dark:border-[#262B38] hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]"
+                        className="px-2 py-1 rounded-md border-[var(--cadence-border)] hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]"
                       >
                         +Missed
                       </button>
@@ -1593,18 +1593,18 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
 
               {/* Linked Assignments */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#4B5563] dark:text-[#94A3B8]">
+                <div className="text-xs font-semibold text-[var(--cadence-ink-soft)]">
                   Linked Assignments
                 </div>
                 {tasks.filter((t) => t.courseId === selectedCourse.id && !t.completed).length === 0 ? (
-                  <p className="text-xs text-[#6B7280]">No open assignments linked to this course.</p>
+                  <p className="text-xs text-[var(--cadence-ink-soft)]">No open assignments linked to this course.</p>
                 ) : (
                   tasks
                     .filter((t) => t.courseId === selectedCourse.id && !t.completed)
                     .map((t) => (
-                      <div key={t.id} className="text-xs text-[#111827] dark:text-[#F1F5F9] flex justify-between">
+                      <div key={t.id} className="text-xs text-[var(--cadence-ink)] flex justify-between">
                         <span className="truncate">{t.title}</span>
-                        <span className="text-[#6B7280] shrink-0 ml-2">
+                        <span className="text-[var(--cadence-ink-soft)] shrink-0 ml-2">
                           {t.dueAtUtc ? formatUtcForDisplay(t.dueAtUtc, profile.timeZone, { includeTime: false }) : 'No due'}
                         </span>
                       </div>
@@ -1613,7 +1613,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between pb-safe">
+            <div className="px-5 py-3.5 border-t border-[var(--cadence-border)] dark:border-[var(--cadence-border)] flex items-center justify-between pb-safe">
               <button
                 type="button"
                 onClick={() => {
@@ -1632,7 +1632,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   setSelectedCourseId(null);
                   openEditCourseForm(c);
                 }}
-                className="min-h-[40px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium"
+                className="min-h-[40px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium"
               >
                 Edit Course
               </button>
@@ -1650,16 +1650,17 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         >
           <form
             onSubmit={(e) => void handleSaveCourse(e)}
-            className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden"
+            className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl cadence-panel overflow-hidden overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-[#E4E7EF] dark:border-[#262B38] flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#111827] dark:text-[#F1F5F9]">
+            <div className="px-5 py-4 border-b border-[var(--cadence-border)] dark:border-[var(--cadence-border)] flex items-center justify-between">
+              <div className="text-eyebrow">COURSE</div>
+              <h2 className="text-display-sm">
                 {editingCourseId ? 'Edit Course' : 'Add Course'}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowCourseForm(false)}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#4B5563]"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--cadence-ink-soft)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1672,14 +1673,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="CS301"
-                  className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                 />
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Course name"
-                  className="col-span-2 min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  className="col-span-2 min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                 />
               </div>
 
@@ -1688,14 +1689,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   value={professor}
                   onChange={(e) => setProfessor(e.target.value)}
                   placeholder="Professor name"
-                  className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                 />
                 <input
                   type="email"
                   value={professorEmail}
                   onChange={(e) => setProfessorEmail(e.target.value)}
                   placeholder="Professor email (optional)"
-                  className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                 />
               </div>
 
@@ -1704,7 +1705,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="Room / Building (Maps query)"
-                  className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                 />
                 <input
                   type="number"
@@ -1713,7 +1714,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   value={targetPct}
                   onChange={(e) => setTargetPct(e.target.value)}
                   placeholder="Target attendance %"
-                  className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                 />
               </div>
 
@@ -1721,7 +1722,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 <select
                   value={classroomCourseId}
                   onChange={(e) => setClassroomCourseId(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+                  className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                 >
                   <option value="">Link Google Classroom course (optional)</option>
                   {classroomCourses.map((cc) => (
@@ -1734,14 +1735,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
 
               {/* Color Swatches */}
               <div className="flex items-center gap-2 pt-1">
-                <span className="text-xs text-[#6B7280]">Color:</span>
+                <span className="text-xs text-[var(--cadence-ink-soft)]">Color:</span>
                 {COURSE_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setColor(c)}
                     className={`w-7 h-7 rounded-full border-2 ${
-                      color === c ? 'border-[#111827] dark:border-white scale-110' : 'border-transparent'
+                      color === c ? 'border-[var(--cadence-border)] dark:border-white scale-110' : 'border-transparent'
                     }`}
                     style={{ backgroundColor: c }}
                     aria-label={`Select color ${c}`}
@@ -1752,7 +1753,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               {/* Weekly Schedule Blocks */}
               <div className="space-y-2 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#4B5563] dark:text-[#94A3B8]">
+                  <span className="text-xs font-semibold text-[var(--cadence-ink-soft)]">
                     Weekly Sessions
                   </span>
                   <button
@@ -1763,7 +1764,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                         { blockId: `blk_${Date.now()}_${prev.length}`, dayOfWeek: 3, startLocal: '10:00', endLocal: '11:00' },
                       ])
                     }
-                    className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA]"
+                    className="text-xs font-medium text-[var(--cadence-accent-text)]"
                   >
                     + Add Slot
                   </button>
@@ -1778,7 +1779,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           prev.map((x, idx) => (idx === i ? { ...x, dayOfWeek: Number(e.target.value) } : x))
                         )
                       }
-                      className="min-h-[40px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 text-xs"
+                      className="min-h-[40px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
                     >
                       {DAY_LABELS.map((dl, dIdx) => (
                         <option key={dl} value={dIdx}>
@@ -1794,7 +1795,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           prev.map((x, idx) => (idx === i ? { ...x, startLocal: e.target.value } : x))
                         )
                       }
-                      className="min-h-[40px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 text-xs"
+                      className="min-h-[40px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
                     />
                     <input
                       type="time"
@@ -1804,7 +1805,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           prev.map((x, idx) => (idx === i ? { ...x, endLocal: e.target.value } : x))
                         )
                       }
-                      className="min-h-[40px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 text-xs"
+                      className="min-h-[40px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
                     />
                     {blocks.length > 1 && (
                       <button
@@ -1821,17 +1822,17 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E4E7EF] dark:border-[#262B38] flex justify-end gap-2 pb-safe">
+            <div className="px-5 py-3.5 border-t border-[var(--cadence-border)] dark:border-[var(--cadence-border)] flex justify-end gap-2 pb-safe">
               <button
                 type="button"
                 onClick={() => setShowCourseForm(false)}
-                className="min-h-[44px] px-4 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-sm font-medium"
+                className="min-h-[44px] px-4 rounded-xl border-[var(--cadence-border)] text-sm font-medium"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-sm font-medium hover:bg-[#1D4ED8]"
+                className="min-h-[44px] px-5 rounded-xl cadence-accent-bg text-white text-sm font-medium hover:cadence-accent-bg"
               >
                 Save Course
               </button>
