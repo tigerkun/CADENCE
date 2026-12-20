@@ -609,6 +609,61 @@ interface CadenceContextValue {
 
 const CadenceContext = createContext<CadenceContextValue | null>(null);
 
+/**
+ * Bug B: merge server-fetched docs into local state so a local edit always wins
+ * over a stale server copy. Compare by `updatedAtUtc`; server replaces local only
+ * when strictly newer (ties and missing timestamps keep local). Docs present only
+ * locally (created locally, not yet pushed to server) are preserved.
+ */
+const updatedAtMs = (d: { updatedAtUtc?: string | null }): number =>
+  d.updatedAtUtc ? Date.parse(d.updatedAtUtc) : -1;
+
+function mergeServerDocs<T>(
+  local: ReadonlyArray<T>,
+  server: ReadonlyArray<T>,
+  getKey: (d: T) => string = (d) => (d as { id?: string }).id ?? ''
+): T[] {
+  const byId = new Map(local.map((d) => [getKey(d), d]));
+  const out: T[] = [];
+  const serverIds = new Set<string>();
+  for (const s of server) {
+    const k = getKey(s);
+    serverIds.add(k);
+    const l = byId.get(k);
+    if (!l) { out.push(s); continue; }
+    const st = updatedAtMs(s as { updatedAtUtc?: string | null });
+    const lt = updatedAtMs(l as { updatedAtUtc?: string | null });
+    out.push(st > lt ? s : l);
+  }
+  for (const l of local) {
+    if (!serverIds.has(getKey(l))) out.push(l);
+  }
+  return out;
+}
+
+function mergeServerDoc<T>(local: T | null, server: T): T {
+  if (!local) return server;
+  return updatedAtMs(server as { updatedAtUtc?: string | null }) >
+    updatedAtMs(local as { updatedAtUtc?: string | null })
+    ? server
+    : local;
+}
+
+export { mergeServerDocs, mergeServerDoc };
+
+/**
+ * Wraps a collection state setter so Firestore watcher payloads are merged into
+ * local state (local edits win over stale server copies) instead of overwriting
+ * it. Handles React's SetStateAction (array or function updater) because
+ * watchQuery's setter type is Dispatch<SetStateAction<T[]>>.
+ */
+function mergeSetter<T>(
+  setX: React.Dispatch<React.SetStateAction<T[]>>,
+  getKey: (d: T) => string = (d) => (d as { id?: string }).id ?? ''
+): (v: React.SetStateAction<T[]>) => void {
+  return (v) => setX((local) => mergeServerDocs(local, typeof v === 'function' ? v(local) : v, getKey) as T[]);
+}
+
 export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const localClientId = useMemo(() => getOrCreateLocalClientId(), []);
   const initial = useMemo(() => loadLocalSnapshot(localClientId), [localClientId]);
@@ -1228,38 +1283,38 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         const col = (name: string) => fs.collection(fb.db, 'users', uid, name);
 
-        watchQuery<AcademicEvent>('academicEvents', fs.query(col('academicEvents'), fs.orderBy('startDate', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.academicEvents)), setAcademicEvents);
-        watchQuery<DayOrderOverride>('dayOrderOverrides', fs.query(col('dayOrderOverrides'), fs.limit(COLD_OPEN_LISTENER_LIMITS.dayOrderOverrides)), setDayOrderOverrides);
-        watchQuery<Course>('courses', fs.query(col('courses'), fs.limit(COLD_OPEN_LISTENER_LIMITS.courses)), setCourses);
-        watchQuery<TaskItem>('tasks', fs.query(col('tasks'), fs.limit(COLD_OPEN_LISTENER_LIMITS.tasks)), setTasks);
-        watchQuery<GymDay>('gymDays', fs.query(col('gymDays'), fs.limit(COLD_OPEN_LISTENER_LIMITS.gymDays)), setGymDays);
+        watchQuery<AcademicEvent>('academicEvents', fs.query(col('academicEvents'), fs.orderBy('startDate', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.academicEvents)), mergeSetter(setAcademicEvents));
+        watchQuery<DayOrderOverride>('dayOrderOverrides', fs.query(col('dayOrderOverrides'), fs.limit(COLD_OPEN_LISTENER_LIMITS.dayOrderOverrides)), mergeSetter(setDayOrderOverrides, (d) => d.dateLocal));
+        watchQuery<Course>('courses', fs.query(col('courses'), fs.limit(COLD_OPEN_LISTENER_LIMITS.courses)), mergeSetter(setCourses));
+        watchQuery<TaskItem>('tasks', fs.query(col('tasks'), fs.limit(COLD_OPEN_LISTENER_LIMITS.tasks)), mergeSetter(setTasks));
+        watchQuery<GymDay>('gymDays', fs.query(col('gymDays'), fs.limit(COLD_OPEN_LISTENER_LIMITS.gymDays)), mergeSetter(setGymDays, (d) => String(d.dayOfWeek)));
         watchQuery<WorkoutLog>(
           'workoutLogs',
           fs.query(col('workoutLogs'), fs.orderBy('dateLocal', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.workoutLogs)),
-          setWorkoutLogs
+          mergeSetter(setWorkoutLogs)
         );
         watchQuery<PaymentItem>(
           'payments',
           fs.query(col('payments'), fs.orderBy('timestampUtc', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.payments)),
-          setPayments
+          mergeSetter(setPayments)
         );
-        watchQuery<RecurringDue>('recurringDues', fs.query(col('recurringDues'), fs.limit(COLD_OPEN_LISTENER_LIMITS.recurringDues)), setRecurringDues);
+        watchQuery<RecurringDue>('recurringDues', fs.query(col('recurringDues'), fs.limit(COLD_OPEN_LISTENER_LIMITS.recurringDues)), mergeSetter(setRecurringDues));
         watchQuery<DailyMetric>(
           'dailyMetrics',
           fs.query(col('dailyMetrics'), fs.orderBy('dateLocal', 'desc'), fs.limit(COLD_OPEN_LISTENER_LIMITS.dailyMetrics)),
-          setDailyMetrics
+          mergeSetter(setDailyMetrics, (d) => d.dateLocal)
         );
-        watchQuery<DailyHabit>('habits', fs.query(col('habits'), fs.limit(COLD_OPEN_LISTENER_LIMITS.habits)), setHabits);
-        watchQuery<StudyBlock>('studyBlocks', fs.query(col('studyBlocks'), fs.limit(COLD_OPEN_LISTENER_LIMITS.studyBlocks)), setStudyBlocks);
-        watchQuery<FocusSession>('focusSessions', fs.query(col('focusSessions'), fs.limit(COLD_OPEN_LISTENER_LIMITS.focusSessions)), setFocusSessions);
-        watchQuery<ExamPrepPlan>('examPrepPlans', fs.query(col('examPrepPlans'), fs.limit(COLD_OPEN_LISTENER_LIMITS.examPrepPlans)), setExamPrepPlans);
-        watchQuery<CourseGradeRecord>('courseGrades', fs.query(col('courseGrades'), fs.limit(COLD_OPEN_LISTENER_LIMITS.courseGrades)), setCourseGrades);
-        watchQuery<PersonalReminder>('personalReminders', fs.query(col('personalReminders'), fs.limit(COLD_OPEN_LISTENER_LIMITS.personalReminders)), setPersonalReminders);
-        watchQuery<SplitPerson>('splitPeople', fs.query(col('splitPeople'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitPeople)), setSplitPeople);
-        watchQuery<SplitExpense>('splitExpenses', fs.query(col('splitExpenses'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitExpenses)), setSplitExpenses);
-        watchQuery<SplitSettlement>('splitSettlements', fs.query(col('splitSettlements'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitSettlements)), setSplitSettlements);
-        watchQuery<WhiteboardNote>('whiteboardNotes', fs.query(col('whiteboardNotes'), fs.limit(COLD_OPEN_LISTENER_LIMITS.whiteboardNotes)), setWhiteboardNotes);
-        watchQuery<LectureRecap>('lectureRecaps', fs.query(col('lectureRecaps'), fs.limit(COLD_OPEN_LISTENER_LIMITS.lectureRecaps)), setLectureRecaps);
+        watchQuery<DailyHabit>('habits', fs.query(col('habits'), fs.limit(COLD_OPEN_LISTENER_LIMITS.habits)), mergeSetter(setHabits));
+        watchQuery<StudyBlock>('studyBlocks', fs.query(col('studyBlocks'), fs.limit(COLD_OPEN_LISTENER_LIMITS.studyBlocks)), mergeSetter(setStudyBlocks));
+        watchQuery<FocusSession>('focusSessions', fs.query(col('focusSessions'), fs.limit(COLD_OPEN_LISTENER_LIMITS.focusSessions)), mergeSetter(setFocusSessions));
+        watchQuery<ExamPrepPlan>('examPrepPlans', fs.query(col('examPrepPlans'), fs.limit(COLD_OPEN_LISTENER_LIMITS.examPrepPlans)), mergeSetter(setExamPrepPlans));
+        watchQuery<CourseGradeRecord>('courseGrades', fs.query(col('courseGrades'), fs.limit(COLD_OPEN_LISTENER_LIMITS.courseGrades)), mergeSetter(setCourseGrades));
+        watchQuery<PersonalReminder>('personalReminders', fs.query(col('personalReminders'), fs.limit(COLD_OPEN_LISTENER_LIMITS.personalReminders)), mergeSetter(setPersonalReminders));
+        watchQuery<SplitPerson>('splitPeople', fs.query(col('splitPeople'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitPeople)), mergeSetter(setSplitPeople));
+        watchQuery<SplitExpense>('splitExpenses', fs.query(col('splitExpenses'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitExpenses)), mergeSetter(setSplitExpenses));
+        watchQuery<SplitSettlement>('splitSettlements', fs.query(col('splitSettlements'), fs.limit(COLD_OPEN_LISTENER_LIMITS.splitSettlements)), mergeSetter(setSplitSettlements));
+        watchQuery<WhiteboardNote>('whiteboardNotes', fs.query(col('whiteboardNotes'), fs.limit(COLD_OPEN_LISTENER_LIMITS.whiteboardNotes)), mergeSetter(setWhiteboardNotes));
+        watchQuery<LectureRecap>('lectureRecaps', fs.query(col('lectureRecaps'), fs.limit(COLD_OPEN_LISTENER_LIMITS.lectureRecaps)), mergeSetter(setLectureRecaps));
 
         // Single validated UI prefs doc (`users/{uid}/settings/uiPrefs`)
         let uiFirst = true;
@@ -1271,7 +1326,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
               if (!snap.metadata.fromCache) recordColdOpenRead(1);
             }
             if (snap.exists()) {
-              setUiPrefs(validateUiPrefs(snap.data(), uid));
+              setUiPrefs((local) => mergeServerDoc(local, validateUiPrefs(snap.data(), uid)));
             }
           },
           (err) => {
