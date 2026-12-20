@@ -28,6 +28,7 @@ import { createDefaultHabits } from '../lib/habits';
 import { migrateLegacyAcademicTermToEvents, type LegacyAcademicTermInput } from '../lib/migrations';
 import {
   ensureDefaultCollegeWhitelist,
+  dedupeEmailQueue,
   type EmailReviewEdits,
   type GmailErrorReason,
 } from '../lib/emailDigest';
@@ -2934,7 +2935,13 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }));
 
         const processedSet = new Set(snap.processedEmailIds ?? []);
-        const queuedMsgSet = new Set((snap.emailReviewQueue ?? []).map((q) => q.messageId));
+        // Bug F: one-time compaction - dedupe existing queue by (sender+subject+date)
+        // signature, keep newest, mark rest dismissed.
+        const dedupedQueue = dedupeEmailQueue(snap.emailReviewQueue ?? []);
+        if (dedupedQueue.length !== (snap.emailReviewQueue ?? []).length) {
+          setEmailReviewQueue(dedupedQueue);
+        }
+        const queuedMsgSet = new Set(dedupedQueue.map((q) => q.messageId));
         const toAnalyze = headersRes.items.filter(
           (item) =>
             item.senderCategory !== 'Bank/UPI' &&

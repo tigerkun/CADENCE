@@ -7,6 +7,7 @@ import {
   buildEmailReviewItemFromExtraction,
   buildGmailDigestQuery,
   buildGmailMessageUrl,
+  dedupeEmailQueue,
   chunkEmailsForBatch,
   classifyGmailError,
   isNewsletterOrBulkEmail,
@@ -195,6 +196,111 @@ describe('S5a — Read-Only Gmail Digest, Newsletter Skip, Batching & Review Que
     });
     assert.equal(dup.duplicateOf, first.id);
     assert.equal(dup.possibleDuplicateReason, 'Same email already in review queue');
+  });
+
+  it('Bug F: dedupeEmailQueue collapses existing queue duplicates by (sender+subject+date)', () => {
+    const newest = buildEmailReviewItemFromExtraction({
+      extracted: {
+        messageId: 'm_new',
+        actionable: true,
+        category: 'exam',
+        title: 'CS304 Midsem',
+        summary: 'Held in LH-101 at 10:00 AM',
+        dateLocal: '2026-09-20',
+        timeLocal: '10:00',
+        courseHint: 'CS304',
+        confidence: 'high',
+      },
+      from: 'sharma@campus.edu',
+      subject: 'CS304 Midsem',
+      receivedAtUtc: '2026-09-11T04:00:00Z',
+      courses: sampleCourses,
+      tasks: [],
+      academicEvents: [],
+      emailReviewQueue: [],
+      processedEmailIds: [],
+    });
+    const older1 = buildEmailReviewItemFromExtraction({
+      extracted: {
+        messageId: 'm_old_1',
+        actionable: true,
+        category: 'exam',
+        title: 'CS304 Midsem',
+        summary: 'Held in LH-101 at 10:00 AM',
+        dateLocal: '2026-09-20',
+        timeLocal: '10:00',
+        courseHint: 'CS304',
+        confidence: 'high',
+      },
+      from: 'sharma@campus.edu',
+      subject: 'CS304 Midsem',
+      receivedAtUtc: '2026-09-10T04:00:00Z',
+      courses: sampleCourses,
+      tasks: [],
+      academicEvents: [],
+      emailReviewQueue: [],
+      processedEmailIds: [],
+    });
+    const older2 = buildEmailReviewItemFromExtraction({
+      extracted: {
+        messageId: 'm_old_2',
+        actionable: true,
+        category: 'exam',
+        title: 'CS304 Midsem',
+        summary: 'Held in LH-101 at 10:00 AM',
+        dateLocal: '2026-09-20',
+        timeLocal: '10:00',
+        courseHint: 'CS304',
+        confidence: 'high',
+      },
+      from: 'sharma@campus.edu',
+      subject: 'CS304 Midsem',
+      receivedAtUtc: '2026-09-09T04:00:00Z',
+      courses: sampleCourses,
+      tasks: [],
+      academicEvents: [],
+      emailReviewQueue: [],
+      processedEmailIds: [],
+    });
+    // Unrelated item should survive dedupe
+    const unrelated = buildEmailReviewItemFromExtraction({
+      extracted: {
+        messageId: 'm_unrelated',
+        actionable: true,
+        category: 'exam',
+        title: 'PHYS101 Lab',
+        summary: 'Lab report due',
+        dateLocal: '2026-09-21',
+        timeLocal: '14:00',
+        courseHint: 'PHYS101',
+        confidence: 'high',
+      },
+      from: 'prof@campus.edu',
+      subject: 'PHYS101 Lab Reminder',
+      receivedAtUtc: '2026-09-10T04:00:00Z',
+      courses: sampleCourses,
+      tasks: [],
+      academicEvents: [],
+      emailReviewQueue: [],
+      processedEmailIds: [],
+    });
+
+    const result = dedupeEmailQueue([older1, older2, newest, unrelated]);
+
+    // All 4 items kept; duplicates from same (sender+subject+date) are dismissed
+    assert.equal(result.length, 4);
+    // Newest should be kept with status 'pending'
+    const kept = result.find((i) => i.id === newest.id);
+    assert.ok(kept);
+    assert.equal(kept.status, 'pending');
+    // Older duplicates should be dismissed
+    const dismissed = result.filter((i) => i.id === older1.id || i.id === older2.id);
+    assert.equal(dismissed.length, 2);
+    assert.ok(dismissed.every((i) => i.status === 'dismissed'));
+    // Unrelated item should be preserved with pending status
+    const keptUnrelated = result.find((i) => i.id === unrelated.id);
+    assert.ok(keptUnrelated);
+    assert.equal(keptUnrelated.status, 'pending');
   });
 });
 

@@ -169,6 +169,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
     () => new Set(classroomCourses.map((c) => c.id)),
     [classroomCourses]
   );
+  // Self-heal: tombstoned classroom task externalIds (deleted classroom tasks)
+  const deletedExternalIds = new Set(profile.deletedClassroomExternalIds ?? []);
 
   const visibleClassroomCourses = classifiedCourses.selectedCourses;
 
@@ -192,9 +194,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
       if (selectedClassroomIds.size > 0 && !selectedClassroomIds.has(cid)) return false;
       // Ignore tasks from Classroom classes that were archived (absent from active list after sync)
       if (activeClassroomIds.size > 0 && !activeClassroomIds.has(cid)) return false;
+      // Self-heal: filter out tombstoned classroom tasks (deleted externalIds)
+      if (t.externalId && deletedExternalIds.has(t.externalId)) return false;
       return true;
     });
-  }, [activeClassroomIds, excludedClassroomIds, selectedClassroomIds, tasks]);
+  }, [activeClassroomIds, excludedClassroomIds, selectedClassroomIds, tasks, deletedExternalIds]);
 
   const { pendingList, missedList, completedList } = useMemo(() => {
     const { activeRanked, staleOverdue, completed } = partitionAndRankTasks(

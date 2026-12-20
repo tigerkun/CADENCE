@@ -734,3 +734,29 @@ export function buildAcceptedEntityFromEmail(params: {
   };
   return { kind: 'task', task };
 }
+
+/**
+ * Bug F: one-time compaction - dedupe existing email review queue by
+ * (sender+subject+date) signature. Keeps the newest item per signature,
+ * marks the rest as dismissed. Called once on load from pullGmailDigest.
+ */
+export function dedupeEmailQueue(queue: EmailReviewItem[]): EmailReviewItem[] {
+  const bySig = new Map<string, EmailReviewItem[]>();
+  for (const item of queue) {
+    const sig = `${(item.from || '').toLowerCase().trim()}|${(item.subject || '').toLowerCase().trim()}|${(item.dateLocal || '')}`;
+    const group = bySig.get(sig);
+    if (group) group.push(item);
+    else bySig.set(sig, [item]);
+  }
+  const result: EmailReviewItem[] = [];
+  for (const items of bySig.values()) {
+    // Keep newest (by receivedAtUtc), mark the rest dismissed
+    items.sort((a, b) => (b.receivedAtUtc || '').localeCompare(a.receivedAtUtc || ''));
+    result.push(items[0]);
+    for (let i = 1; i < items.length; i++) {
+      items[i].status = 'dismissed';
+      result.push(items[i]);
+    }
+  }
+  return result;
+}

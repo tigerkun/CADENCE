@@ -58,8 +58,10 @@ Fix: `mergeServerDocs`/`mergeServerDoc` timestamp-aware merge — server replace
 **Bug G — Sample data leaks into live views.** Root cause: TodayView rendered `isSample` timeline items regardless of `hasSampleData`, so sample mess dishes rendered for real users who had sample data loaded.
 Fix: `visibleTimelineItems` now always filters out `isSample` items (sample never renders in the live timeline); live banner, class counts, and now-board all use the filtered list. `hasSampleData` still gates the sample banner/Setup Wizard only.
 
-**Bug H — Count inconsistency (Today 8 pending vs Tasks "Pending (0)").** Root cause: TodayView computed `pendingCount` from raw `tasks` while TasksView used classroom-visible `visibleTasks`; with classroom courses selected/excluded, the two disagreed.
-Fix: TodayView computes the same classroom-filtered `visibleTasks` (using `profile.selectedClassroomCourseIds`/`excludedClassroomCourseIds`/`classroomCourses`) and derives `pendingCount` from it, matching TasksView exactly. Regression test: an excluded-classroom pending task and a non-excluded pending task render only the non-excluded one.
+**Bug H — Count inconsistency (Today 8 pending vs Tasks "Pending (0)").** Root cause: TodayView computed `pendingCount` from raw `profile.selectedClassroomCourseIds` (empty until user confirms selection) while TasksView used `classroomSelection.selectedIds` (resolved via `resolveClassroomSelectionState`, includes preselected courses). With `selectedClassroomIds.size === 0`, TodayView let ALL classroom tasks through including ghosts, while TasksView filtered them.
+Fix: TodayView now calls `resolveClassroomSelectionState` (same as TasksView) and uses `classroomSelection.selectedIds`/`excludedClassroomIds` for `visibleTasks`. `pendingCount` is derived from `activeRanked.filter(!isOverdue)` on `visibleTasks`, matching TasksView exactly.
+Self-heal: `deletedClassroomExternalIds` (profile field) is filtered in `visibleTasks` (both views). On load, a self-heal useEffect tombstones classroom tasks whose `classroomCourseId` is not in `activeClassroomIds` (course removed from Classroom), adding their externalIds to `deletedClassroomExternalIds` so they never resurface.
+Regression test: TodayView with an excluded-classroom pending task and a non-excluded pending task renders only the non-excluded one.
 
 **Bug I — Timetable duplicate labels.** Root cause: busy labels composed as `` `${cls.code} ${cls.name}` ``, duplicating when the code was already part of the name.
 Fix: `courseLabelText(code, name)` returns `name` once when it already starts with/equals the code, else `` `${code} ${name}` ``; used in `queryTodaySchedule` busy labels. Regression test: `code === name` → single label; code-prefix name → name once; distinct code+name → both once.
@@ -91,7 +93,7 @@ Removed/relocated: Planned Study Blocks → Tasks, Reminders → Life → Remind
 **TimetableView:** Weekly grid cell = color chip + name + time + room only (dropped redundant `course.name`). **SemesterCalendarView:** Month cells show workload dot + total count instead of text lines; detail on tap. Focus ring/today badge/override badge use `--cadence-accent*` vars.
 
 ## Bug F — Email queue dedupe (present, partial)
-`buildEmailReviewItemFromExtraction` now flags an item as `duplicateOf` an already-queued item when sender+subject+dateLocal match under a different Gmail messageId, and `pullGmailDigest` skips `duplicateOf` items. Stops NEW duplicates from being queued; existing queued duplicates (e.g. 124 in Email queue) remain until Workstream 4 pagination compresses them.
+`buildEmailReviewItemFromExtraction` now flags an item as `duplicateOf` an already-queued item when sender+subject+dateLocal match under a different Gmail messageId, and `pullGmailDigest` skips `duplicateOf` items. `dedupeEmailQueue` compacts the EXISTING queue on load: groups by (sender+subject+date) signature, keeps newest, marks rest `dismissed`. Stops NEW duplicates and cleans up existing ones (e.g. 124 in Email queue).
 
 ## GATES (run after EVERY commit)
 - `npx tsc --noEmit` — clean
@@ -103,6 +105,10 @@ Pushed (earlier editorial UI work): 7c0946b, 1928741, f487f41, 4c884ac, cd90006,
 LOCAL (not pushed):
 - 50c7e7e fix(sync): exclude previous-term Classroom classes when no term configured (Bug E)
 - d4e16df fix(ux): quarantine sample data + align Today pending count with TasksView (Bug G, Bug H)
+- TodayView: use resolveClassroomSelectionState for classroom filter + deletedExternalIds filter + self-heal tombstone (Bug H)
+- TasksView: filter deletedExternalIds in visibleTasks (Bug H self-heal)
+- emailDigest.ts: dedupeEmailQueue compaction (Bug F)
+- store.tsx: pullGmailDigest dedupe existing queue on load (Bug F)
 Previously committed on this branch (Bugs I, K, L): b0cdf05, d122c8f, d74e86a.
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).

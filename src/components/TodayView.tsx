@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -37,6 +37,7 @@ import {
 } from '../lib/dates';
 import { courseDisplayName } from '../lib/courseLabels';
 import { buildCourseMailtoUrl, getCoursesWithOfficeHoursToday } from '../lib/courseContacts';
+import { resolveClassroomSelectionState } from '../lib/classroomPolicy';
 import {
   buildGmailMessageUrl,
   daysBetweenLocalDates,
@@ -122,6 +123,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     snoozePersonalReminder,
     clearSampleData,
     showToast,
+    updateProfile,
   } = useCadence();
 
   const [now, setNow] = useState(() => new Date());
@@ -164,13 +166,26 @@ export const TodayView: React.FC<TodayViewProps> = ({
   // TasksView filters tasks by classroom selection; TodayView previously used
   // raw `tasks`, so its pending count disagreed whenever classroom courses were
   // selected/excluded. Compute the same classroom-visible set here.
+  // Bug H: TodayView must count the same dataset as TasksView's Pending tab.
+  // TasksView filters tasks by classroom selection using resolveClassroomSelectionState;
+  // TodayView previously used raw profile.selectedClassroomCourseIds, which is empty
+  // until the user confirms selection. That let every classroom task (including ghosts)
+  // through when no selection was confirmed. Compute the same resolved selection here.
+  const classroomSelection = resolveClassroomSelectionState({
+    activeCourses: classroomCourses,
+    timetableCourses: courses,
+    selectedClassroomCourseIds: profile.selectedClassroomCourseIds,
+    excludedClassroomCourseIds: profile.excludedClassroomCourseIds,
+    classroomSelectionConfirmed: profile.classroomSelectionConfirmed,
+    hiddenClassroomCourseIds: profile.hiddenClassroomCourseIds,
+  });
   const selectedClassroomIds = useMemo(
-    () => new Set(profile.selectedClassroomCourseIds ?? []),
-    [profile.selectedClassroomCourseIds]
+    () => new Set(classroomSelection.selectedIds),
+    [classroomSelection.selectedIds]
   );
   const excludedClassroomIds = useMemo(
-    () => new Set(profile.excludedClassroomCourseIds ?? []),
-    [profile.excludedClassroomCourseIds]
+    () => new Set(classroomSelection.excludedIds),
+    [classroomSelection.excludedIds]
   );
   const activeClassroomIds = useMemo(
     () => new Set(classroomCourses.map((c) => c.id)),
@@ -185,6 +200,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
     }
     return undefined;
   };
+  // Bug H self-heal: tombstoned classroom tasks (deleted externalIds) are filtered
+  // from ALL views on load, so ghost tasks that already sit in Firestore never
+  // resurface. Also filters by resolved classroom selection (not raw profile ids,
+  // which are empty until the user confirms).
+  const deletedExternalIds = useMemo(
+    () => new Set(profile.deletedClassroomExternalIds ?? []),
+    [profile.deletedClassroomExternalIds]
+  );
   const visibleTasks = useMemo(
     () =>
       tasks.filter((t) => {
@@ -195,10 +218,37 @@ export const TodayView: React.FC<TodayViewProps> = ({
         if (excludedClassroomIds.has(cid)) return false;
         if (selectedClassroomIds.size > 0 && !selectedClassroomIds.has(cid)) return false;
         if (activeClassroomIds.size > 0 && !activeClassroomIds.has(cid)) return false;
+        if (t.externalId && deletedExternalIds.has(t.externalId)) return false;
         return true;
       }),
-    [tasks, selectedClassroomIds, excludedClassroomIds, activeClassroomIds]
+    [tasks, selectedClassroomIds, excludedClassroomIds, activeClassroomIds, deletedExternalIds]
   );
+
+  // Self-heal: on load, tombstone classroom tasks whose course was removed from
+  // Classroom (classroomCourseId not in activeClassroomIds). Their externalIds
+  // are added to profile.deletedClassroomExternalIds so they never resurface.
+  const selfHealDone = useRef(false);
+  useEffect(() => {
+    if (selfHealDone.current) return;
+    const orphaned = tasks.filter(
+      (t) =>
+        (t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'))) &&
+        t.classroomCourseId &&
+        !activeClassroomIds.has(t.classroomCourseId) &&
+        !(t.externalId && deletedExternalIds.has(t.externalId))
+    );
+    if (orphaned.length > 0) {
+      const idsToTombstone = orphaned
+        .map((t) => t.externalId)
+        .filter((id): id is string => Boolean(id));
+      void updateProfile({
+        deletedClassroomExternalIds: [
+          ...new Set([...(profile.deletedClassroomExternalIds ?? []), ...idsToTombstone]),
+        ],
+      });
+      selfHealDone.current = true;
+    }
+  }, [tasks, activeClassroomIds, profile.deletedClassroomExternalIds, updateProfile]);
 
   const { activeRanked, staleOverdue } = useMemo(
     () => partitionAndRankTasks(visibleTasks, now, uiPrefs.priorityPreset),
