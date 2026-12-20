@@ -24,7 +24,7 @@ const EGG_RE =
 
 const VEG_OVERRIDE_RE = /\b(paneer|veg\s+biryani|soya|tofu|eggless|mushroom|aloo|dal|rajma|chole)\b/i;
 
-function daysBetweenLocalDates(fromLocal: string, toLocal: string): number {
+export function daysBetweenLocalDates(fromLocal: string, toLocal: string): number {
   const [fy, fm, fd] = fromLocal.split('-').map(Number);
   const [ty, tm, td] = toLocal.split('-').map(Number);
   if (!Number.isFinite(fy) || !Number.isFinite(ty)) return 0;
