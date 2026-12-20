@@ -90,6 +90,7 @@ import {
 import { getLoadedAccessToken, loadFirebaseRuntime } from './firebaseLoader';
 import { stripUndefinedDeep } from './syncFirestore';
 import type { ClassroomCourseSummary } from './googleWorkspace';
+import { nextBackoffMs } from '../lib/syncEngine';
 
 const LOCAL_STORAGE_KEY = 'cadence_local_state_v1';
 const CLIENT_ID_KEY = 'cadence_local_client_id';
@@ -3078,28 +3079,95 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Periodic Workspace sync every 15 min while the app is open & visible —
   // keeps Classroom announcements and the Gmail digest fresh without manual
   // taps. Uses cached reads (no forceRefresh) so it stays cheap; a manual
-  // "Sync now" still forces a full refresh.
+  // Feature D: tiered, visibility-aware auto refresh.
+  // - Visible/foreground: cheap Firestore-backed state (~15s) + Google-backed
+  //   sync starting at 1 minute. Consecutive Google-sync errors back off
+  //   adaptively (up to 15 minutes); a success resets to the foreground interval.
+  // - Hidden/background: cheap polling paused; Google sync slows to ~60s.
+  // - Triggers: app open and visibilitychange -> visible fire an immediate refresh.
+  //   Manual "Sync now" (forceRefresh) always runs a full refresh regardless.
+  const CHEAP_POLL_FOREGROUND_MS = 15 * 1000;
+  const GOOGLE_SYNC_FOREGROUND_START_MS = 60 * 1000;
+  const GOOGLE_SYNC_BACKGROUND_MS = 60 * 1000;
+  const GOOGLE_SYNC_MAX_MS = 15 * 60 * 1000;
+
   const runWorkspaceSyncRef = useRef(runWorkspaceSync);
   runWorkspaceSyncRef.current = runWorkspaceSync;
-  const lastAutoSyncMsRef = useRef(0);
+  const refreshBoundedSyncDataRef = useRef(refreshBoundedSyncData);
+  refreshBoundedSyncDataRef.current = refreshBoundedSyncData;
+  const lastCheapPollRef = useRef(0);
+  const lastGoogleSyncRef = useRef(0);
+  const googleSyncIntervalRef = useRef(GOOGLE_SYNC_FOREGROUND_START_MS);
+  const googleFailCountRef = useRef(0);
+  const googleSyncInFlightRef = useRef(false);
+  const googleErrorRef = useRef(false);
+  useEffect(() => {
+    googleErrorRef.current =
+      syncStatus.calendar.state === 'error' ||
+      syncStatus.classroom.state === 'error' ||
+      syncStatus.gmail.state === 'error';
+  }, [syncStatus]);
+
+  const isDocumentHidden = () =>
+    typeof document !== 'undefined' && document.hidden;
+
+  const tick = async () => {
+    if (googleSyncInFlightRef.current) return;
+    if (!hasGoogleToken || !isOnline) return;
+    googleSyncInFlightRef.current = true;
+    try {
+      const hidden = isDocumentHidden();
+      const now = Date.now();
+      if (!hidden) {
+        // Cheap endpoints (Firestore-backed): every 15s while visible.
+        if (now - lastCheapPollRef.current >= CHEAP_POLL_FOREGROUND_MS) {
+          lastCheapPollRef.current = now;
+          void refreshBoundedSyncDataRef.current();
+        }
+        // Google-backed sync at the adaptive foreground interval.
+        if (now - lastGoogleSyncRef.current >= googleSyncIntervalRef.current) {
+          lastGoogleSyncRef.current = now;
+          await runWorkspaceSyncRef.current();
+        }
+      } else {
+        // Background: slow Google sync to ~60s; skip cheap polling.
+        if (now - lastGoogleSyncRef.current >= GOOGLE_SYNC_BACKGROUND_MS) {
+          lastGoogleSyncRef.current = now;
+          void runWorkspaceSyncRef.current();
+        }
+      }
+    } finally {
+      // Adaptive backoff: consecutive Google-sync errors lengthen the interval;
+      // a success works it back down to the foreground interval.
+      if (googleErrorRef.current) {
+        googleFailCountRef.current += 1;
+        googleSyncIntervalRef.current = Math.min(
+          nextBackoffMs(googleFailCountRef.current),
+          GOOGLE_SYNC_MAX_MS
+        );
+      } else if (googleFailCountRef.current > 0) {
+        googleFailCountRef.current = Math.max(0, googleFailCountRef.current - 1);
+        googleSyncIntervalRef.current = GOOGLE_SYNC_FOREGROUND_START_MS;
+      }
+      googleSyncInFlightRef.current = false;
+    }
+  };
+
+  const onVisible = () => void tick();
   useEffect(() => {
     if (!hasGoogleToken || !isOnline) return;
-    const SYNC_INTERVAL_MS = 15 * 60 * 1000;
-    const tick = () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      const now = Date.now();
-      if (now - lastAutoSyncMsRef.current < SYNC_INTERVAL_MS) return;
-      lastAutoSyncMsRef.current = now;
-      void runWorkspaceSyncRef.current();
+    void tick();
+    const id = window.setInterval(() => void tick(), 5000);
+    const onVisibilityChange = () => {
+      if (!isDocumentHidden()) void tick();
     };
-    const id = window.setInterval(tick, SYNC_INTERVAL_MS);
-    const onVisible = () => tick();
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [hasGoogleToken, isOnline]);
+
 
   const extractPastedEmailText = useCallback(
     async (input: { from?: string; subject?: string; bodyText: string }) => {

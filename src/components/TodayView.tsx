@@ -497,13 +497,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
     if (st.authState === 'expired' || (st.state === 'error' && st.authState !== 'cached')) {
       return `${label}: expired (Refresh Google)`;
     }
-    if (st.authState === 'cached') return `${label}: cached`;
+    const ago = st.lastSyncedAtUtc
+      ? (() => {
+          const mins = Math.max(0, Math.round((now.getTime() - Date.parse(st.lastSyncedAtUtc)) / 60000));
+          return mins === 0 ? 'just now' : `${mins}m ago`;
+        })()
+      : null;
+    if (st.authState === 'cached') return `${label}: updated ${ago ?? 'cached'}`;
     if (st.state === 'ok' && st.lastSyncedAtUtc) {
-      const mins = Math.max(0, Math.round((now.getTime() - Date.parse(st.lastSyncedAtUtc)) / 60000));
-      return `${label}: connected · ${mins === 0 ? 'just now' : `${mins}m ago`}`;
+      return `${label}: connected · ${ago}`;
     }
     if (st.state === 'error') return `${label}: error`;
-    if (user && !hasGoogleToken) return `${label}: cached`;
+    if (user && !hasGoogleToken) return `${label}: updated ${ago ?? 'cached'}`;
     return `${label}: not connected`;
   };
 
