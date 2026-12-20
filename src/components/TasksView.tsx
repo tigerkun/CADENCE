@@ -481,10 +481,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[#111827] dark:text-[#F1F5F9]">
+          <div className="text-eyebrow">TASKS</div>
+          <h1 className="text-display sm:text-display-lg">
             Tasks &amp; Assignments
           </h1>
-          <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <p className="text-xs text-[var(--cadence-ink-soft)]">
             Transparent 50/30/20 priority scoring · Classroom sync · Voice &amp; announcement extraction
           </p>
         </div>
@@ -495,7 +496,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               type="button"
               data-testid="open-plan-my-week-btn"
               onClick={() => setWeekPlannerOpen(true)}
-              className="min-h-[44px] px-3.5 rounded-xl border border-[#2563EB]/40 bg-[#EFF6FF] dark:bg-[#172554]/50 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD] inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 rounded-xl border border-[var(--cadence-accent)]/40 bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)]/50 text-xs font-semibold text-[var(--cadence-accent-text)] inline-flex items-center gap-1.5"
             >
               <CalendarRange className="w-4 h-4" />
               <span>Plan my week</span>
@@ -506,7 +507,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               type="button"
               data-testid="open-focus-timer-btn"
               onClick={() => setFocusModalTask(null)}
-              className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] bg-white dark:bg-[var(--cadence-bg-soft)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
             >
               <Timer className="w-4 h-4 text-[#059669] dark:text-[#34D399]" />
               <span>Focus</span>
@@ -515,15 +516,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <button
             type="button"
             onClick={() => setShowExtractBox((v) => !v)}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+            className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] bg-white dark:bg-[var(--cadence-bg-soft)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
           >
-            <Upload className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+            <Upload className="w-4 h-4 text-[var(--cadence-accent-text)]" />
             <span>Paste / Screenshot</span>
           </button>
           <button
             type="button"
             onClick={() => setShowAddForm((v) => !v)}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+            className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] bg-white dark:bg-[var(--cadence-bg-soft)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             <span>New Task</span>
@@ -531,7 +532,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenVoiceCapture(null, null)}
-            className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1.5"
+            className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium hover:bg-[var(--cadence-accent-hover)] inline-flex items-center gap-1.5"
           >
             <Mic className="w-4 h-4" />
             <span>Dictate HW</span>
@@ -541,24 +542,23 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
       {/* Spike (b): Lock-Screen iOS Shortcut Dictated Task Inbox (/api/ai/extract) */}
       {pendingShortcutExtracts.length > 0 && (
-        <section className="rounded-2xl bg-[#EFF6FF] dark:bg-[#172554]/50 border border-[#2563EB]/30 p-4 space-y-2.5">
+        <section className="rounded-2xl bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)]/50 border border-[var(--cadence-accent)]/30 p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#1D4ED8] dark:text-[#93C5FD]">
-              iPhone Shortcut Inbox ({pendingShortcutExtracts.length} pending)
-            </h2>
-            <span className="text-xs text-[#1E40AF] dark:text-[#BFDBFE]">
+            <div className="text-eyebrow">INBOX</div>
+            <h2 className="text-display-sm">iPhone Shortcut Inbox ({pendingShortcutExtracts.length} pending)</h2>
+            <span className="text-xs text-[var(--cadence-accent-text)] dark:text-[var(--cadence-accent-text)]">
               Dictated via Shortcut · Ready to save
             </span>
           </div>
-          <div className="divide-y divide-[#2563EB]/15">
+          <div className="divide-y divide-[var(--cadence-accent)]/15">
             {pendingShortcutExtracts.map((entry) => (
               <div key={entry.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="space-y-0.5 min-w-0">
-                  <div className="font-medium text-[#111827] dark:text-[#F1F5F9]">
+                  <div className="font-medium text-[var(--cadence-ink)]">
                     {entry.tasks.map((t) => t.title).join(' · ')}
                   </div>
                   {entry.transcript && (
-                    <div className="text-[#4B5563] dark:text-[#94A3B8] truncate">
+                    <div className="text-[var(--cadence-ink-soft)] truncate">
                       &ldquo;{entry.transcript}&rdquo;
                     </div>
                   )}
@@ -600,14 +600,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       await dismissShortcutExtract(entry.id);
                       showToast(`Saved ${added} Shortcut task${added > 1 ? 's' : ''}.`);
                     }}
-                    className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium hover:bg-[#1D4ED8]"
+                    className="min-h-[36px] px-3 rounded-lg cadence-accent-bg text-white font-medium hover:bg-[var(--cadence-accent-hover)]"
                   >
                     Save ({entry.tasks.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => void dismissShortcutExtract(entry.id)}
-                    className="min-h-[36px] px-2 text-[#4B5563] dark:text-[#94A3B8]"
+                    className="min-h-[36px] px-2 text-[var(--cadence-ink-soft)]"
                   >
                     Dismiss
                   </button>
@@ -622,9 +622,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {pendingVoice.length > 0 && (
         <section className="rounded-2xl bg-[#FEF3C7]/60 dark:bg-[#451A03]/40 border border-[#F59E0B]/30 p-4 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#B45309] dark:text-[#FBBF24]">
-              Offline Voice Queue ({pendingVoice.length} pending)
-            </h2>
+            <div className="text-eyebrow">VOICE</div>
+            <h2 className="text-display-sm">Offline Voice Queue ({pendingVoice.length} pending)</h2>
             <span className="text-xs text-[#B45309] dark:text-[#FBBF24]">
               {isOnline ? 'Back online — ready to transcribe' : 'Waiting for connection'}
             </span>
@@ -632,7 +631,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <div className="divide-y divide-[#F59E0B]/20">
             {pendingVoice.map((rec) => (
               <div key={rec.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#111827] dark:text-[#F1F5F9]">
+                <span className="text-[var(--cadence-ink)]">
                   Voice note ({rec.durationSec}s) · Recorded {formatUtcForDisplay(rec.createdAtUtc, profile.timeZone)}
                 </span>
                 <div className="flex items-center gap-2">
@@ -640,7 +639,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     type="button"
                     disabled={!isOnline}
                     onClick={() => onOpenVoiceCapture(rec.activeCourseId ?? null, rec)}
-                    className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white font-medium disabled:opacity-50"
+                    className="min-h-[36px] px-3 rounded-lg cadence-accent-bg text-white font-medium disabled:opacity-50"
                   >
                     Transcribe &amp; Review
                   </button>
@@ -664,28 +663,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
       {/* Paste / Screenshot Extractor Drawer (M5 / B7) */}
       {showExtractBox && (
-        <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
-            Extract Assignments from WhatsApp / Announcement / Whiteboard Photo
-          </h2>
+        <section className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-3">
+          <div className="text-eyebrow">EXTRACT</div>
+          <h2 className="text-display-sm">Extract Assignments from WhatsApp / Announcement / Whiteboard Photo</h2>
           <textarea
             rows={3}
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             placeholder="Paste a professor message, WhatsApp class announcement, or upload a whiteboard photo below…"
-            className="w-full rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3"
+            className="w-full rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] p-3"
           />
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={extracting || !pasteText.trim()}
               onClick={() => void handleExtractFromPaste()}
-              className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] text-white text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
+              className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
             >
               {extracting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               <span>Extract from Text</span>
             </button>
-            <label className="min-h-[44px] px-4 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 cursor-pointer">
+            <label className="min-h-[44px] px-4 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5 cursor-pointer">
               <Upload className="w-4 h-4" />
               <span>Extract from Screenshot / Whiteboard</span>
               <input
@@ -701,13 +699,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
 
           {extractedPreview && (
-            <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] p-3.5 space-y-2.5">
-              <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+            <div className="rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] p-3.5 space-y-2.5">
+              <div className="text-xs font-semibold text-[var(--cadence-ink)]">
                 Extracted {extractedPreview.length} item(s) — confirm before saving:
               </div>
               {extractedPreview.map((item, idx) => (
-                <div key={idx} className="text-xs text-[#4B5563] dark:text-[#94A3B8]">
-                  • <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">{item.title}</span>{' '}
+                <div key={idx} className="text-xs text-[var(--cadence-ink-soft)]">
+                  • <span className="font-medium text-[var(--cadence-ink)]">{item.title}</span>{' '}
                   {item.subjectHint ? `(${item.subjectHint})` : ''} · Effort: {item.effort}
                 </div>
               ))}
@@ -715,14 +713,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleConfirmExtracted()}
-                  className="min-h-[40px] px-4 rounded-lg bg-[#2563EB] text-white text-xs font-medium"
+                  className="min-h-[40px] px-4 rounded-lg cadence-accent-bg text-white text-xs font-medium"
                 >
                   Save All
                 </button>
                 <button
                   type="button"
                   onClick={() => setExtractedPreview(null)}
-                  className="min-h-[40px] px-3 rounded-lg text-xs text-[#6B7280] dark:text-[#94A3B8]"
+                  className="min-h-[40px] px-3 rounded-lg text-xs text-[var(--cadence-ink-soft)]"
                 >
                   Discard
                 </button>
@@ -736,21 +734,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {showAddForm && (
         <form
           onSubmit={(e) => void handleAddManualTask(e)}
-          className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 space-y-3"
+          className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-3"
         >
-          <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">New Assignment</h2>
+          <div className="text-eyebrow">NEW TASK</div>
+          <h2 className="text-display-sm">New Assignment</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Assignment title"
-              className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             />
             <select
               value={newCourseId}
               onChange={(e) => setNewCourseId(e.target.value)}
-              className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             >
               <option value="">General / No course</option>
               {courses.map((c) => (
@@ -763,13 +762,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
               type="date"
               value={newDate}
               onChange={(e) => setNewDate(e.target.value)}
-              className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             />
             <input
               type="time"
               value={newTime}
               onChange={(e) => setNewTime(e.target.value)}
-              className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             />
             <input
               type="number"
@@ -778,12 +777,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
               value={newWeight}
               onChange={(e) => setNewWeight(e.target.value)}
               placeholder="Weight % (optional, 0 valid)"
-              className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             />
             <select
               value={newEffort}
               onChange={(e) => setNewEffort(e.target.value as TaskEffort)}
-              className="min-h-[44px] rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3"
+              className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
             >
               <option value="low">Low effort (6 pts)</option>
               <option value="medium">Medium effort (13 pts)</option>
@@ -794,13 +793,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="min-h-[44px] px-4 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+              className="min-h-[44px] px-4 rounded-xl border-[var(--cadence-border)] text-xs font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8]"
+              className="min-h-[44px] px-5 rounded-xl cadence-accent-bg text-white text-xs font-medium hover:bg-[var(--cadence-accent-hover)]"
             >
               Add Assignment
             </button>
@@ -842,14 +841,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {classroomCourses.length > 0 && !profile.classroomSelectionConfirmed && (
         <section
           data-testid="classroom-confirm-banner"
-          className="rounded-2xl bg-[#EFF6FF] dark:bg-[#172554]/40 border border-[#2563EB]/30 p-4 space-y-2.5 text-xs"
+          className="rounded-2xl bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)]/40 border border-[var(--cadence-accent)]/30 p-4 space-y-2.5 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#1E3A8A] dark:text-[#BFDBFE]">
+              <h2 className="text-sm font-semibold text-[var(--cadence-accent-text)] dark:text-[var(--cadence-accent-text)]">
                 Confirm “My current classes” ({classroomSelection.selectedIds.length} matched to timetable)
               </h2>
-              <p className="text-[#1E40AF] dark:text-[#DBEAFE]">
+              <p className="text-[var(--cadence-accent-text)] dark:text-[var(--cadence-accent-text)]">
                 Only selected active classes are synced. Review the list below and confirm once.
               </p>
             </div>
@@ -857,7 +856,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowClassFilterPanel(true)}
-                className="min-h-[36px] px-3 rounded-lg border border-[#2563EB]/40 font-medium text-[#1D4ED8] dark:text-[#93C5FD]"
+                className="min-h-[36px] px-3 rounded-lg border border-[var(--cadence-accent)]/40 font-medium text-[var(--cadence-accent-text)]"
               >
                 Review Classes
               </button>
@@ -870,7 +869,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     .map((c) => c.id);
                   void saveClassroomSelection(classroomSelection.selectedIds, excluded, true);
                 }}
-                className="min-h-[36px] px-3.5 rounded-lg bg-[#2563EB] text-white font-semibold"
+                className="min-h-[36px] px-3.5 rounded-lg cadence-accent-bg text-white font-semibold"
               >
                 Confirm Current Classes
               </button>
@@ -891,7 +890,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           <div className="space-y-2">
             {classifiedCourses.newCourses.map((nc) => (
               <div key={nc.id} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">
+                <span className="font-medium text-[var(--cadence-ink)]">
                   {nc.name}
                   {nc.section ? ` (${nc.section})` : ''}
                 </span>
@@ -912,7 +911,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       const nextExc = Array.from(new Set([...classroomSelection.excludedIds, nc.id]));
                       void saveClassroomSelection(classroomSelection.selectedIds, nextExc, true);
                     }}
-                    className="min-h-[32px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8]"
+                    className="min-h-[32px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)]"
                   >
                     Exclude
                   </button>
@@ -926,14 +925,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {/* Filter Bar + Classroom Class Manager */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#ECEFF5] dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38]">
+          <div className="flex flex-wrap gap-1 -mb-px border-b border-[var(--cadence-border)] pb-1">
             <button
               type="button"
               onClick={() => setTab('pending')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
+              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
                 tab === 'pending'
-                  ? 'bg-white dark:bg-[#1E222E] text-[#111827] dark:text-[#F1F5F9]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
+                  : 'border-b-transparent text-[var(--cadence-ink-soft)]'
               }`}
             >
               Pending ({pendingList.length})
@@ -941,10 +940,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('missed')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
+              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
                 tab === 'missed'
-                  ? 'bg-white dark:bg-[#1E222E] text-[#B91C1C] dark:text-[#F87171]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
+                  : 'border-b-transparent text-[var(--cadence-ink-soft)]'
               }`}
             >
               Missed ({missedList.length})
@@ -952,10 +951,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('completed')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium ${
+              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
                 tab === 'completed'
-                  ? 'bg-white dark:bg-[#1E222E] text-[#15803D] dark:text-[#34D399]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
+                  : 'border-b-transparent text-[var(--cadence-ink-soft)]'
               }`}
             >
               Completed ({completedList.length})
@@ -963,10 +962,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('announcements')}
-              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${
+              className={`min-h-[40px] px-3.5 text-xs font-medium inline-flex items-center gap-1.5 border-b-2 pb-1 ${
                 tab === 'announcements'
-                  ? 'bg-white dark:bg-[#1E222E] text-[#2563EB] dark:text-[#60A5FA]'
-                  : 'text-[#4B5563] dark:text-[#94A3B8]'
+                  ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
+                  : 'border-b-transparent text-[var(--cadence-ink-soft)]'
               }`}
             >
               <Megaphone className="w-3.5 h-3.5" />
@@ -980,9 +979,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 type="button"
                 data-testid="tasks-classes-btn"
                 onClick={() => setShowClassFilterPanel((v) => !v)}
-                className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-3 rounded-xl cadence-panel overflow-hidden text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--cadence-accent-text)]" />
                 <span>
                   Classes ({visibleClassroomCourses.length}/{classroomCourses.length})
                   {excludedClassroomIds.size > 0 ? ` · ${excludedClassroomIds.size} excluded` : ''}
@@ -995,7 +994,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 data-testid="tasks-sync-now-btn"
                 disabled={syncingClassroom || syncStatus.classroom.state === 'syncing'}
                 onClick={() => void handleManualClassroomRefresh()}
-                className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="min-h-[44px] px-3 rounded-xl cadence-panel overflow-hidden text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5 disabled:opacity-50"
                 title="Bypass 15-min cache and sync Google Classroom now"
               >
                 <RefreshCw
@@ -1009,7 +1008,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <select
               value={courseFilter}
               onChange={(e) => setCourseFilter(e.target.value)}
-              className="min-h-[44px] max-w-[240px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-xs md-compact"
+              className="min-h-[44px] max-w-[240px] rounded-xl cadence-panel overflow-hidden px-3 text-xs md-compact"
               aria-label="Filter tasks by course"
             >
               <option value="all">All active classes</option>
@@ -1029,7 +1028,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </div>
 
         {syncStatus.classroom.lastSyncedAtUtc && (
-          <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+          <div className="text-[11px] text-[var(--cadence-ink-soft)]">
             Last successful Classroom sync:{' '}
             {formatUtcForDisplay(syncStatus.classroom.lastSyncedAtUtc, profile.timeZone, {
               hasDueTime: true,
@@ -1040,14 +1039,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
         {showClassFilterPanel && classroomCourses.length > 0 && (
           <section
             data-testid="my-current-classes-panel"
-            className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-4 space-y-3"
+            className="rounded-2xl cadence-panel overflow-hidden p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#111827] dark:text-[#F1F5F9]">
+                <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
                   My Current Classes ({visibleClassroomCourses.length} selected · {excludedClassroomIds.size} excluded)
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <p className="text-xs text-[var(--cadence-ink-soft)]">
                   Only checked ACTIVE classes are fetched or stored (archived classes are never fetched).
                 </p>
               </div>
@@ -1063,7 +1062,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           true
                         )
                       }
-                      className="min-h-[34px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#2563EB] dark:text-[#60A5FA]"
+                      className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)]"
                     >
                       Select All
                     </button>
@@ -1095,7 +1094,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowClassFilterPanel(false)}
-                  className="min-h-[34px] px-2.5 rounded-lg text-[#6B7280] hover:text-[#111827] dark:hover:text-[#F1F5F9]"
+                  className="min-h-[34px] px-2.5 rounded-lg text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)] dark:hover:text-[var(--cadence-ink)]"
                 >
                   Done
                 </button>
@@ -1144,8 +1143,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     key={cc.id}
                     className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
                       visible
-                        ? 'border-[#2563EB]/40 bg-[#EFF6FF]/60 dark:bg-[#172554]/30 text-[#111827] dark:text-[#F1F5F9]'
-                        : 'border-[#E4E7EF] dark:border-[#262B38] bg-[#F6F7FA] dark:bg-[#0D0F14] text-[#6B7280] dark:text-[#94A3B8] opacity-75'
+                        ? 'border-[var(--cadence-accent)]/40 bg-[var(--cadence-bg-soft)]/60 dark:bg-[var(--cadence-bg-soft)]/30 text-[var(--cadence-ink)]'
+                        : 'border-[var(--cadence-border)] dark:border-[var(--cadence-border)] bg-[var(--cadence-bg-soft)] text-[var(--cadence-ink-soft)] opacity-75'
                     }`}
                   >
                     <input
@@ -1163,7 +1162,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         </span>
                       )}
                       {activityIso && (
-                        <span className="text-[10px] text-[#6B7280] dark:text-[#94A3B8] block">
+                        <span className="text-[10px] text-[var(--cadence-ink-soft)] block">
                           Last activity: {activityIso.slice(0, 10)}
                         </span>
                       )}
@@ -1183,9 +1182,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
       {/* Announcements Tab */}
       {tab === 'announcements' ? (
-        <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+        <section className="rounded-2xl cadence-panel overflow-hidden divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
           {filteredAnnouncements.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+            <div className="p-8 text-center text-xs text-[var(--cadence-ink-soft)]">
               {classroomSyncError || syncStatus.classroom.state === 'error'
                 ? classroomSyncError?.message ?? syncStatus.classroom.errorMessage ?? 'Classroom sync failed.'
                 : hasGoogleToken
@@ -1196,14 +1195,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
             filteredAnnouncements.map((ann) => (
               <div key={`${ann.courseId}_${ann.id}`} className="p-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                  <span className="font-semibold text-[var(--cadence-accent-text)]">
                     {ann.courseName}
                   </span>
-                  <span className="text-[#6B7280] dark:text-[#94A3B8]">
+                  <span className="text-[var(--cadence-ink-soft)]">
                     {formatUtcForDisplay(ann.updateTime, profile.timeZone, { hasDueTime: true })}
                   </span>
                 </div>
-                <p className="text-sm text-[#111827] dark:text-[#F1F5F9] whitespace-pre-wrap leading-relaxed">
+                <p className="text-sm text-[var(--cadence-ink)] whitespace-pre-wrap leading-relaxed">
                   {ann.text}
                 </p>
                 {ann.materials && ann.materials.length > 0 && (
@@ -1215,7 +1214,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           href={mat.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E4E7EF] dark:border-[#262B38] px-2 py-0.5 text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                          className="inline-flex items-center gap-1 rounded-md border-[var(--cadence-border)] px-2 py-0.5 text-[var(--cadence-accent-text)] hover:underline"
                         >
                           <span>{mat.title}</span>
                           <ExternalLink className="w-3 h-3" />
@@ -1223,7 +1222,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       ) : (
                         <span
                           key={`${ann.id}_m_${mIdx}`}
-                          className="inline-flex items-center rounded-md border border-[#E4E7EF] dark:border-[#262B38] px-2 py-0.5 text-[#4B5563] dark:text-[#94A3B8]"
+                          className="inline-flex items-center rounded-md border-[var(--cadence-border)] px-2 py-0.5 text-[var(--cadence-ink-soft)]"
                         >
                           {mat.title}
                         </span>
@@ -1239,7 +1238,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       setShowAddForm(true);
                       setTab('pending');
                     }}
-                    className="min-h-[34px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                    className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)]"
                   >
                     + Turn into Task
                   </button>
@@ -1248,7 +1247,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       href={ann.alternateLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[34px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1 hover:underline"
+                      className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] inline-flex items-center gap-1 hover:underline"
                     >
                       <span>Open in Classroom</span>
                       <ExternalLink className="w-3 h-3" />
@@ -1261,9 +1260,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </section>
       ) : (
       /* Tasks List */
-      <section className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
+      <section className="rounded-2xl cadence-panel overflow-hidden divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
         {filteredList.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#6B7280] dark:text-[#94A3B8]">
+          <div className="p-8 text-center text-xs text-[var(--cadence-ink-soft)]">
             {tab === 'pending'
               ? 'No pending assignments right now.'
               : tab === 'missed'
@@ -1286,7 +1285,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 ? 'text-[#B91C1C] dark:text-[#F87171]'
                 : priority.total >= 55
                   ? 'text-[#B45309] dark:text-[#FBBF24]'
-                  : 'text-[#2563EB] dark:text-[#60A5FA]';
+                  : 'text-[var(--cadence-accent-text)]';
 
             return (
               <div
@@ -1304,7 +1303,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     className={`mt-0.5 w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                       task.completed
                         ? 'bg-[#15803D] border-[#15803D] text-white'
-                        : 'border-[#CBD5E1] dark:border-[#475569] hover:border-[#2563EB]'
+                        : 'border-[var(--cadence-border)] dark:border-[var(--cadence-border)] hover:border-[var(--cadence-accent)]'
                     }`}
                     aria-label={task.completed ? 'Mark incomplete' : 'Mark complete'}
                   >
@@ -1315,14 +1314,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3
-                          className={`text-sm font-semibold text-[#111827] dark:text-[#F1F5F9] ${
-                            task.completed ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : ''
+                          className={`text-sm font-semibold text-[var(--cadence-ink)] ${
+                            task.completed ? 'line-through text-[var(--cadence-ink-soft)]' : ''
                           }`}
                         >
                           {task.title}
                         </h3>
                         {isDueToday && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#DBEAFE] dark:bg-[#1E3A8A]/60 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#93C5FD]">
+                          <span className="px-2 py-0.5 rounded-full bg-[#DBEAFE] dark:bg-[var(--cadence-bg-soft)]/60 text-[11px] font-semibold text-[var(--cadence-accent-text)]">
                             Due today
                           </span>
                         )}
@@ -1339,7 +1338,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       )}
                     </div>
 
-                    <div className="text-xs text-[#4B5563] dark:text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <div className="text-xs text-[var(--cadence-ink-soft)] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>{course ? courseDisplayName(course) : task.subjectLabel || 'General'}</span>
                       <span aria-hidden="true">·</span>
                       <span>
@@ -1358,19 +1357,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       {isNew && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">New</span>
+                          <span className="font-semibold text-[var(--cadence-accent-text)]">New</span>
                         </>
                       )}
                       {task.isSample && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-[#6B7280] dark:text-[#94A3B8]">Sample</span>
+                          <span className="font-mono text-[var(--cadence-ink-soft)]">Sample</span>
                         </>
                       )}
                     </div>
 
                     {/* Exact transparent Why line (L1) */}
-                    <p className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
+                    <p className="text-[11px] font-mono text-[var(--cadence-ink-soft)]">
                       {priority.whyLine}
                     </p>
                   </div>
@@ -1379,7 +1378,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 {/* Inline Priority Controls + Actions */}
                 {!task.completed && (
                   <div className="pl-9 flex flex-wrap items-center gap-2 text-xs">
-                    <label className="inline-flex items-center gap-1.5 text-[#4B5563] dark:text-[#94A3B8]">
+                    <label className="inline-flex items-center gap-1.5 text-[var(--cadence-ink-soft)]">
                       <span>Weight %</span>
                       <input
                         type="number"
@@ -1393,7 +1392,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           void saveTask({ ...task, weightPct: nextVal });
                         }}
                         placeholder="—"
-                        className="w-16 min-h-[34px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 font-mono text-xs md-compact"
+                        className="w-16 min-h-[34px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-xs md-compact"
                       />
                     </label>
 
@@ -1401,7 +1400,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       value={task.effort}
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => void saveTask({ ...task, effort: e.target.value as TaskEffort })}
-                      className="min-h-[34px] rounded-lg bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-2 text-xs md-compact"
+                      className="min-h-[34px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs md-compact"
                       aria-label="Task effort"
                     >
                       <option value="low">Low effort</option>
@@ -1431,12 +1430,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         e.stopPropagation();
                         void handleSplitTask(task);
                       }}
-                      className="min-h-[34px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 font-medium"
+                      className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
                     >
                       {splittingId === task.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
-                        <Sparkles className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--cadence-accent-text)]" />
                       )}
                       <span>Split Subtasks</span>
                     </button>
@@ -1454,7 +1453,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             popupMinutesBefore: 60,
                           });
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E] inline-flex items-center gap-1 font-medium"
+                        className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
                       >
                         <Bell className="w-3.5 h-3.5 text-[#15803D] dark:text-[#34D399]" />
                         <span>Add Cal Alert</span>
@@ -1487,7 +1486,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           e.stopPropagation();
                           handleDownloadIcs(task);
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[#4B5563] dark:text-[#94A3B8] inline-flex items-center gap-1"
+                        className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] inline-flex items-center gap-1"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>.ics Alert</span>
@@ -1501,7 +1500,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         void deleteTask(task.id);
                         showToast('Deleted task.');
                       }}
-                      className="min-h-[34px] px-2 text-[#6B7280] dark:text-[#94A3B8] hover:text-[#B91C1C] ml-auto"
+                      className="min-h-[34px] px-2 text-[var(--cadence-ink-soft)] hover:text-[#B91C1C] ml-auto"
                       aria-label="Delete task"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1516,7 +1515,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <label
                         key={st.id}
                         onClick={(e) => e.stopPropagation()}
-                        className="flex items-center justify-between gap-2 text-xs text-[#4B5563] dark:text-[#94A3B8] cursor-pointer"
+                        className="flex items-center justify-between gap-2 text-xs text-[var(--cadence-ink-soft)] cursor-pointer"
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           <input
@@ -1525,12 +1524,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             onChange={() => void handleToggleSubtask(task, st.id)}
                             className="w-4 h-4 accent-[#2563EB]"
                           />
-                          <span className={st.done ? 'line-through text-[#4B5563] dark:text-[#94A3B8]' : 'text-[#111827] dark:text-[#F1F5F9]'}>
+                          <span className={st.done ? 'line-through text-[var(--cadence-ink-soft)]' : 'text-[var(--cadence-ink)]'}>
                             {st.title}
                           </span>
                         </span>
                         {st.dueAtUtc && (
-                          <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#94A3B8] shrink-0">
+                          <span className="font-mono text-[11px] text-[var(--cadence-ink-soft)] shrink-0">
                             {formatUtcForDisplay(st.dueAtUtc, profile.timeZone, { includeTime: false })}
                           </span>
                         )}
@@ -1540,7 +1539,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 )}
 
                 {task.transcript && (
-                  <div className="pl-9 text-[11px] text-[#6B7280] dark:text-[#94A3B8] flex items-center gap-1.5">
+                  <div className="pl-9 text-[11px] text-[var(--cadence-ink-soft)] flex items-center gap-1.5">
                     <Calendar className="w-3 h-3 shrink-0" />
                     <span className="truncate">Voice note: &ldquo;{task.transcript}&rdquo;</span>
                   </div>
@@ -1554,13 +1553,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
       {(flags.whiteboardPhotosEnabled || flags.lectureRecapEnabled) && (
         <div className="space-y-4">
-          <div className="text-[11px] font-mono text-[#6B7280] dark:text-[#94A3B8]">
+          <div className="text-[11px] font-mono text-[var(--cadence-ink-soft)]">
             Active priority preset: {activePriorityMeta.label} ({activePriorityMeta.weightsLabel})
           </div>
           {flags.whiteboardPhotosEnabled && (
             <Suspense
               fallback={
-                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="rounded-2xl cadence-panel overflow-hidden p-5 text-xs text-[var(--cadence-ink-soft)]">
                   Loading whiteboard notes…
                 </div>
               }
@@ -1571,7 +1570,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           {flags.lectureRecapEnabled && (
             <Suspense
               fallback={
-                <div className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-5 text-xs text-[#6B7280] dark:text-[#94A3B8]">
+                <div className="rounded-2xl cadence-panel overflow-hidden p-5 text-xs text-[var(--cadence-ink-soft)]">
                   Loading lecture recap…
                 </div>
               }
