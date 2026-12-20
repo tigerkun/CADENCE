@@ -229,16 +229,42 @@ export const TodayView: React.FC<TodayViewProps> = ({
     ]
   );
 
+  // Bug G: sample data is quarantined behind hasSampleData — real users never
+  // see isSample items in the timeline or anywhere else.
+  const hasSampleData = useMemo(
+    () =>
+      courses.some((c) => c.isSample)
+      || tasks.some((t) => t.isSample)
+      || academicEvents.some((e) => e.isSample)
+      || Boolean(messSchedule.isSample)
+      || dayOrderOverrides.some((o) => o.isSample)
+      || workoutLogs.some((w) => w.isSample)
+      || payments.some((p) => p.isSample),
+    [courses, tasks, academicEvents, messSchedule, dayOrderOverrides, workoutLogs, payments]
+  );
+
+  const visibleTimelineItems = useMemo(
+    () => (hasSampleData ? timelineData.items : timelineData.items.filter((i) => !i.isSample)),
+    [timelineData.items, hasSampleData]
+  );
+
   const liveBanner = useMemo(() => {
     if (dayOffset !== 0) {
       return {
         mode: 'evening_preview' as const,
         headline: `Previewing Tomorrow · ${selectedDateLocal}`,
-        detail: `${timelineData.items.filter((i) => i.kind === 'class').length} classes and ${timelineData.items.filter((i) => i.kind === 'mess').length} mess windows scheduled.`,
+        detail: `${visibleTimelineItems.filter((i) => i.kind === 'class').length} classes and ${visibleTimelineItems.filter((i) => i.kind === 'mess').length} mess windows scheduled.`,
       };
     }
-    return computeLiveBanner(timelineData.items, now, profile.timeZone, profile.walkTimeMinutes);
-  }, [dayOffset, now, profile.timeZone, profile.walkTimeMinutes, selectedDateLocal, timelineData.items]);
+    return computeLiveBanner(visibleTimelineItems, now, profile.timeZone, profile.walkTimeMinutes);
+  }, [
+    dayOffset,
+    now,
+    profile.timeZone,
+    profile.walkTimeMinutes,
+    selectedDateLocal,
+    visibleTimelineItems,
+  ]);
 
   const upcomingExams = useMemo(() => {
     const nowMs = now.getTime();
@@ -292,7 +318,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     // When previewing another day, clock-time comparisons are meaningless —
     // count that day's classes without "left / next / happening now" semantics.
     const isViewingToday = selectedDateLocal === todayParts.dateLocal;
-    const classItems = timelineData.items.filter((i) => i.kind === 'class');
+    const classItems = visibleTimelineItems.filter((i) => i.kind === 'class');
     const inProgress = isViewingToday
       ? classItems.find((i) => i.startMin <= nowMin && i.endMin > nowMin) ?? null
       : null;
@@ -436,10 +462,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [emailDigest, pendingEmailItems]
   );
 
-  const hasSampleData = useMemo(
-    () => courses.some((c) => c.isSample) || tasks.some((t) => t.isSample),
-    [courses, tasks]
-  );
 
   const selectedStudyBlocks = useMemo(
     () =>
@@ -937,7 +959,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
           )}
 
-          {timelineData.items.length === 0 ? (
+          {visibleTimelineItems.length === 0 ? (
             <div className="p-8 text-center space-y-2">
               <p className="text-sm font-medium text-[var(--cadence-ink)]">
                 Nothing scheduled on this day yet
@@ -949,7 +971,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           ) : (() => {
             const nowMin = todayParts.hour * 60 + todayParts.minute;
             const temporal = annotateTimelineTemporalStatus(
-              timelineData.items,
+              visibleTimelineItems,
               nowMin,
               dayOffset === 0
             );
