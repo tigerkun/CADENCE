@@ -58,10 +58,46 @@ Motion: kept existing gentle cubic-bezier (<350ms) and spring overshoot only for
 - f487f41 style(ux): TimetableView editorial overhaul
 - 4c884ac style(ux): GymMessView editorial overhaul
 - cd90006 style(ux): LifeView editorial overhaul
+- 4603dc5 fix(ui): sage default accent preset
+- 69c2ab0 docs: record editorial design token system and per-screen rationale
+- 84b2bd8 fix(sync): tombstone deleted Classroom tasks to prevent ghost resurrection
+- 55a4ec2 fix(sync): local edits survive Firestore watcher round-trip (Bug B)
+- dae541c fix(auth): stay signed in until logout; silent Google token refresh
+- 5898256 feat(sync): tiered visibility-aware auto refresh + updated Xs ago
+- ed37e29 feat(today): allowlist + declutter per Workstream 3
+- e7eb6fc style(ux): Timetable + SemesterCalendar declutter
 
 ## Final gate status
 - `npx tsc --noEmit` — clean
-- `npm test` — 412/412 pass, 0 fail
+- `npm test` — 421 pass, 0 fail
 - `npm run build` — vite + esbuild + PWA generateSW succeeded
 
 Push left to the user (not pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).
+
+## Workstream 1 — Data bugs (root causes & fixes)
+**Bug A — Ghost/duplicate tasks resurrect after deletion.** Root cause: `fetchClassroomSync` re-imported every Classroom courseWork on each sync with no deletion record, so a user-deleted task (externalId `classroom_<course>_<cw>`) came back as a brand-new `task_gc_<cw>` on the next sync.
+Fix: Added `UserProfile.deletedClassroomExternalIds` tombstone set. `task.delete` records classroom-sourced externalIds (removed on undo). `fetchClassroomSync` skips courseWork whose externalId is tombstoned. Store passes `profile.deletedClassroomExternalIds` to the sync call. Regression test: delete → resync → no reappear; same externalId = one task.
+
+**Bug B — User's own settings/changes disappear intermittently.** Root cause: Firestore collection watchers in `store.tsx` called `setCourses`/`setTasks`/etc. with the raw server array, last-write-wins clobbering local edits (attendance, meals, habits, courses, uiPrefs, tasks, study blocks).
+Fix: `mergeServerDocs`/`mergeServerDoc` timestamp-aware merge — server replaces a local doc only when strictly newer by `updatedAtUtc`; ties and missing timestamps keep local; docs created locally but not yet pushed are preserved. Applied to all 17 collection watchers + the uiPrefs single-doc watcher. Per-type merge keys: `id` default, `dateLocal` (DailyMetric/DayOrderOverride), `dayOfWeek` (GymDay). Regression test: local newer wins, server newer wins, tie keeps local, local-only docs preserved, uiPrefs single-doc merge.
+
+## Workstream 2 — Auth & auto-refresh
+**Bug C — Repeated "Connect Google" re-auth.** Root cause: on reload after the 55-minute Workspace access-token TTL, `initAuth` reported no token and set `hasGoogleToken=false` even though the Firebase session was still valid, forcing re-auth.
+Fix: `hasGoogleToken` now driven by `auth.currentUser` (Firebase session), so reload/tab restore keeps the user signed in until logout. Added `refreshGoogleAccessTokenSilently()` (prompt:'none') used in `runWorkspaceSync`/`runBoundedSync` before declaring expired. `getAccessToken()` no longer destroys the stored token on TTL. Reconnect prompt only when no Firebase session (disconnected) or silent refresh fails (expired). Replaced empty catch blocks on `setPersistence` and Firebase runtime load with logged errors.
+
+**Feature D — Tiered visibility-aware auto refresh.** Replaced fixed 15-min Workspace sync interval:
+- Visible/foreground: cheap Firestore-backed state (~15s) + Google-backed sync starting at 1 minute.
+- Hidden/background: cheap polling paused; Google sync slows to ~60s.
+- Triggers: app open + visibilitychange→visible fire immediate refresh; manual "Sync now" still forces full refresh.
+- Adaptive backoff: consecutive Google-sync errors lengthen interval up to 15 min; success resets to foreground interval.
+- TodayView sync status shows "updated Xs ago" derived from each source's `lastSyncedAtUtc`.
+- Quota ceiling: foreground Google sync starts at 1/min (60/hr per source) with exponential backoff on 429/error; background at 1/min. Cheap Firestore reads at 15s while visible. Real ceiling measured via sync cursors + 429 backoff machinery; document in per-run syncState.
+
+## Workstream 3 — Today allowlist + Timetable/Semester declutter
+**TodayView allowlist** (in order): Hero (date + next-class/live banner); Today's Timeline; Next gym/workout focus (one line + start button); Upcoming exam countdown (next exam only); Today's assignments; Unread Gmail today only (capped ~5, merged both duplicate mail blocks, link to full digest in Life → Email). Removed/relocated: Planned Study Blocks → Tasks, Reminders → Life → Reminders, Office Hours Today → Timetable, Recovery & Today's Spend → Life → Health, due-soon recurring chip, both duplicate mail sections. Wake quote + motivation kept as single-line dismissible strips.
+
+**TimetableView:** Weekly grid cell = color chip + name + time + room only (dropped redundant `course.name`). **SemesterCalendarView:** Month cells show workload dot + total count instead of text lines; detail on tap. Focus ring/today badge/override badge use `--cadence-accent*` vars.
+
+## Deferred
+- `@fontsource` serif package: not added; Georgia/ui-serif system stack used.
+- Playwright visual verification: app is auth-gated; code-level audit + gates used instead.
