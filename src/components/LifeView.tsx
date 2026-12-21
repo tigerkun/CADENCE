@@ -60,6 +60,7 @@ import { buildSemesterSyncPreview } from '../services/cadenceCalendarSync';
 import { getLoadedAccessToken } from '../services/firebaseLoader';
 import { fetchSingleEmailPlainBody } from '../services/googleWorkspace';
 import { useCadence } from '../services/store';
+import { useListWindow } from '../lib/useListWindow';
 import {
   DEFAULT_GYM_EQUIPMENT,
   SCHEMA_VERSION,
@@ -537,6 +538,13 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
   const [pasteEmailError, setPasteEmailError] = useState<string | null>(null);
   const [editingEmailId, setEditingEmailId] = useState<string | null>(null);
   const [emailEditDraft, setEmailEditDraft] = useState<EmailReviewEdits>({});
+  const pendingEmailReviewItems = useMemo(
+    () => emailReviewQueue.filter((e) => e.status === 'pending'),
+    [emailReviewQueue]
+  );
+  const emailReviewWindow = useListWindow(pendingEmailReviewItems);
+  const paymentReviewWindow = useListWindow(paymentReviewQueue);
+  const emailDigestWindow = useListWindow(emailDigest);
 
   const handleExtractFromEmail = async (email: CollegeEmailDigestItem, mode: 'academic' | 'payment') => {
     const token = getLoadedAccessToken();
@@ -887,7 +895,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
 
             {paymentReviewQueue.length > 0 && (
               <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38] rounded-xl border border-[#F59E0B]/40 bg-[#FEF3C7]/40 dark:bg-[#451A03]/30 px-4">
-                {paymentReviewQueue.map((item) => {
+                {paymentReviewWindow.visible.map((item) => {
                   const isEditing = editingPaymentId === item.id;
                   return (
                     <div
@@ -1000,6 +1008,25 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   );
                 })}
               </div>
+            )}
+            {paymentReviewQueue.length > 0 && (
+              paymentReviewWindow.hasMore ? (
+                <button
+                  type="button"
+                  onClick={paymentReviewWindow.showMore}
+                  className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                >
+                  Show more ({paymentReviewQueue.length - paymentReviewWindow.shown} remaining)
+                </button>
+              ) : paymentReviewWindow.shown > 6 ? (
+                <button
+                  type="button"
+                  onClick={paymentReviewWindow.showLess}
+                  className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                >
+                  Show less
+                </button>
+              ) : null
             )}
 
             {/* Paste Bank / UPI SMS or Email Fallback */}
@@ -1859,9 +1886,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   </div>
                 ) : (
                   <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
-                    {emailReviewQueue
-                      .filter((e) => e.status === 'pending')
-                      .map((item) => {
+                    {emailReviewWindow.visible.map((item) => {
                       const isEditing = editingEmailId === item.id;
                       const linkedCourse = courses.find((c) => c.id === item.linkedCourseId);
                       return (
@@ -2019,6 +2044,23 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     })}
                   </div>
                 )}
+                {emailReviewWindow.hasMore ? (
+                  <button
+                    type="button"
+                    onClick={emailReviewWindow.showMore}
+                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                  >
+                    Show more ({pendingEmailReviewItems.length - emailReviewWindow.shown} remaining)
+                  </button>
+                ) : emailReviewWindow.shown > 6 ? (
+                  <button
+                    type="button"
+                    onClick={emailReviewWindow.showLess}
+                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                  >
+                    Show less
+                  </button>
+                ) : null}
               </section>
 
               {/* Fallback (a): Paste Email Text (Runs Same Extractor — Works When College Workspace Blocks Gmail API) */}
@@ -2120,7 +2162,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   </div>
                 ) : (
                   <div className="divide-y divide-[#E4E7EF] dark:divide-[#262B38]">
-                    {emailDigest.map((em) => (
+                    {emailDigestWindow.visible.map((em) => (
                       <div key={em.id} className="p-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -2176,6 +2218,23 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     ))}
                   </div>
                 )}
+                {emailDigestWindow.hasMore ? (
+                  <button
+                    type="button"
+                    onClick={emailDigestWindow.showMore}
+                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                  >
+                    Show more ({emailDigest.length - emailDigestWindow.shown} remaining)
+                  </button>
+                ) : emailDigestWindow.shown > 6 ? (
+                  <button
+                    type="button"
+                    onClick={emailDigestWindow.showLess}
+                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                  >
+                    Show less
+                  </button>
+                ) : null}
               </section>
             </div>
 
