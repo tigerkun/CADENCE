@@ -21,6 +21,7 @@ export const VOICE_ACTION_POLICY: Record<ActionName, VoiceActionPolicy> = {
   'workoutLog.delete': 'blocked',
   'messSchedule.save': 'blocked',
   'gymDay.save': 'blocked',
+  'supplements.save': 'blocked',
   'payment.delete': 'blocked',
   'recurringDue.save': 'blocked',
   'recurringDue.delete': 'blocked',

@@ -13,7 +13,7 @@ import {
 } from '../../voice/intentRouter';
 
 describe('S7 Pre-Fixes (P1 Voice Tool Subsetting & P2 Voice Exposure Arithmetic)', () => {
-  it('P2: exact voice exposure arithmetic (68 actions = 52 exposed + 16 blocked; + 27 queries = 79 tools)', () => {
+  it('P2: exact voice exposure arithmetic (69 actions = 52 exposed + 17 blocked; + 27 queries = 79 tools)', () => {
     const actionNames = Object.keys(ACTION_REGISTRY);
     const queryNames = Object.keys(QUERY_REGISTRY);
     const blocked = actionNames.filter(
@@ -24,8 +24,8 @@ describe('S7 Pre-Fixes (P1 Voice Tool Subsetting & P2 Voice Exposure Arithmetic)
     );
     const decls = generateVoiceToolDeclarations();
 
-    assert.equal(actionNames.length, 68);
-    assert.equal(blocked.length, 16);
+    assert.equal(actionNames.length, 69);
+    assert.equal(blocked.length, 17);
     assert.equal(exposedActions.length, 52);
     assert.equal(queryNames.length, 27);
     assert.equal(exposedActions.length + queryNames.length, 79);

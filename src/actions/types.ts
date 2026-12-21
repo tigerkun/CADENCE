@@ -28,6 +28,7 @@ import type {
   SplitExpense,
   SplitPerson,
   SplitSettlement,
+  Supplement,
   StudyBlock,
   TaskItem,
   UiPrefs,
@@ -55,6 +56,7 @@ export type ActionName =
   | 'workoutLog.delete'
   | 'messSchedule.save'
   | 'gymDay.save'
+  | 'supplements.save'
   | 'payment.save'
   | 'payment.delete'
   | 'paymentReview.add'
@@ -146,6 +148,7 @@ export interface CadenceStateSnapshot {
   splitSettlements?: SplitSettlement[];
   whiteboardNotes?: WhiteboardNote[];
   lectureRecaps?: LectureRecap[];
+  supplements?: Supplement[];
   activeTab?: HubTab;
   subtabHint?: string;
   activeRestTimer?: ActiveRestTimer | null;

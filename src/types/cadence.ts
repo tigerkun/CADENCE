@@ -340,6 +340,18 @@ export interface MessSchedule {
   updatedAtUtc?: string;
 }
 
+export interface Supplement {
+  id: string;
+  name: string;
+  dose?: string;
+  timeLocal: string; // "08:00"
+  daysOfWeek: number[]; // 0..6 (Sun..Sat)
+  reminderEnabled: boolean;
+  reminderMinutesBefore: number;
+  createdAtUtc?: string;
+  updatedAtUtc?: string;
+}
+
 export type CuratedMuscleGroup =
   | 'Chest'
   | 'Back'

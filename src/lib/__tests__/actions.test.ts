@@ -676,6 +676,33 @@ const ACTION_TEST_SPECS: { [K in ActionName]: ActionTestSpec<K> } = {
     },
   },
 
+  'supplements.save': {
+    validInput: (state) => ({
+      supplements: [
+        {
+          id: 'sup_1',
+          name: 'Multivitamin',
+          dose: '1 tab',
+          timeLocal: '08:00',
+          daysOfWeek: [1, 2, 3, 4, 5],
+          reminderEnabled: true,
+          reminderMinutesBefore: 15,
+          ownerId: state.ownerId,
+          schemaVersion: SCHEMA_VERSION,
+        },
+      ],
+    }),
+    invalidInput: { supplements: 'not an array' },
+    assertApplied: (_b, after, calls) => {
+      assert.equal(after.supplements?.length, 1);
+      assert.equal(after.supplements?.[0]?.name, 'Multivitamin');
+      assert.ok(calls.some((c) => c.op === 'persist' && c.collection === 'supplements' && c.docId === 'list'));
+    },
+    assertUndone: (before, afterUndo) => {
+      assert.deepStrictEqual(afterUndo.supplements, before.supplements);
+    },
+  },
+
   'payment.save': {
     validInput: (state) => {
       const payment: PaymentItem = {
@@ -1514,7 +1541,7 @@ describe('S3a/S3b/S5/S6a/S6b Typed Action Layer — Registry, Validation, Execut
     const registryKeys = Object.keys(ACTION_REGISTRY) as ActionName[];
     const specKeys = Object.keys(ACTION_TEST_SPECS) as ActionName[];
 
-    assert.equal(registered.length, 68, 'Expected 68 registered Cadence actions (32 S3a + 10 S3b + 4 S5 + 11 S6a + 11 S6b)');
+    assert.equal(registered.length, 69, 'Expected 69 registered Cadence actions (32 S3a + 10 S3b + 4 S5 + 11 S6a + 11 S6b + 1 supplements)');
     assert.deepEqual(new Set(specKeys), new Set(registryKeys), 'Every registered action must have a unit test spec');
 
     for (const meta of registered) {

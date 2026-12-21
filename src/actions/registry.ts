@@ -44,6 +44,7 @@ import {
   type SplitPerson,
   type SplitSettlement,
   type StudyBlock,
+  type Supplement,
   type TaskItem,
   type UiPrefs,
   type UserProfile,
@@ -122,6 +123,7 @@ export interface ActionInputMap {
   'workoutLog.delete': { logId: string };
   'messSchedule.save': { mess: MessSchedule };
   'gymDay.save': { day: GymDay };
+  'supplements.save': { supplements: Supplement[] };
   'payment.save': { payment: PaymentItem };
   'payment.delete': { paymentId: string };
   'paymentReview.add': { item: PaymentReviewItem };
@@ -986,6 +988,42 @@ export const ACTION_REGISTRY: {
       };
     },
   },
+
+    'supplements.save': {
+      name: 'supplements.save',
+      description: 'Save the user supplement list.',
+      riskLevel: 'low',
+      schema: {
+        jsonSchema: {
+          type: 'object',
+          properties: { supplements: { type: 'array' } },
+          required: ['supplements'],
+        },
+        validate: (input) =>
+          validateRecordInput(input, 'supplements.save', (obj) => {
+            if (!Array.isArray(obj.supplements)) return 'supplements must be an array.';
+            return null;
+          }),
+      },
+      summarize: () => 'Update supplement list',
+      execute: async ({ supplements }, ctx) => {
+        const state = ctx.getState();
+        const normalized = supplements.map((s) => ({
+          ...s,
+          ownerId: state.ownerId,
+          updatedAtUtc: getNowIso(ctx),
+        }));
+        ctx.applyPatch({ supplements: normalized });
+        await ctx.persistDoc('supplements', 'list', normalized as unknown as Record<string, unknown>);
+        return {
+          result: normalized,
+          undo: async () => {
+            ctx.applyPatch({ supplements: state.supplements });
+            await ctx.persistDoc('supplements', 'list', state.supplements as unknown as Record<string, unknown>);
+          },
+        };
+      },
+    },
 
   'payment.save': {
     name: 'payment.save',

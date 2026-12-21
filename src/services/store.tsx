@@ -78,6 +78,7 @@ import {
   type SplitPerson,
   type SplitSettlement,
   type StudyBlock,
+  type Supplement,
   type SourceAuthState,
   type SyncStateDoc,
   type SyncStatusMap,
@@ -161,6 +162,7 @@ interface PersistedLocalSnapshot {
   splitSettlements?: SplitSettlement[];
   whiteboardNotes?: WhiteboardNote[];
   lectureRecaps?: LectureRecap[];
+  supplements?: Supplement[];
 }
 
 function createDefaultDriveBackupMeta(): DriveBackupMeta {
@@ -463,6 +465,7 @@ interface CadenceContextValue {
   markTaskOpened: (taskId: string) => Promise<void>;
   saveMessSchedule: (mess: MessSchedule) => Promise<void>;
   saveGymDay: (day: GymDay) => Promise<void>;
+  saveSupplements: (supplements: Supplement[]) => Promise<void>;
   saveWorkoutLog: (log: WorkoutLog) => Promise<void>;
   deleteWorkoutLog: (logId: string) => Promise<void>;
   savePayment: (payment: PaymentItem) => Promise<void>;
@@ -689,6 +692,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [tasks, setTasks] = useState<TaskItem[]>(initial.tasks);
   const [messSchedule, setMessSchedule] = useState<MessSchedule>(initial.messSchedule);
   const [gymDays, setGymDays] = useState<GymDay[]>(initial.gymDays);
+  const [supplements, setSupplements] = useState<Supplement[]>(initial.supplements ?? []);
   const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>(initial.workoutLogs);
   const [payments, setPayments] = useState<PaymentItem[]>(initial.payments);
   const [paymentReviewQueue, setPaymentReviewQueue] = useState<PaymentReviewItem[]>(initial.paymentReviewQueue);
@@ -811,6 +815,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     tasks,
     messSchedule,
     gymDays,
+    supplements,
     workoutLogs,
     payments,
     paymentReviewQueue,
@@ -852,6 +857,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     tasks,
     messSchedule,
     gymDays,
+    supplements,
     workoutLogs,
     payments,
     paymentReviewQueue,
@@ -2384,6 +2390,13 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const saveGymDay = useCallback(
     async (day: GymDay) => {
       await dispatchAction('gymDay.save', { day });
+    },
+    [dispatchAction]
+  );
+
+  const saveSupplements = useCallback(
+    async (supplements: Supplement[]) => {
+      await dispatchAction('supplements.save', { supplements });
     },
     [dispatchAction]
   );
@@ -4275,6 +4288,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     markTaskOpened,
     saveMessSchedule,
     saveGymDay,
+    saveSupplements,
     saveWorkoutLog,
     deleteWorkoutLog,
     savePayment,
