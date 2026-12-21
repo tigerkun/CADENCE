@@ -121,9 +121,25 @@ No new deps; no server.ts contract change; data painted from in-memory cache (in
 
 server.ts: one new GET route `/api/usda/foods?query=`. API contracts otherwise unchanged.
 
+## Workstream 6 — Living background + animated mascot
+
+**CadenceMascot** (`src/components/CadenceMascot.tsx`): restructured to nested transform layers
+(wrap=float, inner=fidget, eyes=blink, pupils=think-dart) so animations compose. Contrast fixed
+(darkened body gradient + hairline stroke per theme; visible on white and dark). Added idle fidget
+(slow tilt/nod). Reaction classes: `--celebrate` (bounce) + `--thinking` (sway + pupil dart).
+
+**App.tsx**: celebrate fires briefly when any task transitions incomplete → complete; thinking while
+`fullSyncRunning`/any sync source syncing/errored; passed to all 3 CadenceMascot instances.
+
+**index.css**: celebrate/think-sway/think-dart keyframes + reaction overrides; time-of-day orb tint
+overrides (`data-cadence-tod` = morning/midday/evening/night); gentle scroll parallax on a single
+orb-container transform layer; all motion disabled under `prefers-reduced-motion`.
+
+server.ts, firestore.rules, voice executor, auth internals untouched. No new deps.
+
 ## GATES (run after EVERY commit)
 - `npx tsc --noEmit` — clean
-- `npm test` — 454 pass, 0 fail
+- `npm test` — 455 pass, 0 fail
 - `npm run build` — vite + esbuild + PWA generateW succeeded
 
 ## Commits (pushed to origin main up to 69c2ab0; Bugs E–L commits are LOCAL, not pushed)
@@ -144,6 +160,9 @@ LOCAL (not pushed):
 - eb7e4b9 feat(ux): mess nutrition estimates via USDA FDC (Workstream 5)
 - 67c80a3 fix(ux): daily gym recommendation shows when + why (Workstream 5)
 - 3d99082 feat(ux): My Week plan subtab, editable per day (Workstream 5)
+- fb35489 docs(ux): record Workstream 5 gym×mess design, plan, and report (Workstream 5)
+- 24c37f7 feat(ux): mascot contrast fix + idle fidgets (Workstream 6)
+- 6c0891b feat(ux): mascot reactions + time-of-day tint + scroll parallax (Workstream 6)
 Previously committed on this branch (Bugs I, K, L): b0cdf05, d122c8f, d74e86a.
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).
