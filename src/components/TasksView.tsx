@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useListWindow } from '../lib/useListWindow';
 import {
   AlertTriangle,
   Bell,
@@ -260,6 +261,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
     excludedClassroomIds,
     selectedClassroomIds,
   ]);
+
+  const tasksWindow = useListWindow(filteredList, { initial: 6, step: 6 });
+  const announcementsWindow = useListWindow(filteredAnnouncements, {
+    initial: 6,
+    step: 6,
+  });
+
+  // Reset windows when the tab or course filter changes so the user
+  // always starts at the first page of the new list.
+  useEffect(() => {
+    tasksWindow.reset();
+    announcementsWindow.reset();
+  }, [tab, courseFilter, tasksWindow, announcementsWindow]);
 
   const applyClassroomToggle = async (courseId: string, forceConfirm = false) => {
     const isSelected = selectedClassroomIds.has(courseId);
@@ -1190,8 +1204,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 ? 'No announcements in the last 120 days from your selected current classes.'
                 : 'Click Connect Google (and Sync now) to load Classroom announcements from your current classes.'}
             </div>
-          ) : (
-            filteredAnnouncements.map((ann) => (
+          ) : (<>
+            {filteredAnnouncements.map((ann) => (
               <div key={`${ann.courseId}_${ann.id}`} className="p-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[var(--cadence-accent-text)]">
@@ -1254,7 +1268,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   )}
                 </div>
               </div>
-            ))
+            ))}
+            {announcementsWindow.hasMore ? (
+              <button
+                type="button"
+                onClick={() => announcementsWindow.showMore()}
+                className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+              >
+                Show more
+              </button>
+            ) : announcementsWindow.shown > 6 ? (
+              <button
+                type="button"
+                onClick={() => announcementsWindow.showLess()}
+                className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+              >
+                Show less
+              </button>
+            ) : null}
+            </>
           )}
         </section>
       ) : (
@@ -1268,8 +1300,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 ? 'No missed assignments.'
                 : 'No completed assignments yet.'}
           </div>
-        ) : (
-          filteredList.map(({ task, priority }) => {
+        ) : (<>
+          {tasksWindow.visible.map(({ task, priority }) => {
             const course = courses.find((c) => c.id === task.courseId);
             const subtasks = Object.values(task.subtasksById || {});
             const isNew = Boolean(task.firstSeenAt && !task.openedAt);
@@ -1545,7 +1577,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 )}
               </div>
             );
-          })
+          })}
+          {tasksWindow.hasMore ? (
+            <button
+              type="button"
+              onClick={() => tasksWindow.showMore()}
+              className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+            >
+              Show more
+            </button>
+          ) : tasksWindow.shown > 6 ? (
+            <button
+              type="button"
+              onClick={() => tasksWindow.showLess()}
+              className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+            >
+              Show less
+            </button>
+          ) : null}
+          </>
         )}
       </section>
       )}
