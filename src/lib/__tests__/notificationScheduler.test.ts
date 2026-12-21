@@ -133,6 +133,10 @@ describe('buildExamNudges', () => {
     assert.ok(titles.some((t) => t.includes('7 day')), 'expect T-7 for Dec 28');
     assert.ok(titles.some((t) => t.includes('3 day')), 'expect T-3 for Dec 24');
     assert.ok(!titles.some((t) => t.includes('Old')), 'passed exam excluded');
+    // Nudges fire on the reminder date (today), not on the exam date.
+    assert.ok(nudges.every((n) => n.atUtc.startsWith(`${today}T`)), 'atUtc must be today');
+    // Each exam gets its own dedupe key so same-day nudges don't collide.
+    assert.strictEqual(new Set(nudges.map((n) => n.dedupeKey)).size, nudges.length);
   });
 });
 
@@ -272,6 +276,7 @@ describe('runNotificationTick', () => {
       getDailyMetrics: () => dailyMetrics,
       getPrefs: () => basePrefs,
       getToggles: () => baseToggles,
+      nowHhmm: '03:00',
     });
     assert.strictEqual(notificationCalls.length, 1);
     assert.strictEqual(notificationCalls[0].title, 'CS101');
@@ -286,6 +291,7 @@ describe('runNotificationTick', () => {
       getDailyMetrics: () => dailyMetrics,
       getPrefs: () => basePrefs,
       getToggles: () => baseToggles,
+      nowHhmm: '03:00',
     });
     assert.strictEqual(notificationCalls.length, 0);
   });
@@ -302,6 +308,7 @@ describe('runNotificationTick', () => {
       getDailyMetrics: () => [],
       getPrefs: () => ({ ...basePrefs, quietHoursStart: '22:00', quietHoursEnd: '06:00' }),
       getToggles: () => baseToggles,
+      nowHhmm: '03:00',
     });
     // Time depends on environment; just ensure fetch attempted and no crash.
     assert.strictEqual(fetchPlanCalls, 1);
@@ -319,6 +326,24 @@ describe('runNotificationTick', () => {
       getDailyMetrics: () => [],
       getPrefs: () => basePrefs,
       getToggles: () => ({ ...baseToggles, exam: false }),
+      nowHhmm: '03:00',
+    });
+    assert.strictEqual(notificationCalls.length, 0);
+  });
+
+  it('maps plan kind "class" to the pre_class toggle', async () => {
+    const dueMs = Date.now() + 30_000;
+    const dueIso = new Date(dueMs).toISOString();
+    installStubs({ visible: true, planEntries: [{ kind: 'class', atUtc: dueIso, title: 'CS101' }] });
+    await runNotificationTick({
+      fetchPlan: () => Promise.resolve({ entries: [{ kind: 'class', atUtc: dueIso, title: 'CS101' }] }),
+      getCourses: () => [],
+      getAcademicEvents: () => [],
+      getTasks: () => [],
+      getDailyMetrics: () => [],
+      getPrefs: () => basePrefs,
+      getToggles: () => ({ ...baseToggles, pre_class: false }),
+      nowHhmm: '03:00',
     });
     assert.strictEqual(notificationCalls.length, 0);
   });
@@ -333,6 +358,7 @@ describe('runNotificationTick', () => {
       getDailyMetrics: () => [],
       getPrefs: () => basePrefs,
       getToggles: () => baseToggles,
+      nowHhmm: '03:00',
     });
     assert.strictEqual(fetchPlanCalls, 0);
   });
@@ -347,6 +373,7 @@ describe('runNotificationTick', () => {
       getDailyMetrics: () => [],
       getPrefs: () => basePrefs,
       getToggles: () => baseToggles,
+      nowHhmm: '03:00',
     });
     startScheduler({ // second call, should no-op
       fetchPlan: () => Promise.resolve({ entries: [] }),
@@ -356,6 +383,7 @@ describe('runNotificationTick', () => {
       getDailyMetrics: () => [],
       getPrefs: () => basePrefs,
       getToggles: () => baseToggles,
+      nowHhmm: '03:00',
     });
     stopScheduler();
     assert.strictEqual(setIntervalCalls, 1);

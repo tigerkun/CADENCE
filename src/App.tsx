@@ -220,8 +220,14 @@ export default function App() {
   // Local (Notification API) reminder scheduler — starts only when the user has
   // granted permission (never auto-prompts on app open); the Settings toggle is
   // the only entry point for requesting permission.
+  const alertPrefsRef = useRef<{
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    kindToggles?: Record<string, boolean>;
+    dailyPushCap?: number;
+  } | null>(null);
   const schedulerGettersRef = useRef<{
-    fetchPlan: () => Promise<{ entries: Array<{ kind: string; atUtc: string; title: string }> }>;
+    fetchPlan: () => Promise<{ entries: Array<{ kind: string; atUtc: string; title: string; body?: string; deepLink?: string }> }>;
     getCourses: () => Course[];
     getAcademicEvents: () => AcademicEvent[];
     getTasks: () => TaskItem[];
@@ -230,12 +236,39 @@ export default function App() {
     getToggles: () => Record<string, boolean>;
   } | null>(null);
   schedulerGettersRef.current = {
-    fetchPlan: () => fetch('/api/alerts/reminder-plan', { cache: 'no-store' }).then((r) => r.json()),
+    // /api/alerts/state returns the stored 48h plan (upcomingPlan) plus alert prefs
+    // in one authenticated read — there is no GET on /api/alerts/reminder-plan.
+    fetchPlan: async () => {
+      try {
+        const { getFirebaseIdToken } = await import('./services/firebase');
+        const token = await getFirebaseIdToken();
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch('/api/alerts/state', { headers, cache: 'no-store' });
+        if (!res.ok) return { entries: [] };
+        const data = (await res.json()) as {
+          prefs?: { quietHoursStart?: string; quietHoursEnd?: string; kindToggles?: Record<string, boolean>; dailyPushCap?: number };
+          upcomingPlan?: Array<{ kind: string; atUtc: string; title: string; body?: string; deepLink?: string }>;
+        };
+        alertPrefsRef.current = data.prefs ?? null;
+        return { entries: data.upcomingPlan ?? [] };
+      } catch {
+        return { entries: [] };
+      }
+    },
     getCourses: () => courses,
     getAcademicEvents: () => academicEvents,
     getTasks: () => tasks,
     getDailyMetrics: () => dailyMetrics,
-    getPrefs: () => ({ quietHoursStart: '', quietHoursEnd: '', kindToggles: {}, dailyPushCap: 30 }),
+    getPrefs: () => {
+      const p = alertPrefsRef.current;
+      return {
+        quietHoursStart: p?.quietHoursStart || profile.notifications.quietHoursStart || '',
+        quietHoursEnd: p?.quietHoursEnd || profile.notifications.quietHoursEnd || '',
+        kindToggles: p?.kindToggles ?? {},
+        dailyPushCap: p?.dailyPushCap,
+      };
+    },
     getToggles: () => {
       try {
         const raw = localStorage.getItem('cadence_notif_per_type_v1');
@@ -246,6 +279,12 @@ export default function App() {
     },
   };
   const [schedulerStarted, setSchedulerStarted] = useState(false);
+  const [notifPermNonce, setNotifPermNonce] = useState(0);
+  useEffect(() => {
+    const onPerm = () => setNotifPermNonce((n) => n + 1);
+    window.addEventListener('cadence:notif-permission', onPerm);
+    return () => window.removeEventListener('cadence:notif-permission', onPerm);
+  }, []);
   useEffect(() => {
     if (typeof Notification === 'undefined') return;
     if (Notification.permission === 'granted') {
@@ -256,7 +295,7 @@ export default function App() {
       setSchedulerStarted(false);
     }
     return () => stopScheduler();
-  }, [Notification.permission, schedulerStarted]);
+  }, [Notification.permission, schedulerStarted, notifPermNonce]);
 
   const mascotReaction =
     celebrateUntil !== null && Date.now() < celebrateUntil

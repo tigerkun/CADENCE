@@ -107,6 +107,17 @@ export default function NotificationsSettingsPanel() {
       }
       return next;
     });
+    // Local notifications need only Notification.permission — not Web Push/VAPID.
+    // Enabling a category is a user gesture, so requesting permission here is valid.
+    const enabling = Object.values(updates).some((v) => v === true);
+    if (!enabling || typeof Notification === 'undefined') return;
+    if (Notification.permission === 'granted') {
+      window.dispatchEvent(new Event('cadence:notif-permission'));
+    } else if (Notification.permission === 'default') {
+      void Notification.requestPermission().then((p) => {
+        if (p === 'granted') window.dispatchEvent(new Event('cadence:notif-permission'));
+      });
+    }
   }, []);
 
   const [serverState, setServerState] = useState<ServerAlertStateResponse>({
@@ -298,6 +309,7 @@ export default function NotificationsSettingsPanel() {
         );
         return;
       }
+      window.dispatchEvent(new Event('cadence:notif-permission'));
 
       const reg = await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
@@ -674,8 +686,8 @@ export default function NotificationsSettingsPanel() {
           Local notification categories
         </p>
         <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
-          Delivered while the PWA is open (Web Push covers when closed). Permission is
-          requested only when you enable the morning brief, never on app open.
+          Delivered while the PWA is open (Web Push covers when closed). Turning a
+          category on is the only place permission is requested — never on app open.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {[

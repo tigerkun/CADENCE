@@ -426,6 +426,17 @@
 [data-cadence-tod='night'] .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(60, 55, 80, 0.10), transparent 65%); }
 [data-cadence-tod='night'] .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(40, 40, 70, 0.08), transparent 65%); }
 
+/* Same tints over the dark-theme orb palette (stronger alpha for contrast) */
+.dark [data-cadence-tod='morning'] .cadence-ambient-orb-a { background: radial-gradient(circle, rgba(255, 190, 130, 0.16), transparent 65%); }
+.dark [data-cadence-tod='morning'] .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(234, 229, 220, 0.10), transparent 65%); }
+.dark [data-cadence-tod='morning'] .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(170, 190, 200, 0.10), transparent 65%); }
+.dark [data-cadence-tod='evening'] .cadence-ambient-orb-a { background: radial-gradient(circle, rgba(190, 160, 120, 0.18), transparent 65%); }
+.dark [data-cadence-tod='evening'] .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(150, 120, 110, 0.13), transparent 65%); }
+.dark [data-cadence-tod='evening'] .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(120, 100, 90, 0.12), transparent 65%); }
+.dark [data-cadence-tod='night'] .cadence-ambient-orb-a { background: radial-gradient(circle, rgba(90, 80, 110, 0.16), transparent 65%); }
+.dark [data-cadence-tod='night'] .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(60, 55, 80, 0.13), transparent 65%); }
+.dark [data-cadence-tod='night'] .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(40, 40, 70, 0.11), transparent 65%); }
+
 .cadence-orb-parallax {
   will-change: transform;
 }

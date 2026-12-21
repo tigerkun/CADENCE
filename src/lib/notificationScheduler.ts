@@ -175,6 +175,8 @@ export interface NotificationItem {
   body: string;
   atUtc: string;
   deepLink: string;
+  /** Extra dedupe discriminator (e.g. exam id) so same-kind items on one date don't collide. */
+  dedupeKey?: string;
 }
 
 export interface SchedulerPrefs {
@@ -185,13 +187,15 @@ export interface SchedulerPrefs {
 }
 
 export interface SchedulerOpts {
-  fetchPlan: () => Promise<{ entries: Array<{ kind: string; atUtc: string; title: string }> }>;
+  fetchPlan: () => Promise<{ entries: Array<{ kind: string; atUtc: string; title: string; body?: string; deepLink?: string }> }>;
   getCourses: () => Course[];
   getAcademicEvents: () => AcademicEvent[];
   getTasks: () => TaskItem[];
   getDailyMetrics: () => DailyMetric[];
   getPrefs: () => SchedulerPrefs;
   getToggles: () => PerTypeToggles;
+  /** Test hook: override the local HH:mm used for composite windows/quiet hours. */
+  nowHhmm?: string;
 }
 
 const POLL_MS = 60_000;
@@ -199,6 +203,7 @@ const FIRE_WINDOW_MS = 60_000; // fire entries due within the next minute
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let running = false;
+let onVisChange: (() => void) | null = null;
 
 function msOf(isoUtc: string): number | null {
   const ms = Date.parse(isoUtc);
@@ -229,12 +234,21 @@ function compositeNotifications(
   nowHhmm: string,
 ): NotificationItem[] {
   const out: NotificationItem[] = [];
-  if (nowHhmm === `${String(MORNING_BRIEF_HOUR).padStart(2, '0')}:00`) {
+  // Windows (first tick at/after the hour, once per day via dedupe) — exact-minute
+  // matching would miss the brief whenever the app opens a few minutes late.
+  const hhmmToMin = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return (h ?? 0) * 60 + (m ?? 0);
+  };
+  const nowMin = hhmmToMin(nowHhmm);
+  if (nowMin >= hhmmToMin('08:00') && nowMin < hhmmToMin('12:00')) {
     const mb = buildMorningBrief(courses, academicEvents, today);
     if (mb) out.push(mb);
   }
-  for (const n of buildExamNudges(academicEvents, today)) out.push(n);
-  if (nowHhmm === `${String(DAY_RECAP_HOUR).padStart(2, '0')}:00`) {
+  if (nowMin >= hhmmToMin('09:00') && nowMin < hhmmToMin('12:00')) {
+    for (const n of buildExamNudges(academicEvents, today)) out.push(n);
+  }
+  if (nowMin >= hhmmToMin(`${String(DAY_RECAP_HOUR).padStart(2, '0')}:00`)) {
     const dr = buildDayRecap(tasks, dailyMetrics, today);
     if (dr) out.push(dr);
   }
@@ -245,12 +259,11 @@ function compositeNotifications(
 export async function runNotificationTick(opts: SchedulerOpts): Promise<void> {
   if (!isVisibleNow()) return;
   const toggles = opts.getToggles();
-  const prefs = opts.getPrefs();
   const dedupe = loadDedupeMap();
   let fired = loadFiredToday();
   const today = todayLocal();
   const nowMs = Date.now();
-  const nowHhmm = hhmmNow();
+  const nowHhmm = opts.nowHhmm ?? hhmmNow();
 
   const candidates: NotificationItem[] = [];
   try {
@@ -262,11 +275,20 @@ export async function runNotificationTick(opts: SchedulerOpts): Promise<void> {
     for (const e of due) {
       const local = dateOfUtc(e.atUtc);
       if (!local) continue;
-      candidates.push({ kind: e.kind, title: e.title, body: e.title, atUtc: e.atUtc, deepLink: '/?tab=today' });
+      candidates.push({
+        kind: e.kind,
+        title: e.title,
+        body: e.body ?? e.title,
+        atUtc: e.atUtc,
+        deepLink: e.deepLink ?? '/?tab=today',
+      });
     }
   } catch {
     // Fetch failed; next tick retries.
   }
+  // Read prefs AFTER fetchPlan so implementations that cache server prefs during
+  // the fetch return fresh values on this tick.
+  const prefs = opts.getPrefs();
   for (const n of compositeNotifications(opts.getCourses(), opts.getAcademicEvents(), opts.getTasks(), opts.getDailyMetrics(), today, nowHhmm)) {
     candidates.push(n);
   }
@@ -275,8 +297,10 @@ export async function runNotificationTick(opts: SchedulerOpts): Promise<void> {
   for (const item of candidates) {
     const local = dateOfUtc(item.atUtc);
     if (!local) continue;
-    const key = `${item.kind}:${local}`;
-    if (!isTypeEnabled(item.kind, toggles)) continue;
+    const key = item.dedupeKey ? `${item.kind}:${item.dedupeKey}:${local}` : `${item.kind}:${local}`;
+    // Plan 'class' entries are the pre-class reminders category.
+    const toggleKind = item.kind === 'class' ? 'pre_class' : item.kind;
+    if (!isTypeEnabled(toggleKind, toggles)) continue;
     if (inQuietHours(prefs.quietHoursStart ?? '', prefs.quietHoursEnd ?? '', nowHhmm)) continue;
     if (shouldSuppress(key, dedupe)) continue;
     if (fired.count >= cap) continue;
@@ -295,9 +319,10 @@ export function startScheduler(opts: SchedulerOpts): void {
   timer = setInterval(tick, POLL_MS);
   timer.unref?.();
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
+    onVisChange = () => {
       if (document.visibilityState === 'visible') tick();
-    });
+    };
+    document.addEventListener('visibilitychange', onVisChange);
   }
 }
 
@@ -306,6 +331,10 @@ export function stopScheduler(): void {
   if (timer) {
     clearInterval(timer);
     timer = null;
+  }
+  if (onVisChange && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+    document.removeEventListener('visibilitychange', onVisChange);
+    onVisChange = null;
   }
   running = false;
 }
@@ -376,21 +405,20 @@ export function buildExamNudges(
 ): NotificationItem[] {
   const out: NotificationItem[] = [];
   const todayMs = Date.parse(`${todayLocal}T00:00:00Z`);
-  for (const daysAway of [7, 3, 1]) {
-    const targetMs = todayMs + daysAway * 86_400_000;
-    const targetLocal = new Date(targetMs).toISOString().slice(0, 10);
-    const ev = academicEvents.find(
-      (e) => e.type === 'exam' && e.startDate === targetLocal && Date.parse(`${e.startDate}T00:00:00Z`) >= todayMs,
-    );
-    if (ev) {
-      out.push({
-        kind: 'exam',
-        title: `Exam in ${daysAway} day${daysAway === 1 ? '' : 's'}`,
-        body: `${ev.title}${ev.courseId ? ` · ${ev.courseId}` : ''}`,
-        atUtc: `${targetLocal}T09:00:00Z`,
-        deepLink: '/?tab=today',
-      });
-    }
+  for (const ev of academicEvents) {
+    if (ev.type !== 'exam') continue;
+    const startMs = Date.parse(`${ev.startDate}T00:00:00Z`);
+    if (!Number.isFinite(startMs) || startMs < todayMs) continue;
+    const daysAway = Math.round((startMs - todayMs) / 86_400_000);
+    if (daysAway !== 7 && daysAway !== 3 && daysAway !== 1) continue;
+    out.push({
+      kind: 'exam',
+      title: `Exam in ${daysAway} day${daysAway === 1 ? '' : 's'}`,
+      body: `${ev.title}${ev.courseId ? ` · ${ev.courseId}` : ''}`,
+      atUtc: `${todayLocal}T09:00:00Z`,
+      deepLink: '/?tab=today',
+      dedupeKey: ev.id ?? ev.startDate,
+    });
   }
   return out;
 }
@@ -433,7 +461,7 @@ export function buildDayRecap(
   };
 }
 
-export function classEntriesForToday(plan: { entries: Array<{ kind: string; atUtc: string; title: string }> }, todayLocal: string) {
+export function classEntriesForToday(plan: { entries: Array<{ kind: string; atUtc: string; title: string; body?: string; deepLink?: string }> }, todayLocal: string) {
   return plan.entries.filter(
     (e) => e.kind === 'class' && dateOfUtc(e.atUtc) === todayLocal,
   );
