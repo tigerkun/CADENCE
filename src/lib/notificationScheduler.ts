@@ -101,8 +101,7 @@ export function recordDedupe(key: string, map: DedupeMap): DedupeMap {
       changed = true;
     }
   }
-  if (changed) saveDedupeMap(next);
-  else saveDedupeMap(map);
+  saveDedupeMap(next);
   return next;
 }
 
@@ -177,6 +176,140 @@ export interface NotificationItem {
   atUtc: string;
   deepLink: string;
 }
+
+export interface SchedulerPrefs {
+  quietHoursStart?: string;
+  quietHoursEnd?: string;
+  kindToggles?: Record<string, boolean>;
+  dailyPushCap?: number;
+}
+
+export interface SchedulerOpts {
+  fetchPlan: () => Promise<{ entries: Array<{ kind: string; atUtc: string; title: string }> }>;
+  getCourses: () => Course[];
+  getAcademicEvents: () => AcademicEvent[];
+  getTasks: () => TaskItem[];
+  getDailyMetrics: () => DailyMetric[];
+  getPrefs: () => SchedulerPrefs;
+  getToggles: () => PerTypeToggles;
+}
+
+const POLL_MS = 60_000;
+const FIRE_WINDOW_MS = 60_000; // fire entries due within the next minute
+
+let timer: ReturnType<typeof setInterval> | null = null;
+let running = false;
+
+function msOf(isoUtc: string): number | null {
+  const ms = Date.parse(isoUtc);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function fireNotification(item: NotificationItem): void {
+  if (typeof Notification === 'undefined') return;
+  try {
+    new Notification(item.title, {
+      body: item.body,
+      tag: item.kind,
+      icon: '/mascot-192.png',
+      badge: '/mascot-192.png',
+      data: { deepLink: item.deepLink },
+    });
+  } catch {
+    // Notification may be blocked; ignore and continue.
+  }
+}
+
+function compositeNotifications(
+  courses: Course[],
+  academicEvents: AcademicEvent[],
+  tasks: TaskItem[],
+  dailyMetrics: DailyMetric[],
+  today: string,
+  nowHhmm: string,
+): NotificationItem[] {
+  const out: NotificationItem[] = [];
+  if (nowHhmm === `${String(MORNING_BRIEF_HOUR).padStart(2, '0')}:00`) {
+    const mb = buildMorningBrief(courses, academicEvents, today);
+    if (mb) out.push(mb);
+  }
+  for (const n of buildExamNudges(academicEvents, today)) out.push(n);
+  if (nowHhmm === `${String(DAY_RECAP_HOUR).padStart(2, '0')}:00`) {
+    const dr = buildDayRecap(tasks, dailyMetrics, today);
+    if (dr) out.push(dr);
+  }
+  return out;
+}
+
+/** One tick: fire due entries + composites, gated by visibility/quiet-hours/dedupe/cap. */
+export async function runNotificationTick(opts: SchedulerOpts): Promise<void> {
+  if (!isVisibleNow()) return;
+  const toggles = opts.getToggles();
+  const prefs = opts.getPrefs();
+  const dedupe = loadDedupeMap();
+  let fired = loadFiredToday();
+  const today = todayLocal();
+  const nowMs = Date.now();
+  const nowHhmm = hhmmNow();
+
+  const candidates: NotificationItem[] = [];
+  try {
+    const plan = await opts.fetchPlan();
+    const due = plan.entries.filter((e) => {
+      const ms = msOf(e.atUtc);
+      return ms !== null && ms >= nowMs && ms <= nowMs + FIRE_WINDOW_MS;
+    });
+    for (const e of due) {
+      const local = dateOfUtc(e.atUtc);
+      if (!local) continue;
+      candidates.push({ kind: e.kind, title: e.title, body: e.title, atUtc: e.atUtc, deepLink: '/?tab=today' });
+    }
+  } catch {
+    // Fetch failed; next tick retries.
+  }
+  for (const n of compositeNotifications(opts.getCourses(), opts.getAcademicEvents(), opts.getTasks(), opts.getDailyMetrics(), today, nowHhmm)) {
+    candidates.push(n);
+  }
+
+  const cap = prefs.dailyPushCap != null ? Math.max(1, Math.min(100, prefs.dailyPushCap)) : 30;
+  for (const item of candidates) {
+    const local = dateOfUtc(item.atUtc);
+    if (!local) continue;
+    const key = `${item.kind}:${local}`;
+    if (!isTypeEnabled(item.kind, toggles)) continue;
+    if (inQuietHours(prefs.quietHoursStart ?? '', prefs.quietHoursEnd ?? '', nowHhmm)) continue;
+    if (shouldSuppress(key, dedupe)) continue;
+    if (fired.count >= cap) continue;
+    fireNotification(item);
+    recordDedupe(key, dedupe);
+    fired = incrementFiredToday(fired);
+  }
+}
+
+/** Start the 60s visibility-gated poll. Idempotent. */
+export function startScheduler(opts: SchedulerOpts): void {
+  if (running) return;
+  running = true;
+  const tick = () => void runNotificationTick(opts);
+  if (isVisibleNow()) tick();
+  timer = setInterval(tick, POLL_MS);
+  timer.unref?.();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') tick();
+    });
+  }
+}
+
+/** Stop the poll. */
+export function stopScheduler(): void {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  running = false;
+}
+
 
 function courseName(courses: Course[], courseId: string): string {
   const c = courses.find((x) => x.id === courseId);

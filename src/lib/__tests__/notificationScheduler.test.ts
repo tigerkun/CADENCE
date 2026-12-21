@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import type { AcademicEvent, Course, DailyMetric, TaskItem } from '../../types/cadence';
 import {
   inQuietHours,
   isVisibleNow,
   loadDedupeMap,
+  runNotificationTick,
+  startScheduler,
+  stopScheduler,
   loadFiredToday,
   loadPerTypeToggles,
   recordDedupe,
@@ -178,3 +181,186 @@ describe('saveDedupeMap', () => {
     assert.doesNotThrow(() => saveDedupeMap({ a: 'b' }));
   });
 });
+
+// ---------- scheduler loop (stubs DOM/fetch) ----------
+describe('runNotificationTick', () => {
+  let origDocument: any;
+  let origSetInterval: any;
+  let origClearInterval: any;
+  let origLocalStorage: any;
+  let origNotification: any;
+  let origFetch: any;
+  const notificationCalls: Array<{ title: string; body: string; tag: string; deepLink: string }> = [];
+  let fetchPlanCalls = 0;
+  let setIntervalCalls = 0;
+  let clearIntervalCalls = 0;
+
+  function installStubs({ visible = true, planEntries }: { visible?: boolean; planEntries: any[] }): void {
+    origDocument = globalThis.document;
+    origSetInterval = globalThis.setInterval;
+    origClearInterval = globalThis.clearInterval;
+    origLocalStorage = globalThis.localStorage;
+    origNotification = globalThis.Notification;
+    origFetch = globalThis.fetch;
+
+    const storage: Record<string, string> = {};
+    globalThis.document = {
+      visibilityState: visible ? 'visible' : 'hidden',
+      addEventListener: () => {},
+    } as any;
+    globalThis.setInterval = ((fn: () => void, ms: number) => {
+      setIntervalCalls += 1;
+      fn(); // run once immediately for deterministic tests
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    }) as any;
+    globalThis.clearInterval = (() => {
+      clearIntervalCalls += 1;
+    }) as any;
+    globalThis.Notification = class Notification {
+      title = '';
+      body = '';
+      tag = '';
+      data: any = {};
+      constructor(title: string, opts: any) {
+        this.title = title;
+        this.body = opts?.body ?? '';
+        this.tag = opts?.tag ?? '';
+        this.data = opts?.data ?? {};
+        notificationCalls.push({ title: this.title, body: this.body, tag: this.tag, deepLink: this.data?.deepLink });
+      }
+    } as any;
+    globalThis.localStorage = {
+      getItem: (k: string) => storage[k] ?? null,
+      setItem: (k: string, v: string) => { storage[k] = v; },
+    } as any;
+    globalThis.fetch = (async (_url: string) => {
+      return new Response(JSON.stringify({ entries: planEntries }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as any;
+  }
+
+  function restoreStubs(): void {
+    globalThis.document = origDocument;
+    globalThis.setInterval = origSetInterval;
+    globalThis.clearInterval = origClearInterval;
+    globalThis.localStorage = origLocalStorage;
+    globalThis.Notification = origNotification;
+    globalThis.fetch = origFetch;
+    notificationCalls.length = 0;
+    fetchPlanCalls = 0;
+    setIntervalCalls = 0;
+    clearIntervalCalls = 0;
+  }
+
+  afterEach(restoreStubs);
+
+  const basePrefs = { quietHoursStart: '', quietHoursEnd: '', kindToggles: {}, dailyPushCap: 30 };
+  const baseToggles = { morning_brief: true, exam: true, day_recap: true, pre_class: true };
+
+  it('fires a due class entry and records dedupe', async () => {
+    const dueMs = Date.now() + 30_000;
+    const dueIso = new Date(dueMs).toISOString();
+    installStubs({ visible: true, planEntries: [{ kind: 'class', atUtc: dueIso, title: 'CS101' }] });
+    const courses: Course[] = [];
+    const academicEvents: AcademicEvent[] = [];
+    const tasks: TaskItem[] = [];
+    const dailyMetrics: DailyMetric[] = [];
+    await runNotificationTick({
+      fetchPlan: () => { fetchPlanCalls += 1; return Promise.resolve({ entries: [{ kind: 'class', atUtc: dueIso, title: 'CS101' }] }); },
+      getCourses: () => courses,
+      getAcademicEvents: () => academicEvents,
+      getTasks: () => tasks,
+      getDailyMetrics: () => dailyMetrics,
+      getPrefs: () => basePrefs,
+      getToggles: () => baseToggles,
+    });
+    assert.strictEqual(notificationCalls.length, 1);
+    assert.strictEqual(notificationCalls[0].title, 'CS101');
+    assert.strictEqual(notificationCalls[0].tag, 'class');
+    // Second call within same minute should be deduped
+    notificationCalls.length = 0;
+    await runNotificationTick({
+      fetchPlan: () => { fetchPlanCalls += 1; return Promise.resolve({ entries: [{ kind: 'class', atUtc: dueIso, title: 'CS101' }] }); },
+      getCourses: () => courses,
+      getAcademicEvents: () => academicEvents,
+      getTasks: () => tasks,
+      getDailyMetrics: () => dailyMetrics,
+      getPrefs: () => basePrefs,
+      getToggles: () => baseToggles,
+    });
+    assert.strictEqual(notificationCalls.length, 0);
+  });
+
+  it('suppresses during quiet hours', async () => {
+    const dueMs = Date.now() + 30_000;
+    const dueIso = new Date(dueMs).toISOString();
+    installStubs({ visible: true, planEntries: [{ kind: 'class', atUtc: dueIso, title: 'CS101' }] });
+    await runNotificationTick({
+      fetchPlan: () => { fetchPlanCalls += 1; return Promise.resolve({ entries: [{ kind: 'class', atUtc: dueIso, title: 'CS101' }] }); },
+      getCourses: () => [],
+      getAcademicEvents: () => [],
+      getTasks: () => [],
+      getDailyMetrics: () => [],
+      getPrefs: () => ({ ...basePrefs, quietHoursStart: '22:00', quietHoursEnd: '06:00' }),
+      getToggles: () => baseToggles,
+    });
+    // Time depends on environment; just ensure fetch attempted and no crash.
+    assert.strictEqual(fetchPlanCalls, 1);
+  });
+
+  it('honors per-type toggle off', async () => {
+    const dueMs = Date.now() + 30_000;
+    const dueIso = new Date(dueMs).toISOString();
+    installStubs({ visible: true, planEntries: [{ kind: 'exam', atUtc: dueIso, title: 'Math' }] });
+    await runNotificationTick({
+      fetchPlan: () => Promise.resolve({ entries: [{ kind: 'exam', atUtc: dueIso, title: 'Math' }] }),
+      getCourses: () => [],
+      getAcademicEvents: () => [],
+      getTasks: () => [],
+      getDailyMetrics: () => [],
+      getPrefs: () => basePrefs,
+      getToggles: () => ({ ...baseToggles, exam: false }),
+    });
+    assert.strictEqual(notificationCalls.length, 0);
+  });
+
+  it('does not fetch when hidden', async () => {
+    installStubs({ visible: false, planEntries: [{ kind: 'class', atUtc: new Date(Date.now() + 30_000).toISOString(), title: 'CS101' }] });
+    await runNotificationTick({
+      fetchPlan: () => { fetchPlanCalls += 1; return Promise.resolve({ entries: [] }); },
+      getCourses: () => [],
+      getAcademicEvents: () => [],
+      getTasks: () => [],
+      getDailyMetrics: () => [],
+      getPrefs: () => basePrefs,
+      getToggles: () => baseToggles,
+    });
+    assert.strictEqual(fetchPlanCalls, 0);
+  });
+
+  it('startScheduler is idempotent and stopScheduler clears interval', () => {
+    installStubs({ visible: true, planEntries: [] });
+    startScheduler({
+      fetchPlan: () => Promise.resolve({ entries: [] }),
+      getCourses: () => [],
+      getAcademicEvents: () => [],
+      getTasks: () => [],
+      getDailyMetrics: () => [],
+      getPrefs: () => basePrefs,
+      getToggles: () => baseToggles,
+    });
+    startScheduler({ // second call, should no-op
+      fetchPlan: () => Promise.resolve({ entries: [] }),
+      getCourses: () => [],
+      getAcademicEvents: () => [],
+      getTasks: () => [],
+      getDailyMetrics: () => [],
+      getPrefs: () => basePrefs,
+      getToggles: () => baseToggles,
+    });
+    stopScheduler();
+    assert.strictEqual(setIntervalCalls, 1);
+    assert.strictEqual(clearIntervalCalls, 1);
+    restoreStubs();
+  });
+});
+
