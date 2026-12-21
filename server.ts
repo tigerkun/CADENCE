@@ -445,6 +445,13 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
 
+  function logMemory(label: string): void {
+    const mem = process.memoryUsage();
+    console.log(
+      `[memory] ${label}: rss=${Math.round(mem.rss / 1024 / 1024)}MB heapUsed=${Math.round(mem.heapUsed / 1024 / 1024)}MB heapTotal=${Math.round(mem.heapTotal / 1024 / 1024)}MB external=${Math.round(mem.external / 1024 / 1024)}MB`
+    );
+  }
+
   // --- Security headers: applied to every app response ---
   // CSP is deliberately deferred: Firebase Auth (identitytoolkit/securetoken),
   // Google APIs (googleapis.com: classroom/gmail/calendar), Gemini (@google/genai),
@@ -464,12 +471,26 @@ async function startServer() {
   });
 
   // Per-IP fixed-window rate limiter for public (unauthed) endpoints.
+  // Bounded: entries are capped and expired windows are swept so a long-running
+  // process cannot leak memory through ever-growing IP keys (Render free tier = 512MB).
   type RateWindow = { count: number; resetAt: number };
   const publicRateLimit = new Map<string, RateWindow>();
+  const PUBLIC_RATE_LIMIT_MAX = 2000;
+  function evictExpiredRateLimitEntries(): void {
+    const now = Date.now();
+    for (const [ip, entry] of publicRateLimit) {
+      if (now >= entry.resetAt) publicRateLimit.delete(ip);
+    }
+  }
+  function evictOldestRateLimitEntry(): void {
+    const oldest = publicRateLimit.keys().next();
+    if (!oldest.done) publicRateLimit.delete(oldest.value);
+  }
   function rateLimit(ip: string, limit: number, windowMs: number): { allowed: boolean; remaining: number } {
     const now = Date.now();
     const entry = publicRateLimit.get(ip);
     if (!entry || now >= entry.resetAt) {
+      if (publicRateLimit.size >= PUBLIC_RATE_LIMIT_MAX) evictOldestRateLimitEntry();
       publicRateLimit.set(ip, { count: 1, resetAt: now + windowMs });
       return { allowed: true, remaining: Math.max(0, limit - 1) };
     }
@@ -2882,6 +2903,17 @@ export class ErrorOverlay extends HTMLElement {}
 
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Cadence server listening on http://0.0.0.0:${PORT}`);
+    logMemory('startup');
+    // Memory log every 60s + sweep expired rate-limit windows.
+    // Recursive setTimeout (not setInterval) per server convention; unref'd so it won't block exit.
+    function scheduleMemoryTick() {
+      setTimeout(() => {
+        logMemory('60s');
+        evictExpiredRateLimitEntries();
+        scheduleMemoryTick();
+      }, 60_000).unref?.();
+    }
+    scheduleMemoryTick();
   });
 
   let isShuttingDown = false;
