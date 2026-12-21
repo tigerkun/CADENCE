@@ -2288,7 +2288,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
       {subtab === 'week' && (
         <div className="space-y-3">
           <div className="text-eyebrow">MY WEEK</div>
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4 xl:grid-cols-7">
             {DAY_LABELS.map((dl, dayOfWeek) => {
               const dayGym = gymDays.find((g) => g.dayOfWeek === dayOfWeek);
               const messKey = `w0_d${dayOfWeek}`;
