@@ -600,7 +600,7 @@ async function startServer() {
     }
     // Fallback: Open Food Facts (no key) when FDC is unavailable/outage.
     try {
-      const offUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query.trim())}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,brands,nutriments`;
+      const offUrl = `https://world.openfoodfacts.net/cgi/search.pl?search_terms=${encodeURIComponent(query.trim())}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,brands,nutriments`;
       const offRes = await fetch(offUrl, {
         cache: 'no-store',
         headers: { 'User-Agent': 'Cadence/1.0 (https://cadance-us.onrender.com)' },
