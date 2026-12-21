@@ -350,6 +350,7 @@ interface CadenceContextValue {
   tasks: TaskItem[];
   messSchedule: MessSchedule;
   gymDays: GymDay[];
+  supplements: Supplement[];
   workoutLogs: WorkoutLog[];
   payments: PaymentItem[];
   paymentReviewQueue: PaymentReviewItem[];
@@ -1073,6 +1074,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     tasks,
     messSchedule,
     gymDays,
+    supplements,
     workoutLogs,
     payments,
     paymentReviewQueue,
@@ -4202,6 +4204,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     tasks,
     messSchedule,
     gymDays,
+    supplements,
     workoutLogs,
     payments,
     paymentReviewQueue,

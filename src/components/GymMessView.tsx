@@ -55,6 +55,7 @@ import {
   type MealType,
   type MessDietaryFilter,
   type MessMeal,
+  type Supplement,
   type WeightUnit,
   type WorkoutLogExercise,
   type WorkoutSetEntry,
@@ -78,9 +79,11 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
   const {
     profile,
     gymDays,
+    supplements,
     workoutLogs,
     messSchedule,
     dailyMetrics,
+    saveSupplements,
     tasks,
     hasGoogleToken,
     activeRestTimer,
@@ -125,6 +128,17 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [routineBlob, setRoutineBlob] = useState('');
   const [buildingPlan, setBuildingPlan] = useState(false);
+  const [showSuppForm, setShowSuppForm] = useState(false);
+  const [editingSupplementId, setEditingSupplementId] = useState<string | null>(null);
+  const [suppForm, setSuppForm] = useState<{
+    name: string;
+    dose: string;
+    timeLocal: string;
+    daysOfWeek: number[];
+    reminderEnabled: boolean;
+    reminderMinutesBefore: number;
+  }>({ name: '', dose: '', timeLocal: '08:00', daysOfWeek: [], reminderEnabled: true, reminderMinutesBefore: 15 });
+  const [scheduledSupplementIds, setScheduledSupplementIds] = useState<Set<string>>(new Set());
   const [muscleFilter, setMuscleFilter] = useState<string>('All');
   const [tailoring, setTailoring] = useState(false);
   const [aiRecoveryNote, setAiRecoveryNote] = useState<string | null>(null);
@@ -327,6 +341,73 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
     } finally {
       setBuildingPlan(false);
     }
+  };
+
+  const suppDaysLabels = ['Su', 'M', 'Tu', 'W', 'Th', 'F', 'Sa'];
+  const toggleSuppDay = (d: number) => {
+    setSuppForm((p) => {
+      const next = p.daysOfWeek.includes(d) ? p.daysOfWeek.filter((x) => x !== d) : [...p.daysOfWeek, d].sort((a, b) => a - b);
+      return { ...p, daysOfWeek: next };
+    });
+  };
+
+  const openSuppForm = (edit?: Supplement) => {
+    setEditingSupplementId(edit?.id ?? null);
+    setSuppForm({
+      name: edit?.name ?? '',
+      dose: edit?.dose ?? '',
+      timeLocal: edit?.timeLocal ?? '08:00',
+      daysOfWeek: edit?.daysOfWeek ?? [],
+      reminderEnabled: edit?.reminderEnabled ?? true,
+      reminderMinutesBefore: edit?.reminderMinutesBefore ?? 15,
+    });
+    setShowSuppForm(true);
+  };
+
+  const handleSaveSupplement = async () => {
+    const { name, dose, timeLocal, daysOfWeek, reminderEnabled, reminderMinutesBefore } = suppForm;
+    if (!name.trim() || daysOfWeek.length === 0) { showToast('Name and at least one day required.'); return; }
+    const now = new Date().toISOString();
+    const item: Supplement = {
+      id: editingSupplementId ?? `sup_${Date.now()}`,
+      name: name.trim(),
+      dose: dose.trim() || undefined,
+      timeLocal,
+      daysOfWeek,
+      reminderEnabled,
+      reminderMinutesBefore,
+      updatedAtUtc: now,
+      ...(editingSupplementId ? {} : { createdAtUtc: now }),
+    };
+    await saveSupplements([...supplements.filter((s) => s.id !== item.id), item]);
+    setShowSuppForm(false);
+    setEditingSupplementId(null);
+    showToast(editingSupplementId ? 'Supplement updated.' : 'Supplement added.');
+  };
+
+  const handleDeleteSupplement = async (id: string) => {
+    await saveSupplements(supplements.filter((s) => s.id !== id));
+    setScheduledSupplementIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    showToast('Supplement removed.');
+  };
+
+  const handleScheduleReminder = async (s: Supplement) => {
+    if (scheduledSupplementIds.has(s.id)) { showToast('Reminder already scheduled.'); return; }
+    if (!s.reminderEnabled || s.daysOfWeek.length === 0) { showToast('Enable reminder and pick days first.'); return; }
+    const startUtc = localWallClockToUtcIso(todayParts.dateLocal, s.timeLocal, profile.timeZone);
+    const byday = s.daysOfWeek.map((d) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',');
+    await scheduleCadenceAlert({
+      targetKind: 'due',
+      targetId: s.id,
+      summary: `Supplement · ${s.name}${s.dose ? ` (${s.dose})` : ''}`,
+      description: s.dose ? `Dose: ${s.dose}` : 'Daily supplement reminder',
+      startUtc,
+      durationMinutes: 10,
+      popupMinutesBefore: s.reminderMinutesBefore,
+      recurrenceRule: [`RRULE:FREQ=WEEKLY;BYDAY=${byday}`],
+    });
+    setScheduledSupplementIds((prev) => { const next = new Set(prev); next.add(s.id); return next; });
+    showToast(`Reminder set for ${s.name}.`);
   };
 
   const handleStartSession = async (useSuggested = true) => {
@@ -814,6 +895,164 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
               rows={2}
             />
           </section>
+
+          {/* Supplements + reminders */}
+          <section className="rounded-2xl cadence-panel overflow-hidden p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--cadence-ink-soft)]">
+                  Supplements
+                </div>
+                <p className="text-xs text-[var(--cadence-ink-soft)]">
+                  Scheduled reminders fire on your selected days (calendar write must be ON).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openSuppForm()}
+                className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Add supplement</span>
+              </button>
+            </div>
+            {supplements.length === 0 ? (
+              <div className="text-xs text-center text-[var(--cadence-ink-soft)]">No supplements yet.</div>
+            ) : (
+              <ul className="space-y-2">
+                {supplements.map((s) => {
+                  const scheduled = scheduledSupplementIds.has(s.id);
+                  return (
+                    <li key={s.id} className="rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-[var(--cadence-ink)] truncate">{s.name}</span>
+                            {s.dose && <span className="text-[10px] text-[var(--cadence-ink-soft)]">{s.dose}</span>}
+                          </div>
+                          <p className="text-xs text-[var(--cadence-ink-soft)]">
+                            {s.timeLocal} · {s.daysOfWeek.map((d) => suppDaysLabels[d]).join(' · ')}{' '}
+                            {s.reminderEnabled ? 'reminder on' : 'reminder off'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); openSuppForm(s); }}
+                            className="min-h-[30px] px-2 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] text-[10px] hover:bg-[var(--cadence-bg-soft)]"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); void handleDeleteSupplement(s.id); }}
+                            className="min-h-[30px] px-2 rounded-lg border border-[#B91C1C]/30 text-[#B91C1C] text-[10px] hover:bg-[#B91C1C]/10"
+                          >
+                            Del
+                          </button>
+                          <button
+                            type="button"
+                            disabled={scheduled || !s.reminderEnabled || s.daysOfWeek.length === 0}
+                            onClick={(e) => { e.stopPropagation(); void handleScheduleReminder(s); }}
+                            className={`min-h-[30px] px-2 rounded-lg text-[10px] font-medium transition-colors ${
+                              scheduled
+                                ? 'bg-[#15803D] text-white'
+                                : 'bg-[#E4E7EF] dark:bg-[#262B38] text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]'
+                            }`}
+                          >
+                            {scheduled ? 'Scheduled' : 'Schedule'}
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {showSuppForm && (
+            <section className="rounded-2xl cadence-panel overflow-hidden p-4 space-y-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--cadence-ink-soft)]">
+                {editingSupplementId ? 'Edit supplement' : 'Add supplement'}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="text-[11px] text-[var(--cadence-ink-soft)] block mb-1">Name</label>
+                  <input
+                    value={suppForm.name}
+                    onChange={(e) => setSuppForm((p) => ({ ...p, name: e.target.value }))}
+                    className="min-h-[34px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-[var(--cadence-ink-soft)] block mb-1">Dose</label>
+                  <input
+                    value={suppForm.dose}
+                    onChange={(e) => setSuppForm((p) => ({ ...p, dose: e.target.value }))}
+                    placeholder="e.g. 1 tab"
+                    className="min-h-[34px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-[var(--cadence-ink-soft)] block mb-1">Time</label>
+                  <input
+                    type="time"
+                    value={suppForm.timeLocal}
+                    onChange={(e) => setSuppForm((p) => ({ ...p, timeLocal: e.target.value }))}
+                    className="min-h-[34px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-[11px] text-[var(--cadence-ink-soft)] block mb-1">Days</label>
+                  <div className="flex gap-1 flex-wrap">
+                    {suppDaysLabels.map((label, d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        aria-pressed={suppForm.daysOfWeek.includes(d)}
+                        onClick={() => toggleSuppDay(d)}
+                        className={`min-h-[30px] px-2.5 rounded-lg text-[10px] font-medium transition-colors ${
+                          suppForm.daysOfWeek.includes(d)
+                            ? 'bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] border border-[var(--cadence-accent)]'
+                            : 'bg-[#F3F4F6] dark:bg-[#161922]/50 text-[var(--cadence-ink-soft)] border border-[#E4E7EF] dark:border-[#262B38] hover:bg-[var(--cadence-bg-soft)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                <label className="flex items-center gap-2 text-xs text-[var(--cadence-ink-soft)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={suppForm.reminderEnabled}
+                    onChange={(e) => setSuppForm((p) => ({ ...p, reminderEnabled: e.target.checked }))}
+                    className="w-4 h-4 accent-[#2563EB]"
+                  />
+                  <span>Enable reminder</span>
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSuppForm(false)}
+                    className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveSupplement()}
+                    className="min-h-[34px] px-3.5 rounded-lg bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-accent-hover)]"
+                  >
+                    {editingSupplementId ? 'Save changes' : 'Create'}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Active Rest Timer Banner (end-timestamp driven, survives backgrounding) */}
           {restEndAtMs !== null && (
