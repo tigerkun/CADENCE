@@ -601,9 +601,13 @@ async function startServer() {
     // Fallback: Open Food Facts (no key) when FDC is unavailable/outage.
     try {
       const offUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query.trim())}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,brands,nutriments`;
-      const offRes = await fetch(offUrl, { cache: 'no-store' });
+      const offRes = await fetch(offUrl, {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Cadence/1.0 (https://cadance-us.onrender.com)' },
+      });
       if (offRes.ok) {
         const offData = (await offRes.json()) as { products?: any[] };
+        const rawCount = offData.products?.length ?? 0;
         const foods = (offData.products ?? [])
           .map((p) => {
             const nutr = p.nutriments ?? {};
@@ -622,9 +626,12 @@ async function startServer() {
           res.json({ foods, source: 'off' as const });
           return;
         }
+        console.warn(`[usda] OFF returned ${rawCount} products, 0 usable`);
+      } else {
+        console.warn(`[usda] OFF HTTP ${offRes.status}`);
       }
-    } catch {
-      // OFF unreachable — fall through to empty fallback
+    } catch (offErr) {
+      console.warn('[usda] OFF fetch failed:', offErr);
     }
     console.warn('[usda] FDC search failed, returning fallback:', lastErr);
     res.json({ foods: [], source: 'fallback' as const });
