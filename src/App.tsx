@@ -30,8 +30,9 @@ import { getFeatureFlags, subscribeFeatureFlags } from './lib/featureFlags';
 import { evaluateEveningHabitNudge } from './lib/habits';
 import { extractSharedCaptureText, shouldAutoProcessOfflineQueue } from './lib/voiceReview';
 import { resolveSafeDeepLink } from './lib/webPushClient';
+import { startScheduler, stopScheduler } from './lib/notificationScheduler';
 import { useCadence } from './services/store';
-import type { HubTab } from './types/cadence';
+import type { AcademicEvent, Course, DailyMetric, HubTab, TaskItem } from './types/cadence';
 
 // Code-split heavy views and modals so initial JS stays lightweight and Today paints immediately
 const TimetableView = lazy(() =>
@@ -97,6 +98,7 @@ export default function App() {
     dayOrderOverrides,
     messSchedule,
     tasks,
+    dailyMetrics,
     fullSyncRunning,
     syncStatus,
     personalReminders,
@@ -214,6 +216,47 @@ export default function App() {
       window.cancelAnimationFrame(parallaxFrameRef.current);
     };
   }, []);
+
+  // Local (Notification API) reminder scheduler — starts only when the user has
+  // granted permission (never auto-prompts on app open); the Settings toggle is
+  // the only entry point for requesting permission.
+  const schedulerGettersRef = useRef<{
+    fetchPlan: () => Promise<{ entries: Array<{ kind: string; atUtc: string; title: string }> }>;
+    getCourses: () => Course[];
+    getAcademicEvents: () => AcademicEvent[];
+    getTasks: () => TaskItem[];
+    getDailyMetrics: () => DailyMetric[];
+    getPrefs: () => { quietHoursStart?: string; quietHoursEnd?: string; kindToggles?: Record<string, boolean>; dailyPushCap?: number };
+    getToggles: () => Record<string, boolean>;
+  } | null>(null);
+  schedulerGettersRef.current = {
+    fetchPlan: () => fetch('/api/alerts/reminder-plan', { cache: 'no-store' }).then((r) => r.json()),
+    getCourses: () => courses,
+    getAcademicEvents: () => academicEvents,
+    getTasks: () => tasks,
+    getDailyMetrics: () => dailyMetrics,
+    getPrefs: () => ({ quietHoursStart: '', quietHoursEnd: '', kindToggles: {}, dailyPushCap: 30 }),
+    getToggles: () => {
+      try {
+        const raw = localStorage.getItem('cadence_notif_per_type_v1');
+        return raw ? (JSON.parse(raw) as Record<string, boolean>) : { morning_brief: true, exam: true, day_recap: true, pre_class: true };
+      } catch {
+        return { morning_brief: true, exam: true, day_recap: true, pre_class: true };
+      }
+    },
+  };
+  const [schedulerStarted, setSchedulerStarted] = useState(false);
+  useEffect(() => {
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission === 'granted') {
+      startScheduler(schedulerGettersRef.current!);
+      setSchedulerStarted(true);
+    } else if (schedulerStarted) {
+      stopScheduler();
+      setSchedulerStarted(false);
+    }
+    return () => stopScheduler();
+  }, [Notification.permission, schedulerStarted]);
 
   const mascotReaction =
     celebrateUntil !== null && Date.now() < celebrateUntil
