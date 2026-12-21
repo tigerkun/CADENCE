@@ -114,6 +114,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
     profile,
     gymDays,
     supplements,
+    courses,
     workoutLogs,
     messSchedule,
     dailyMetrics,
@@ -155,6 +156,58 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
   const weightUnit: WeightUnit = profile.weightUnit ?? 'kg';
   const defaultRestSec = profile.defaultRestSeconds ?? 90;
   const availableEquipment = profile.gymEquipment ?? DEFAULT_GYM_EQUIPMENT;
+
+  const timeToMin = (t: string): number => {
+    const [h, m] = t.split(':').map(Number);
+    return (h ?? 0) * 60 + (m ?? 0);
+  };
+
+  // Longest daytime gap between timetable blocks for the selected weekday;
+  // suggests the best "when" slot for the day's gym session.
+  const freeSlotForDay = useMemo(() => {
+    const busy: { startLocal: string; endLocal: string }[] = [];
+    for (const c of courses) {
+      for (const b of Object.values(c.scheduleBlocksById ?? {})) {
+        if (b.dayOfWeek === selectedDow) busy.push({ startLocal: b.startLocal, endLocal: b.endLocal });
+      }
+    }
+    busy.sort((a, b) => a.startLocal.localeCompare(b.startLocal));
+    const dayStart = '06:00';
+    const dayEnd = '22:00';
+    let prevEnd = dayStart;
+    let best: { startLocal: string; endLocal: string } | null = null;
+    const span = (s: string, e: string) => timeToMin(e) - timeToMin(s);
+    for (const b of busy) {
+      const gap = timeToMin(b.startLocal) - timeToMin(prevEnd);
+      if (gap >= 45 && (!best || gap > span(best.startLocal, best.endLocal))) {
+        best = { startLocal: prevEnd, endLocal: b.startLocal };
+      }
+      if (timeToMin(b.endLocal) > timeToMin(prevEnd)) prevEnd = b.endLocal;
+    }
+    const tailGap = timeToMin(dayEnd) - timeToMin(prevEnd);
+    if (tailGap >= 45 && (!best || tailGap > span(best.startLocal, best.endLocal))) {
+      best = { startLocal: prevEnd, endLocal: dayEnd };
+    }
+    return best;
+  }, [courses, selectedDow]);
+
+  const nearestMessWindowLabel = (): string => {
+    const slot = freeSlotForDay ?? { startLocal: currentGymDay.startLocal, endLocal: currentGymDay.endLocal };
+    const slotEndMin = timeToMin(slot.endLocal);
+    let nearest: MessMeal | null = null;
+    let nearestGap = Infinity;
+    for (const m of dayMeals) {
+      const startMin = timeToMin(m.startLocal);
+      const gap = startMin - slotEndMin;
+      if (gap >= 0 && gap < nearestGap) {
+        nearestGap = gap;
+        nearest = m;
+      }
+    }
+    if (!nearest) return dayMeals[dayMeals.length - 1]?.type ?? 'Dinner';
+    return nearest.type;
+  };
+
   const recoveryEnabled = profile.recoverySuggestionsEnabled ?? true;
   const wakeLockEnabled = profile.wakeLockEnabled ?? true;
 
@@ -1433,6 +1486,12 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     • {r}
                   </p>
                 ))}
+                <p className="text-[var(--cadence-ink-soft)]">
+                  • When: {freeSlotForDay ? `${freeSlotForDay.startLocal}–${freeSlotForDay.endLocal} (free period)` : `${currentGymDay.startLocal}–${currentGymDay.endLocal} (default)`}
+                </p>
+                <p className="text-[var(--cadence-ink-soft)]">
+                  • Why: recovery-adjusted sets + eat after the nearest mess window ({nearestMessWindowLabel()})
+                </p>
                 {aiRecoveryNote && (
                   <p className="text-[var(--cadence-ink-soft)]">• {aiRecoveryNote}</p>
                 )}
