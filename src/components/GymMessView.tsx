@@ -101,7 +101,7 @@ function MessNutritionBadge({ dish }: { dish: string }) {
       {fetching && <span className="text-[var(--cadence-ink-soft)]">…</span>}
       {res && res.foods.length > 0 && (
         <span className="text-[var(--cadence-ink-soft)]">
-          Estimate (USDA FDC): {res.foods[0].calories} kcal · {res.foods[0].proteinGram}g protein / 100g · source {res.source}
+          Estimate ({res.source === 'off' ? 'Open Food Facts' : 'USDA FDC'}): {res.foods[0].calories} kcal · {res.foods[0].proteinGram}g protein / 100g · source {res.source}
         </span>
       )}
       {res && res.foods.length === 0 && <span className="text-[var(--cadence-ink-soft)]">No USDA data</span>}

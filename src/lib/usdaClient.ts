@@ -7,7 +7,7 @@ export type UsdaFood = {
 
 export type UsdaResult = {
   foods: UsdaFood[];
-  source: 'usda' | 'fallback';
+  source: 'usda' | 'off' | 'fallback';
 };
 
 /**
@@ -22,9 +22,10 @@ export async function searchFoods(query: string): Promise<UsdaResult> {
     const res = await fetch(`/api/usda/foods?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`USDA proxy ${res.status}`);
     const data = (await res.json()) as Partial<UsdaResult>;
+    const source = data.source === 'usda' || data.source === 'off' ? data.source : 'fallback';
     return {
       foods: Array.isArray(data.foods) ? data.foods : [],
-      source: data.source === 'usda' ? 'usda' : 'fallback',
+      source,
     };
   } catch (err) {
     // eslint-disable-next-line no-console

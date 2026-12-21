@@ -567,34 +567,64 @@ async function startServer() {
       return;
     }
     const query = typeof _req.query.q === 'string' ? _req.query.q : '';
-    if (!USDA_FDC_KEY || !query.trim()) {
+    if (!query.trim()) {
       res.json({ foods: [], source: 'fallback' as const });
       return;
     }
-    const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(USDA_FDC_KEY)}&query=${encodeURIComponent(query.trim())}&pageSize=5`;
     let lastErr: unknown = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const upstream = await fetch(url, { cache: 'no-store' });
-        if (!upstream.ok) throw new Error(`USDA FDC ${upstream.status}`);
-        const data = (await upstream.json()) as { foods?: any[] };
-        const foods = (data.foods ?? []).map((f) => {
-          const fn: any[] = f.foodNutrients ?? [];
-          const energy = fn.find((n: any) => n.nutrientId === 1008 || n.nutrient?.id === 1008)?.value ?? 0;
-          const protein = fn.find((n: any) => n.nutrientId === 1003 || n.nutrient?.id === 1003)?.value ?? 0;
-          return {
-            name: f.description || f.name || 'Unknown food',
-            brand: f.brandOwner || f.brand || undefined,
-            calories: Math.round(Number(energy)),
-            proteinGram: Math.round(Number(protein) * 10) / 10,
-          };
-        });
-        res.json({ foods, source: 'usda' as const });
-        return;
-      } catch (err) {
-        lastErr = err;
-        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+    if (USDA_FDC_KEY) {
+      const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(USDA_FDC_KEY)}&query=${encodeURIComponent(query.trim())}&pageSize=5`;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const upstream = await fetch(url, { cache: 'no-store' });
+          if (!upstream.ok) throw new Error(`USDA FDC ${upstream.status}`);
+          const data = (await upstream.json()) as { foods?: any[] };
+          const foods = (data.foods ?? []).map((f) => {
+            const fn: any[] = f.foodNutrients ?? [];
+            const energy = fn.find((n: any) => n.nutrientId === 1008 || n.nutrient?.id === 1008)?.value ?? 0;
+            const protein = fn.find((n: any) => n.nutrientId === 1003 || n.nutrient?.id === 1003)?.value ?? 0;
+            return {
+              name: f.description || f.name || 'Unknown food',
+              brand: f.brandOwner || f.brand || undefined,
+              calories: Math.round(Number(energy)),
+              proteinGram: Math.round(Number(protein) * 10) / 10,
+            };
+          });
+          res.json({ foods, source: 'usda' as const });
+          return;
+        } catch (err) {
+          lastErr = err;
+          await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        }
       }
+    }
+    // Fallback: Open Food Facts (no key) when FDC is unavailable/outage.
+    try {
+      const offUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query.trim())}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,brands,nutriments`;
+      const offRes = await fetch(offUrl, { cache: 'no-store' });
+      if (offRes.ok) {
+        const offData = (await offRes.json()) as { products?: any[] };
+        const foods = (offData.products ?? [])
+          .map((p) => {
+            const nutr = p.nutriments ?? {};
+            const calories = Number(nutr['energy-kcal_100g'] ?? nutr.energy_kcal_100g ?? NaN);
+            const protein = Number(nutr.proteins_100g ?? NaN);
+            if (!Number.isFinite(calories) && !Number.isFinite(protein)) return null;
+            return {
+              name: p.product_name || 'Unknown product',
+              brand: p.brands ? String(p.brands).split(',')[0].trim() : undefined,
+              calories: Number.isFinite(calories) ? Math.round(calories) : 0,
+              proteinGram: Number.isFinite(protein) ? Math.round(protein * 10) / 10 : 0,
+            };
+          })
+          .filter((f): f is NonNullable<typeof f> => f !== null);
+        if (foods.length > 0) {
+          res.json({ foods, source: 'off' as const });
+          return;
+        }
+      }
+    } catch {
+      // OFF unreachable — fall through to empty fallback
     }
     console.warn('[usda] FDC search failed, returning fallback:', lastErr);
     res.json({ foods: [], source: 'fallback' as const });
