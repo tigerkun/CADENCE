@@ -181,6 +181,9 @@ export const StudyPlannerModal: React.FC<StudyPlannerModalProps> = ({
       aria-modal="true"
       aria-label={mode === 'day' ? 'Plan My Day' : 'Plan My Week'}
       data-testid="study-planner-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-4 space-y-4">
         <div className="flex items-center justify-between gap-2">

@@ -23,6 +23,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
     splitExpenses,
     whiteboardNotes,
     lectureRecaps,
+    calendarEvents,
     uiPrefs,
     profile,
     user,
@@ -72,6 +73,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
         splitExpenses,
         whiteboardNotes,
         lectureRecaps,
+        calendarEvents,
       }),
     [
       query,
@@ -85,6 +87,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
       splitExpenses,
       whiteboardNotes,
       lectureRecaps,
+      calendarEvents,
     ]
   );
 

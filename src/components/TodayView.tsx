@@ -37,7 +37,10 @@ import {
 } from '../lib/dates';
 import { courseDisplayName } from '../lib/courseLabels';
 import { buildCourseMailtoUrl, getCoursesWithOfficeHoursToday } from '../lib/courseContacts';
-import { resolveClassroomSelectionState } from '../lib/classroomPolicy';
+import {
+  isClassroomTaskVisible,
+  resolveClassroomSelectionState,
+} from '../lib/classroomPolicy';
 import {
   buildGmailMessageUrl,
   daysBetweenLocalDates,
@@ -179,27 +182,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
     classroomSelectionConfirmed: profile.classroomSelectionConfirmed,
     hiddenClassroomCourseIds: profile.hiddenClassroomCourseIds,
   });
-  const selectedClassroomIds = useMemo(
-    () => new Set(classroomSelection.selectedIds),
-    [classroomSelection.selectedIds]
-  );
-  const excludedClassroomIds = useMemo(
-    () => new Set(classroomSelection.excludedIds),
-    [classroomSelection.excludedIds]
-  );
   const activeClassroomIds = useMemo(
     () => new Set(classroomCourses.map((c) => c.id)),
     [classroomCourses]
   );
-  const classroomCourseIdOf = (t: TaskItem): string | undefined => {
-    if (t.classroomCourseId) return t.classroomCourseId;
-    if (t.externalId?.startsWith('classroom_')) {
-      const rest = t.externalId.slice('classroom_'.length);
-      const sep = rest.indexOf('_');
-      if (sep > 0) return rest.slice(0, sep);
-    }
-    return undefined;
-  };
   // Bug H self-heal: tombstoned classroom tasks (deleted externalIds) are filtered
   // from ALL views on load, so ghost tasks that already sit in Firestore never
   // resurface. Also filters by resolved classroom selection (not raw profile ids,
@@ -210,18 +196,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
   );
   const visibleTasks = useMemo(
     () =>
-      tasks.filter((t) => {
-        const isClassroom = t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'));
-        if (!isClassroom) return true;
-        const cid = classroomCourseIdOf(t);
-        if (!cid) return true;
-        if (excludedClassroomIds.has(cid)) return false;
-        if (selectedClassroomIds.size > 0 && !selectedClassroomIds.has(cid)) return false;
-        if (activeClassroomIds.size > 0 && !activeClassroomIds.has(cid)) return false;
-        if (t.externalId && deletedExternalIds.has(t.externalId)) return false;
-        return true;
-      }),
-    [tasks, selectedClassroomIds, excludedClassroomIds, activeClassroomIds, deletedExternalIds]
+      tasks.filter((t) =>
+        isClassroomTaskVisible(t, {
+          selection: classroomSelection,
+          activeClassroomCourseIds: activeClassroomIds,
+          deletedClassroomExternalIds: deletedExternalIds,
+        })
+      ),
+    [tasks, classroomSelection, activeClassroomIds, deletedExternalIds]
   );
 
   // Self-heal: on load, tombstone classroom tasks whose course was removed from

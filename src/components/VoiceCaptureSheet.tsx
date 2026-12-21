@@ -768,6 +768,9 @@ export const VoiceCaptureSheet: React.FC<VoiceCaptureSheetProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="voice-capture-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) void handleDiscard();
+      }}
     >
       <div className="w-full sm:max-w-xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] overflow-hidden">
         {/* Header with in-app close button (B8) */}

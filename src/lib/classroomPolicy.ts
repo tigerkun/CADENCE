@@ -1,4 +1,4 @@
-import type { Course } from '../types/cadence';
+import type { Course, TaskItem } from '../types/cadence';
 export interface ActiveClassroomCourseInfo {
   id: string;
   name: string;
@@ -177,4 +177,43 @@ export function classifyClassroomCourses(params: {
     stale90dCourseIds,
     matchedTimetableCourseByClassroomId,
   };
+}
+
+/** Resolves the Classroom course id a task belongs to, from either field. */
+export function classroomTaskCourseId(
+  t: Pick<TaskItem, 'classroomCourseId' | 'externalId'>
+): string | undefined {
+  if (t.classroomCourseId) return t.classroomCourseId;
+  if (t.externalId?.startsWith('classroom_')) {
+    const rest = t.externalId.slice('classroom_'.length);
+    const sep = rest.indexOf('_');
+    if (sep > 0) return rest.slice(0, sep);
+  }
+  return undefined;
+}
+
+/**
+ * Single source of truth for "should this task appear in user-facing lists" —
+ * used by TodayView, TasksView and FocusSessionModal so counts and pickers
+ * never disagree. Non-classroom tasks always pass; classroom tasks are hidden
+ * when their course is excluded/unselected, absent from the active Classroom
+ * course list, or tombstoned via profile.deletedClassroomExternalIds.
+ */
+export function isClassroomTaskVisible(
+  t: Pick<TaskItem, 'source' | 'externalId' | 'classroomCourseId'>,
+  params: {
+    selection: ClassroomSelectionState;
+    activeClassroomCourseIds: ReadonlySet<string>;
+    deletedClassroomExternalIds?: ReadonlySet<string>;
+  }
+): boolean {
+  const isClassroom = t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'));
+  if (!isClassroom) return true;
+  const cid = classroomTaskCourseId(t);
+  if (!cid) return true;
+  if (params.selection.excludedIds.includes(cid)) return false;
+  if (params.selection.selectedIds.length > 0 && !params.selection.selectedIds.includes(cid)) return false;
+  if (params.activeClassroomCourseIds.size > 0 && !params.activeClassroomCourseIds.has(cid)) return false;
+  if (t.externalId && params.deletedClassroomExternalIds?.has(t.externalId)) return false;
+  return true;
 }

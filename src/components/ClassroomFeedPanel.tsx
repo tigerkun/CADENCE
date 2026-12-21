@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useListWindow } from '../lib/useListWindow';
-import { GraduationCap, RefreshCw } from 'lucide-react';
+import { ChevronDown, GraduationCap, RefreshCw } from 'lucide-react';
 import { useCadence } from '../services/store';
 import type { ClassroomPostDoc } from '../types/cadence';
 
@@ -54,11 +54,31 @@ function PostCard({ post }: { post: ClassroomPostDoc }) {
 
 function CoursePosts({ name, posts }: { name: string; posts: ClassroomPostDoc[] }) {
   const postsWindow = useListWindow(posts, { initial: 6, step: 6 });
+  const [open, setOpen] = useState(false);
+  const latest = posts[0]?.updateTime;
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8] px-1">
-        {name}
-      </h3>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 px-1 py-2 text-left rounded-lg hover:bg-[#F3F4F6] dark:hover:bg-[#1E222E] min-h-[44px]"
+      >
+        <span className="min-w-0">
+          <span className="block text-xs font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8] truncate">
+            {name}
+          </span>
+          <span className="block text-[10px] text-[#9CA3AF] dark:text-[#64748B]">
+            {posts.length} post{posts.length === 1 ? '' : 's'}
+            {latest ? ` · latest ${new Date(latest).toLocaleDateString()}` : ''}
+          </span>
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 text-[#6B7280] dark:text-[#94A3B8] transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open && (
+      <>
       <ul className="space-y-2">
         {postsWindow.visible.map((p) => (
           <PostCard key={p.id} post={p} />
@@ -81,6 +101,8 @@ function CoursePosts({ name, posts }: { name: string; posts: ClassroomPostDoc[] 
           Show less
         </button>
       ) : null}
+      </>
+      )}
     </div>
   );
 }

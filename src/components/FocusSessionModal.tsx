@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, Pause, Play, RotateCcw, Sparkles, Volume2, X } from 'lucide-react';
 import { useCadence } from '../services/store';
+import {
+  isClassroomTaskVisible,
+  resolveClassroomSelectionState,
+} from '../lib/classroomPolicy';
 import { getLocalDateParts } from '../lib/dates';
 import {
   FOCUS_PRESETS,
@@ -30,6 +34,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
   const {
     profile,
     courses,
+    classroomCourses,
     tasks,
     focusSessions,
     logFocusSession,
@@ -41,9 +46,49 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
   const todayLocal = useMemo(() => getLocalDateParts(new Date(), tz).dateLocal, [tz]);
   const ownerId = user?.uid || profile.ownerId || 'local_student';
 
+  // Same classroom visibility rules as Today/Tasks — ghost/tombstoned
+  // classroom tasks must not appear in the focus picker either.
+  const classroomSelection = useMemo(
+    () =>
+      resolveClassroomSelectionState({
+        activeCourses: classroomCourses,
+        timetableCourses: courses,
+        selectedClassroomCourseIds: profile.selectedClassroomCourseIds,
+        excludedClassroomCourseIds: profile.excludedClassroomCourseIds,
+        classroomSelectionConfirmed: profile.classroomSelectionConfirmed,
+        hiddenClassroomCourseIds: profile.hiddenClassroomCourseIds,
+      }),
+    [
+      classroomCourses,
+      courses,
+      profile.classroomSelectionConfirmed,
+      profile.excludedClassroomCourseIds,
+      profile.hiddenClassroomCourseIds,
+      profile.selectedClassroomCourseIds,
+    ]
+  );
+  const activeClassroomIds = useMemo(
+    () => new Set(classroomCourses.map((c) => c.id)),
+    [classroomCourses]
+  );
+  const deletedExternalIds = useMemo(
+    () => new Set(profile.deletedClassroomExternalIds ?? []),
+    [profile.deletedClassroomExternalIds]
+  );
+
   const activeTasks = useMemo(
-    () => tasks.filter((t) => !t.completed && !t.archived),
-    [tasks]
+    () =>
+      tasks.filter(
+        (t) =>
+          !t.completed &&
+          !t.archived &&
+          isClassroomTaskVisible(t, {
+            selection: classroomSelection,
+            activeClassroomCourseIds: activeClassroomIds,
+            deletedClassroomExternalIds: deletedExternalIds,
+          })
+      ),
+    [tasks, classroomSelection, activeClassroomIds, deletedExternalIds]
   );
 
   const [selectedTaskId, setSelectedTaskId] = useState<string>(
@@ -286,6 +331,9 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
       aria-modal="true"
       aria-label="Focus Session Timer"
       data-testid="focus-session-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-4 space-y-4">
         <div className="flex items-center justify-between gap-2">

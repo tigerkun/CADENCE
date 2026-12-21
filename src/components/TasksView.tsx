@@ -32,7 +32,12 @@ import {
   localWallClockToUtcIso,
   resolveRelativeDateExpression,
 } from '../lib/dates';
-import { classifyClassroomCourses, resolveClassroomSelectionState } from '../lib/classroomPolicy';
+import {
+  classifyClassroomCourses,
+  classroomTaskCourseId,
+  isClassroomTaskVisible,
+  resolveClassroomSelectionState,
+} from '../lib/classroomPolicy';
 import { courseDisplayName } from '../lib/courseLabels';
 import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
 import { clampSubtaskDeadlines, partitionAndRankTasks, PRIORITY_PRESET_META } from '../lib/priority';
@@ -99,6 +104,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [pendingVoice, setPendingVoice] = useState<PendingVoiceRecording[]>([]);
   const [weekPlannerOpen, setWeekPlannerOpen] = useState(false);
   const [focusModalTask, setFocusModalTask] = useState<TaskItem | null | undefined>(undefined);
+  const [expandedAnnouncementIds, setExpandedAnnouncementIds] = useState<ReadonlySet<string>>(new Set());
   const [flags, setFlags] = useState(() => getFeatureFlags());
 
   useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
@@ -170,36 +176,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
     () => new Set(classroomCourses.map((c) => c.id)),
     [classroomCourses]
   );
-  // Self-heal: tombstoned classroom task externalIds (deleted classroom tasks)
-  const deletedExternalIds = new Set(profile.deletedClassroomExternalIds ?? []);
+  const deletedExternalIds = useMemo(
+    () => new Set(profile.deletedClassroomExternalIds ?? []),
+    [profile.deletedClassroomExternalIds]
+  );
 
   const visibleClassroomCourses = classifiedCourses.selectedCourses;
 
-  const getTaskClassroomId = (t: TaskItem): string | undefined => {
-    if (t.classroomCourseId) return t.classroomCourseId;
-    if (t.externalId?.startsWith('classroom_')) {
-      const rest = t.externalId.slice('classroom_'.length);
-      const sep = rest.indexOf('_');
-      if (sep > 0) return rest.slice(0, sep);
-    }
-    return undefined;
-  };
-
   const visibleTasks = useMemo(() => {
-    return tasks.filter((t) => {
-      const isClassroom = t.source === 'classroom' || Boolean(t.externalId?.startsWith('classroom_'));
-      if (!isClassroom) return true;
-      const cid = getTaskClassroomId(t);
-      if (!cid) return true;
-      if (excludedClassroomIds.has(cid)) return false;
-      if (selectedClassroomIds.size > 0 && !selectedClassroomIds.has(cid)) return false;
-      // Ignore tasks from Classroom classes that were archived (absent from active list after sync)
-      if (activeClassroomIds.size > 0 && !activeClassroomIds.has(cid)) return false;
-      // Self-heal: filter out tombstoned classroom tasks (deleted externalIds)
-      if (t.externalId && deletedExternalIds.has(t.externalId)) return false;
-      return true;
-    });
-  }, [activeClassroomIds, excludedClassroomIds, selectedClassroomIds, tasks, deletedExternalIds]);
+    return tasks.filter((t) =>
+      isClassroomTaskVisible(t, {
+        selection: classroomSelection,
+        activeClassroomCourseIds: activeClassroomIds,
+        deletedClassroomExternalIds: deletedExternalIds,
+      })
+    );
+  }, [activeClassroomIds, classroomSelection, tasks, deletedExternalIds]);
 
   const { pendingList, missedList, completedList } = useMemo(() => {
     const { activeRanked, staleOverdue, completed } = partitionAndRankTasks(
@@ -223,7 +215,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       const gcId = courseFilter.slice(3);
       const cc = classroomCourses.find((c) => c.id === gcId);
       return base.filter(
-        (x) => getTaskClassroomId(x.task) === gcId || (cc?.name && x.task.subjectLabel === cc.name)
+        (x) => classroomTaskCourseId(x.task) === gcId || (cc?.name && x.task.subjectLabel === cc.name)
       );
     }
     const course = courses.find((c) => c.id === courseFilter);
@@ -1205,8 +1197,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 : 'Click Connect Google (and Sync now) to load Classroom announcements from your current classes.'}
             </div>
           ) : (<>
-            {announcementsWindow.visible.map((ann) => (
-              <div key={`${ann.courseId}_${ann.id}`} className="p-5 space-y-2">
+            {announcementsWindow.visible.map((ann) => {
+              const annKey = `${ann.courseId}_${ann.id}`;
+              const isExpanded = expandedAnnouncementIds.has(annKey);
+              const isLong = ann.text.length > 280 || ann.text.split('\n').length > 5;
+              return (
+              <div key={annKey} className="p-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[var(--cadence-accent-text)]">
                     {ann.courseName}
@@ -1215,9 +1211,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     {formatUtcForDisplay(ann.updateTime, profile.timeZone, { hasDueTime: true })}
                   </span>
                 </div>
-                <p className="text-sm text-[var(--cadence-ink)] whitespace-pre-wrap leading-relaxed">
+                <p
+                  className={`text-sm text-[var(--cadence-ink)] whitespace-pre-wrap leading-relaxed ${isExpanded ? '' : 'line-clamp-4'}`}
+                >
                   {ann.text}
                 </p>
+                {isLong && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedAnnouncementIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(annKey)) next.delete(annKey);
+                        else next.add(annKey);
+                        return next;
+                      })
+                    }
+                    className="text-[11px] font-medium text-[var(--cadence-accent-text)] hover:underline"
+                  >
+                    {isExpanded ? 'Show less' : 'Read more'}
+                  </button>
+                )}
                 {ann.materials && ann.materials.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
                     {ann.materials.map((mat, mIdx) =>
@@ -1268,7 +1282,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
             {announcementsWindow.hasMore ? (
               <button
                 type="button"

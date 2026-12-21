@@ -1,6 +1,7 @@
 import type {
   AcademicEvent,
   Course,
+  GoogleCalendarEvent,
   HubTab,
   LectureRecap,
   MessSchedule,
@@ -47,6 +48,7 @@ export interface GlobalSearchDataset {
   splitExpenses?: SplitExpense[];
   whiteboardNotes?: WhiteboardNote[];
   lectureRecaps?: LectureRecap[];
+  calendarEvents?: GoogleCalendarEvent[];
 }
 
 function matchScore(queryLower: string, primary: string, secondary: string = ''): number {
@@ -125,6 +127,20 @@ export function runGlobalSearch(
         subtitle: `${ev.type.replace('_', ' ')} · ${ev.startDate}${ev.room ? ` · ${ev.room}` : ''}`,
         targetTab: 'timetable',
         score,
+      });
+    }
+  }
+
+  for (const g of data.calendarEvents ?? []) {
+    const score = matchScore(q, g.summary, `${g.location ?? ''} ${g.startDateLocal ?? g.startIso}`);
+    if (score > 0) {
+      results.push({
+        kind: 'event',
+        id: `gcal_${g.id}`,
+        title: g.summary,
+        subtitle: `Google Calendar · ${g.startDateLocal ?? g.startIso.slice(0, 10)}${g.location ? ` · ${g.location}` : ''}`,
+        targetTab: 'timetable',
+        score: score - 2,
       });
     }
   }
