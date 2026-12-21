@@ -139,7 +139,7 @@ server.ts, firestore.rules, voice executor, auth internals untouched. No new dep
 
 ## GATES (run after EVERY commit)
 - `npx tsc --noEmit` — clean
-- `npm test` — 455 pass, 0 fail
+- `npm test` — 478 pass, 0 fail
 - `npm run build` — vite + esbuild + PWA generateW succeeded
 
 ## Commits (pushed to origin main up to 69c2ab0; Bugs E–L commits are LOCAL, not pushed)
@@ -163,6 +163,42 @@ LOCAL (not pushed):
 - fb35489 docs(ux): record Workstream 5 gym×mess design, plan, and report (Workstream 5)
 - 24c37f7 feat(ux): mascot contrast fix + idle fidgets (Workstream 6)
 - 6c0891b feat(ux): mascot reactions + time-of-day tint + scroll parallax (Workstream 6)
-Previously committed on this branch (Bugs I, K, L): b0cdf05, d122c8f, d74e86a.
+- 471a3a5 feat(notifications): add notificationScheduler pure functions + tests (Workstream 7)
+- 46ade5a feat(notifications): visibility-gated scheduler + fire loop (Workstream 7)
+- 3a409c7 fix(ux): start notification scheduler only when permission granted (Workstream 7)
+- 5df34ac feat(notifications): per-type toggles + permission-from-toggle-only (Workstream 7)
+
+## Workstream 7 — Motivational notifications
+
+**notificationScheduler** (`src/lib/notificationScheduler.ts`): client-side local
+notifications (Notification API) as the PWA baseline — works without server
+push. Polls `/api/alerts/reminder-plan` every 60s only while the tab is
+visible (plus once on visibilitychange→visible; no background polling,
+kills battery drain). Fires morning_brief (today's classes + next exam,
+one push at 08:00), exam nudges (T-7/T-3/T-1 from academicEvents), and
+day_recap (evening: attended/missed, tasks done, streak at 20:00), plus
+pre-class reminders from reminder-plan `class` entries. Dedupe per
+`kind:localDate` in localStorage (pruned >2 days); `localFiredToday`
+counter resets on localDate change (separate from server
+pushesSentToday); respects per-kind toggles, quiet hours, daily cap, and
+new W7 per-type toggles. Permission is never auto-prompted on app open —
+requested only from the morning-brief toggle in Settings when
+`Notification.permission === 'default'`.
+
+**App.tsx**: starts the scheduler when `Notification.permission ===
+'granted'`, stops otherwise/on unmount; reads per-type toggles from
+localStorage each tick (changes take effect without restart).
+
+**NotificationsSettingsPanel.tsx**: Local notification categories section
+(morning_brief, exam, day_recap, pre_class) persisted to localStorage;
+`handleEnableNotifications` requests permission only when state is
+`default`.
+
+Web Push closed-app path (existing VAPID + sw-push.js + cron tick) is
+unchanged and remains the only closed-app path on iOS. iOS honest
+constraint documented. server.ts, firestore.rules, voice executor, auth
+internals untouched. No new deps.
+
+## GATES (run after EVERY commit)
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).
