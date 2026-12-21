@@ -264,7 +264,7 @@
   font-weight: 500;
 }
 
-/* Cadence mascot — gentle float + blink */
+/* Cadence mascot — gentle float + blink + fidget + reactions */
 @keyframes cadence-mascot-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-3px); }
@@ -275,10 +275,24 @@
   94%, 96% { transform: scaleY(0.12); }
 }
 
-.cadence-mascot {
-  animation: cadence-mascot-float 3.4s ease-in-out infinite;
+/* Idle fidget: subtle head tilt/nod every ~8s */
+@keyframes cadence-mascot-fidget {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-1.5deg) translateY(-1px); }
+  50% { transform: rotate(0deg) translateY(0); }
+  75% { transform: rotate(1.5deg) translateY(-1px); }
+}
+
+.cadence-mascot-wrap {
   display: inline-block;
   flex-shrink: 0;
+  animation: cadence-mascot-float 3.4s ease-in-out infinite;
+}
+
+.cadence-mascot-inner {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cadence-mascot-fidget 8s ease-in-out infinite;
 }
 
 .cadence-mascot-eyes {
@@ -287,7 +301,38 @@
   animation: cadence-mascot-blink 4.8s ease-in-out infinite;
 }
 
-/* Extra personality — a little celebratory wobble for Cady */
+/* Reaction: celebration on task done — bounce, overrides float */
+@keyframes cadence-mascot-celebrate {
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-4px) scale(1.06); }
+  50% { transform: translateY(0) scale(0.96); }
+  75% { transform: translateY(-4px) scale(1.06); }
+}
+
+.cadence-mascot-wrap.cadence-mascot--celebrate {
+  animation: cadence-mascot-celebrate 1.2s ease-in-out;
+}
+
+/* Reaction: thinking while sync — inner sways, pupils dart */
+@keyframes cadence-mascot-think-sway {
+  0%, 100% { transform: rotate(-1deg); }
+  50% { transform: rotate(1deg); }
+}
+
+@keyframes cadence-mascot-think-dart {
+  0%, 45%, 100% { transform: translateX(0); }
+  50% { transform: translateX(2px); }
+}
+
+.cadence-mascot--thinking .cadence-mascot-inner {
+  animation: cadence-mascot-think-sway 3s ease-in-out infinite;
+}
+
+.cadence-mascot--thinking .cadence-mascot-pupils {
+  animation: cadence-mascot-think-dart 0.55s ease-in-out infinite;
+}
+
+/* Legacy wave class kept for the splash (still works) */
 @keyframes cadence-mascot-wave {
   0%, 100% { transform: rotate(0deg) translateY(0); }
   25% { transform: rotate(-4deg) translateY(-2px); }
@@ -298,6 +343,32 @@
   animation:
     cadence-mascot-float 3.4s ease-in-out infinite,
     cadence-mascot-wave 2.6s ease-in-out infinite;
+}
+
+/* Contrast: body visible on white (light) and dark */
+.cadence-mascot-body {
+  stroke: #BCB4A4;
+  stroke-width: 1;
+}
+
+.dark .cadence-mascot-body {
+  stroke: #444036;
+}
+
+.dark #cadenceMascotBody stop:nth-child(1) { stop-color: #B8AD9A; }
+.dark #cadenceMascotBody stop:nth-child(2) { stop-color: #7A7664; }
+.dark #cadenceMascotBody stop:nth-child(3) { stop-color: #4A513C; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cadence-ambient-orb { animation: none; }
+  .cadence-mascot-wrap { animation: none; }
+  .cadence-mascot-inner { animation: none; }
+  .cadence-mascot-eyes { animation: none; }
+  .cadence-mascot-pupils { animation: none; }
+  .cadence-mascot-wave { animation: none; }
+  .cadence-mascot-wrap.cadence-mascot--celebrate { animation: none; }
+  .cadence-mascot--thinking .cadence-mascot-inner { animation: none; }
+  .cadence-mascot--thinking .cadence-mascot-pupils { animation: none; }
 }
 
 /* Ambient drifting color orbs behind the whole app shell */
