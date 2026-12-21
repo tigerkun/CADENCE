@@ -36,6 +36,7 @@ import {
   selectBestExercisesForDay,
 } from '../lib/gymEngine';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
+import { parseRoutineBlob } from '../lib/gymRoutineParser';
 import {
   dishMatchesDietaryFilter,
   isFavoriteDish,
@@ -101,6 +102,16 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
   } = useCadence();
 
   const todayParts = useMemo(() => getLocalDateParts(new Date(), profile.timeZone), [profile.timeZone]);
+  const weekStartDateLocal = useMemo(() => {
+    const [y, m, d] = todayParts.dateLocal.split('-').map(Number);
+    const base = new Date(Date.UTC(y, m - 1, d));
+    const daysSinceMonday = (base.getUTCDay() + 6) % 7;
+    base.setUTCDate(base.getUTCDate() - daysSinceMonday);
+    const Y = base.getUTCFullYear();
+    const M = String(base.getUTCMonth() + 1).padStart(2, '0');
+    const D = String(base.getUTCDate()).padStart(2, '0');
+    return `${Y}-${M}-${D}`;
+  }, [todayParts.dateLocal]);
   const [subtab, setSubtab] = useState<'gym' | 'mess'>(initialSubtab === 'mess' ? 'mess' : 'gym');
   const [selectedDow, setSelectedDow] = useState<number>(todayParts.weekday);
 
@@ -112,6 +123,8 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
 
   // ---------------- GYM STATE ----------------
   const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [routineBlob, setRoutineBlob] = useState('');
+  const [buildingPlan, setBuildingPlan] = useState(false);
   const [muscleFilter, setMuscleFilter] = useState<string>('All');
   const [tailoring, setTailoring] = useState(false);
   const [aiRecoveryNote, setAiRecoveryNote] = useState<string | null>(null);
@@ -282,6 +295,38 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
     }));
     await saveGymDay({ ...currentGymDay, exercises: nextSlots });
     showToast('Applied suggested exercises & recovery-adjusted sets.');
+  };
+
+  const handleBuildPlanFromBlob = async () => {
+    const trimmed = routineBlob.trim();
+    if (!trimmed) { showToast('Enter a routine first.'); return; }
+    setBuildingPlan(true);
+    try {
+      const { days, unmatched } = parseRoutineBlob(trimmed, {
+        ownerId: profile.ownerId,
+        weekStartDateLocal,
+        availableEquipment,
+        defaultRestSeconds: defaultRestSec,
+      });
+      for (const day of days) {
+        // Upsert by (ownerId, dayOfWeek): replace existing slot for that weekday.
+        const existing = gymDays.find((g) => g.dayOfWeek === day.dayOfWeek);
+        if (existing) {
+          await saveGymDay({ ...existing, ...day });
+        } else {
+          await saveGymDay(day);
+        }
+      }
+      const unmatchedMsg = unmatched.length
+        ? ` (unrecognized: ${unmatched.join(', ')})`
+        : '';
+      showToast(`Built plan: ${days.length} day(s) saved.${unmatchedMsg}`);
+      setRoutineBlob('');
+    } catch {
+      showToast('Failed to build plan from routine.');
+    } finally {
+      setBuildingPlan(false);
+    }
   };
 
   const handleStartSession = async (useSuggested = true) => {
@@ -735,6 +780,41 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
       {/* ---------------- GYM TAB ---------------- */}
       {subtab === 'gym' && (
         <div className="space-y-4">
+          {/* Build weekly plan from a free-text routine (NL blob → per-day gym days) */}
+          <section className="rounded-2xl cadence-panel overflow-hidden p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--cadence-ink-soft)]">
+                  Build weekly plan from routine
+                </div>
+                <p className="text-xs text-[var(--cadence-ink-soft)]">
+                  Enter exercises like 'push-ups, bench, squats, planks' — each becomes a gym day
+                  scheduled at your free period (default 17:30–18:30).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={buildingPlan}
+                onClick={() => void handleBuildPlanFromBlob()}
+                className={`min-h-[44px] px-4 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  buildingPlan
+                    ? 'bg-[#E4E7EF] dark:bg-[#262B38] cursor-not-allowed opacity-70'
+                    : 'bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-accent-hover)]'
+                }`}
+              >
+                {buildingPlan ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                <span>Build plan</span>
+              </button>
+            </div>
+            <textarea
+              value={routineBlob}
+              onChange={(e) => setRoutineBlob(e.target.value)}
+              placeholder="e.g. push-ups, bench, squats, planks"
+              className="min-h-[44px] w-full rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] placeholder-[var(--cadence-ink-soft)] focus:outline-none focus:border-[var(--cadence-accent)] transition-colors"
+              rows={2}
+            />
+          </section>
+
           {/* Active Rest Timer Banner (end-timestamp driven, survives backgrounding) */}
           {restEndAtMs !== null && (
             <div
