@@ -561,6 +561,11 @@ async function startServer() {
   // missing / network / HTTP error.
   const USDA_FDC_KEY = (process.env.USDA_FDC_KEY || '').trim();
   app.get('/api/usda/foods', async (_req, res) => {
+    const { allowed } = rateLimit(clientIp(_req), 30, 60_000);
+    if (!allowed) {
+      res.status(429).json({ foods: [], source: 'fallback' as const });
+      return;
+    }
     const query = typeof _req.query.q === 'string' ? _req.query.q : '';
     if (!USDA_FDC_KEY || !query.trim()) {
       res.json({ foods: [], source: 'fallback' as const });
