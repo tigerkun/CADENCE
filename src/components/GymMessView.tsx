@@ -17,6 +17,7 @@ import {
   Trash2,
   Utensils,
   X,
+  Calendar,
 } from 'lucide-react';
 import {
   CURATED_EXERCISES,
@@ -150,7 +151,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
     const D = String(base.getUTCDate()).padStart(2, '0');
     return `${Y}-${M}-${D}`;
   }, [todayParts.dateLocal]);
-  const [subtab, setSubtab] = useState<'gym' | 'mess'>(initialSubtab === 'mess' ? 'mess' : 'gym');
+  const [subtab, setSubtab] = useState<'gym' | 'mess' | 'week'>(initialSubtab === 'mess' ? 'mess' : 'gym');
   const [selectedDow, setSelectedDow] = useState<number>(todayParts.weekday);
 
   const weightUnit: WeightUnit = profile.weightUnit ?? 'kg';
@@ -922,6 +923,18 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           >
             <Utensils className="w-3.5 h-3.5" />
             <span>Hostel Mess</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubtab('week')}
+            className={`min-h-[40px] px-4 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
+              subtab === 'week'
+                ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
+                : 'border-b-transparent text-[var(--cadence-ink-soft)]'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>My Week</span>
           </button>
         </div>
       </div>
@@ -2147,6 +2160,115 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {/* My Week: Mon–Sun, gym + mess + supplements per day, editable focus */}
+      {subtab === 'week' && (
+        <div className="space-y-3">
+          <div className="text-eyebrow">MY WEEK</div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {DAY_LABELS.map((dl, dayOfWeek) => {
+              const dayGym = gymDays.find((g) => g.dayOfWeek === dayOfWeek);
+              const messKey = `w0_d${dayOfWeek}`;
+              const dayMealsW: MessMeal[] = messSchedule.days[messKey] ?? [];
+              const daySups = supplements.filter((s) => s.reminderEnabled && s.daysOfWeek.includes(dayOfWeek));
+              const isToday = dayOfWeek === todayParts.weekday;
+              const [editingDay, setEditingDay] = React.useState<string | null>(null);
+              const [focusDraft, setFocusDraft] = React.useState<string>('');
+              const handleSaveFocus = async () => {
+                const next = focusDraft.trim() || dayGym?.focusTitle || 'Rest / Mobility';
+                const existing = gymDays.find((g) => g.dayOfWeek === dayOfWeek);
+                const day: GymDay = {
+                  ownerId: profile.ownerId,
+                  dayOfWeek,
+                  focusTitle: next,
+                  startLocal: (dayGym ?? currentGymDay).startLocal,
+                  endLocal: (dayGym ?? currentGymDay).endLocal,
+                  exercises: dayGym?.exercises ?? [],
+                  schemaVersion: SCHEMA_VERSION,
+                };
+                if (existing) await saveGymDay({ ...existing, ...day });
+                else await saveGymDay(day);
+                setEditingDay(null);
+              };
+              return (
+                <div key={dl} className={`rounded-2xl border p-3 space-y-1.5 ${
+                  isToday ? 'border-[var(--cadence-accent)] bg-[#F3F4F6] dark:bg-[#161922]/50' : 'border-[var(--cadence-border)] dark:border-[#262B38] bg-[#F9FAFB] dark:bg-[#161922]'
+                }`}>
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className={`text-[10px] font-semibold ${isToday ? 'text-[var(--cadence-accent-text)]' : 'text-[var(--cadence-ink-soft)]'}`}>
+                      {dl}{isToday ? ' · today' : ''}
+                    </span>
+                    {editingDay === dl ? (
+                      <button
+                        type="button"
+                        onClick={() => { setEditingDay(null); setFocusDraft(''); }}
+                        className="min-h-[26px] px-1.5 rounded text-[9px] text-[#B91C1C] hover:bg-[#FEE2E2]"
+                      >
+                        Cancel
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setFocusDraft(dayGym?.focusTitle ?? ''); setEditingDay(dl); }}
+                        className="min-h-[26px] px-1.5 rounded border-[var(--cadence-border)] text-[9px] text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]"
+                      >
+                        Edit focus
+                      </button>
+                    )}
+                  </div>
+                  {editingDay === dl ? (
+                    <div className="space-y-1.5">
+                      <input
+                        value={focusDraft}
+                        onChange={(e) => setFocusDraft(e.target.value)}
+                        className="min-h-[32px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-2.5 text-[11px] focus:outline-none focus:border-[var(--cadence-accent)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveFocus()}
+                        className="min-h-[30px] px-2 rounded-lg bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] text-[10px] font-medium hover:bg-[var(--cadence-accent-hover)]"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-medium text-[var(--cadence-ink)] truncate">{dayGym?.focusTitle || 'Rest / Mobility'}</span>
+                        <span className="text-[9px] text-[var(--cadence-ink-soft)]">{dayGym ? `${dayGym.exercises.length} ex` : '—'}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {MEAL_ORDER.map((type) => {
+                          const m = dayMealsW.find((x) => x.type === type);
+                          return (
+                            <span key={type} className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-1.5 py-0.5">
+                              <span className="text-[9px] text-[var(--cadence-ink-soft)]">{type[0]}</span>
+                              <span className="text-[9px] font-medium text-[var(--cadence-ink)]">{m?.items.length ?? 0}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                      {daySups.length > 0 && (
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <span className="text-[9px] text-[var(--cadence-ink-soft)]">Sup:</span>
+                          {daySups.map((s) => (
+                            <span key={s.id} className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#DCFCE7] text-[#166534] dark:bg-[#052E16] dark:text-[#86EFAC] px-1.5 py-0.5">
+                              <span className="text-[9px]">{s.name}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-[var(--cadence-ink-soft)] text-center">
+            Tap a day to edit its gym focus. Meals/supplements are view-only here; edit them on the Gym / Mess tabs.
+          </p>
         </div>
       )}
 
