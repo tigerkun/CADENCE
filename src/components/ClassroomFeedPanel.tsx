@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useListWindow } from '../lib/useListWindow';
 import { GraduationCap, RefreshCw } from 'lucide-react';
 import { useCadence } from '../services/store';
 import type { ClassroomPostDoc } from '../types/cadence';
@@ -48,6 +49,39 @@ function PostCard({ post }: { post: ClassroomPostDoc }) {
         updated {new Date(post.updateTime).toLocaleString()}
       </p>
     </li>
+  );
+}
+
+function CoursePosts({ name, posts }: { name: string; posts: ClassroomPostDoc[] }) {
+  const postsWindow = useListWindow(posts, { initial: 6, step: 6 });
+  return (
+    <div className="space-y-2">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8] px-1">
+        {name}
+      </h3>
+      <ul className="space-y-2">
+        {postsWindow.visible.map((p) => (
+          <PostCard key={p.id} post={p} />
+        ))}
+      </ul>
+      {postsWindow.hasMore ? (
+        <button
+          type="button"
+          onClick={() => postsWindow.showMore()}
+          className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+        >
+          Show more
+        </button>
+      ) : postsWindow.shown > 6 ? (
+        <button
+          type="button"
+          onClick={() => postsWindow.showLess()}
+          className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+        >
+          Show less
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -102,16 +136,7 @@ export const ClassroomFeedPanel: React.FC = () => {
         </div>
       ) : (
         grouped.map(([courseId, g]) => (
-          <div key={courseId} className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[#6B7280] dark:text-[#94A3B8] px-1">
-              {g.name}
-            </h3>
-            <ul className="space-y-2">
-              {g.posts.slice(0, 20).map((p) => (
-                <PostCard key={p.id} post={p} />
-              ))}
-            </ul>
-          </div>
+          <CoursePosts key={courseId} name={g.name} posts={g.posts} />
         ))
       )}
     </section>
