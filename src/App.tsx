@@ -97,6 +97,8 @@ export default function App() {
     dayOrderOverrides,
     messSchedule,
     tasks,
+    fullSyncRunning,
+    syncStatus,
     personalReminders,
     studyBlocks,
     gymDays,
@@ -134,6 +136,13 @@ export default function App() {
   const wasOnlineRef = useRef<boolean>(isOnline);
   const chimedTimerIdsRef = useRef<Set<string>>(new Set());
 
+  // Mascot reaction state
+  const [celebrateUntil, setCelebrateUntil] = useState<number | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const prevTaskCompletedRef = useRef<Map<string, boolean>>(new Map());
+  const orbContainerRef = useRef<HTMLDivElement>(null);
+  const parallaxFrameRef = useRef<number>(0);
+
   useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
 
   // Splash timing — Cady waves ~1.3s, fades out, then unmounts.
@@ -145,6 +154,73 @@ export default function App() {
       window.clearTimeout(unmountTimer);
     };
   }, []);
+
+  // Celebrate briefly when any task transitions incomplete → complete.
+  useEffect(() => {
+    const prev = prevTaskCompletedRef.current;
+    const now = new Map<string, boolean>();
+    for (const t of tasks) now.set(t.id, !!t.completed);
+    let completedJustNow = false;
+    for (const [id, done] of now) {
+      if (done && prev.get(id) !== true) completedJustNow = true;
+    }
+    prevTaskCompletedRef.current = now;
+    if (completedJustNow) {
+      setCelebrateUntil(Date.now() + 1200);
+      const timer = window.setTimeout(() => setCelebrateUntil(null), 1200);
+      return () => window.clearTimeout(timer);
+    }
+  }, [tasks]);
+
+  // Thinking while a full sync runs or any source is syncing/errored.
+  useEffect(() => {
+    const syncing =
+      fullSyncRunning ||
+      Object.values(syncStatus).some((s) => s.state === 'syncing' || s.state === 'error');
+    setThinking(syncing);
+  }, [fullSyncRunning, syncStatus]);
+
+  // Time-of-day tint class on root (subtle orb hue shifts).
+  useEffect(() => {
+    const setTOD = () => {
+      const h = new Date().getHours();
+      const tod = h < 6 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'midday' : 'evening';
+      document.documentElement.setAttribute('data-cadence-tod', tod);
+    };
+    setTOD();
+  }, []);
+
+  // Gentle scroll parallax on the orb container (single transform layer, composes with
+  // orb drift animations). Skipped under prefers-reduced-motion.
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      parallaxFrameRef.current = window.requestAnimationFrame(() => {
+        const y = window.scrollY || 0;
+        if (orbContainerRef.current) {
+          orbContainerRef.current.style.transform = `translate3d(0, ${y * 0.03}px, 0)`;
+        }
+        ticking = false;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.cancelAnimationFrame(parallaxFrameRef.current);
+    };
+  }, []);
+
+  const mascotReaction =
+    celebrateUntil !== null && Date.now() < celebrateUntil
+      ? 'cadence-mascot--celebrate'
+      : thinking
+        ? 'cadence-mascot--thinking'
+        : undefined;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -406,9 +482,11 @@ export default function App() {
   return (
     <div className="min-h-dvh-shell cadence-app-bg text-[#111827] dark:text-[#F1F5F9] flex flex-col md:flex-row">
       {/* Ambient drifting color orbs — pure CSS, disabled under reduced-motion */}
-      <div className="cadence-ambient-orb cadence-ambient-orb-a" aria-hidden="true" />
-      <div className="cadence-ambient-orb cadence-ambient-orb-b" aria-hidden="true" />
-      <div className="cadence-ambient-orb cadence-ambient-orb-c" aria-hidden="true" />
+      <div className="cadence-orb-parallax" ref={orbContainerRef}>
+        <div className="cadence-ambient-orb cadence-ambient-orb-a" aria-hidden="true" />
+        <div className="cadence-ambient-orb cadence-ambient-orb-b" aria-hidden="true" />
+        <div className="cadence-ambient-orb cadence-ambient-orb-c" aria-hidden="true" />
+      </div>
 
       {/* Cold-open splash — Cady pops in waving, then fades to reveal the app */}
       {splashMounted && (
@@ -418,7 +496,10 @@ export default function App() {
           aria-label="Cadence"
         >
           <div className="cadence-splash-pop">
-            <CadenceMascot size={120} className="cadence-mascot-wave" />
+            <CadenceMascot
+              size={120}
+              className={`cadence-mascot-wave${mascotReaction ? ` ${mascotReaction}` : ''}`}
+            />
           </div>
           <div className="cadence-splash-title text-[#111827] dark:text-[#F1F5F9]">Cadence</div>
           <div className="cadence-splash-tag">Your student life, handled.</div>
@@ -427,7 +508,7 @@ export default function App() {
       {/* DESKTOP 248px LEFT SIDEBAR */}
       <aside className="hidden md:flex md:flex-col md:w-[248px] shrink-0 border-r border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#161922] sticky top-0 h-dvh">
         <div className="px-5 py-5 flex items-center gap-2.5 border-b border-[#E4E7EF] dark:border-[#262B38]">
-          <CadenceMascot size={34} />
+          <CadenceMascot size={34} className={mascotReaction ?? undefined} />
           <div>
             <div className="font-display font-bold text-base tracking-tight leading-none">Cadence</div>
             <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5">Student Life Hub</div>
@@ -524,7 +605,7 @@ export default function App() {
         {/* MOBILE COMPACT TOP BAR */}
         <header className="md:hidden sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#161922]/95 backdrop-blur border-b border-[#E4E7EF] dark:border-[#262B38] px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CadenceMascot size={30} />
+            <CadenceMascot size={30} className={mascotReaction ?? undefined} />
             <span className="font-display font-bold text-base tracking-tight">Cadence</span>
           </div>
           <div className="flex items-center gap-1.5">
