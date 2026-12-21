@@ -556,6 +556,45 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // USDA FoodData Central dish lookup (server-side key; never exposed to client).
+  // Returns { foods, source }; never throws — falls back to empty list on key
+  // missing / network / HTTP error.
+  const USDA_FDC_KEY = (process.env.USDA_FDC_KEY || '').trim();
+  app.get('/api/usda/foods', async (_req, res) => {
+    const query = typeof _req.query.q === 'string' ? _req.query.q : '';
+    if (!USDA_FDC_KEY || !query.trim()) {
+      res.json({ foods: [], source: 'fallback' as const });
+      return;
+    }
+    const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(USDA_FDC_KEY)}&query=${encodeURIComponent(query.trim())}&pageSize=5`;
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const upstream = await fetch(url, { cache: 'no-store' });
+        if (!upstream.ok) throw new Error(`USDA FDC ${upstream.status}`);
+        const data = (await upstream.json()) as { foods?: any[] };
+        const foods = (data.foods ?? []).map((f) => {
+          const fn: any[] = f.foodNutrients ?? [];
+          const energy = fn.find((n: any) => n.nutrientId === 1008 || n.nutrient?.id === 1008)?.value ?? 0;
+          const protein = fn.find((n: any) => n.nutrientId === 1003 || n.nutrient?.id === 1003)?.value ?? 0;
+          return {
+            name: f.description || f.name || 'Unknown food',
+            brand: f.brandOwner || f.brand || undefined,
+            calories: Math.round(Number(energy)),
+            proteinGram: Math.round(Number(protein) * 10) / 10,
+          };
+        });
+        res.json({ foods, source: 'usda' as const });
+        return;
+      } catch (err) {
+        lastErr = err;
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+      }
+    }
+    console.warn('[usda] FDC search failed, returning fallback:', lastErr);
+    res.json({ foods: [], source: 'fallback' as const });
+  });
+
   // F5 + S7-lite: Published-URL & Background Alerts readiness check (strictly non-secret)
   app.get('/api/deployment-check', async (_req, res) => {
     const { allowed: dcAllowed, remaining: dcRemaining } = rateLimit(clientIp(_req), 30, 60_000);

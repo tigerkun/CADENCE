@@ -37,6 +37,7 @@ import {
 } from '../lib/gymEngine';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
 import { parseRoutineBlob } from '../lib/gymRoutineParser';
+import { searchFoods, type UsdaResult } from '../lib/usdaClient';
 import {
   dishMatchesDietaryFilter,
   isFavoriteDish,
@@ -74,6 +75,39 @@ const SPLIT_PRESET_LABELS: Array<{ id: Exclude<GymSplitPreset, 'custom'>; label:
   { id: 'bro', label: 'Bro Split' },
   { id: 'full_body', label: 'Full Body' },
 ];
+
+function MessNutritionBadge({ dish }: { dish: string }) {
+  const [res, setRes] = useState<UsdaResult | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const handle = async () => {
+    setFetching(true);
+    try {
+      setRes(await searchFoods(dish));
+    } finally {
+      setFetching(false);
+    }
+  };
+  if (!dish) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
+      <button
+        disabled={fetching}
+        onClick={handle}
+        className="min-h-[28px] px-2 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)] disabled:opacity-60"
+      >
+        Estimate nutrition
+      </button>
+      {fetching && <span className="text-[var(--cadence-ink-soft)]">…</span>}
+      {res && res.foods.length > 0 && (
+        <span className="text-[var(--cadence-ink-soft)]">
+          Estimate (USDA FDC): {res.foods[0].calories} kcal · {res.foods[0].proteinGram}g protein / 100g · source {res.source}
+        </span>
+      )}
+      {res && res.foods.length === 0 && <span className="text-[var(--cadence-ink-soft)]">No USDA data</span>}
+      <span className="text-[#B45309] dark:text-[#FBBF24]">{FITNESS_DISCLAIMER}</span>
+    </div>
+  );
+}
 
 export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
   const {
@@ -1971,25 +2005,28 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     className="w-full min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-sm md-compact"
                   />
                   {meal.items.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--cadence-ink-soft)]">
-                      {filteredItems.map((dish, dIdx) => {
-                        const fav = isFavoriteDish(dish, messFavoriteDishes);
-                        return (
-                          <span
-                            key={`${dish}_${dIdx}`}
-                            className={fav ? 'font-semibold text-[#B45309] dark:text-[#FBBF24]' : ''}
-                          >
-                            {fav ? `★ ${dish}` : dish}
-                            {dIdx < filteredItems.length - 1 ? ',' : ''}
+                    <>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--cadence-ink-soft)]">
+                        {filteredItems.map((dish, dIdx) => {
+                          const fav = isFavoriteDish(dish, messFavoriteDishes);
+                          return (
+                            <span
+                              key={`${dish}_${dIdx}`}
+                              className={fav ? 'font-semibold text-[#B45309] dark:text-[#FBBF24]' : ''}
+                            >
+                              {fav ? `★ ${dish}` : dish}
+                              {dIdx < filteredItems.length - 1 ? ',' : ''}
+                            </span>
+                          );
+                        })}
+                        {hiddenDietCount > 0 && (
+                          <span className="text-[11px] text-[var(--cadence-ink-soft)]">
+                            ({hiddenDietCount} hidden by {messDietaryFilter} filter)
                           </span>
-                        );
-                      })}
-                      {hiddenDietCount > 0 && (
-                        <span className="text-[11px] text-[var(--cadence-ink-soft)]">
-                          ({hiddenDietCount} hidden by {messDietaryFilter} filter)
-                        </span>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                      <MessNutritionBadge dish={filteredItems[0]} />
+                    </>
                   )}
                 </div>
               );
