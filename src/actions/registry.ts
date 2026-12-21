@@ -1014,12 +1014,12 @@ export const ACTION_REGISTRY: {
           updatedAtUtc: getNowIso(ctx),
         }));
         ctx.applyPatch({ supplements: normalized });
-        await ctx.persistDoc('supplements', 'list', normalized as unknown as Record<string, unknown>);
+        await ctx.persistDoc('supplements', 'list', { items: normalized } as unknown as Record<string, unknown>);
         return {
           result: normalized,
           undo: async () => {
             ctx.applyPatch({ supplements: state.supplements });
-            await ctx.persistDoc('supplements', 'list', state.supplements as unknown as Record<string, unknown>);
+            await ctx.persistDoc('supplements', 'list', { items: state.supplements } as unknown as Record<string, unknown>);
           },
         };
       },

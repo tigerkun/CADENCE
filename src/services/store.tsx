@@ -186,6 +186,7 @@ export function createInitialSnapshot(ownerId: string): PersistedLocalSnapshot {
     tasks: sample.tasks,
     messSchedule: sample.messSchedule,
     gymDays: createStarterGymDays(ownerId),
+    supplements: [],
     workoutLogs: sample.workoutLogs,
     payments: sample.payments,
     paymentReviewQueue: [],
@@ -328,6 +329,7 @@ function loadLocalSnapshot(ownerId: string): PersistedLocalSnapshot {
       splitSettlements: Array.isArray(parsed.splitSettlements) ? parsed.splitSettlements : [],
       whiteboardNotes: Array.isArray(parsed.whiteboardNotes) ? parsed.whiteboardNotes : [],
       lectureRecaps: Array.isArray(parsed.lectureRecaps) ? parsed.lectureRecaps : [],
+      supplements: Array.isArray(parsed.supplements) ? parsed.supplements : [],
       tasks,
     };
   } catch {
@@ -940,6 +942,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (patch.splitSettlements !== undefined) setSplitSettlements(patch.splitSettlements);
     if (patch.whiteboardNotes !== undefined) setWhiteboardNotes(patch.whiteboardNotes);
     if (patch.lectureRecaps !== undefined) setLectureRecaps(patch.lectureRecaps);
+    if (patch.supplements !== undefined) setSupplements(patch.supplements);
   }, []);
 
   const showToast = useCallback((msg: string, opts?: { undoEntryId?: string }) => {
@@ -1036,6 +1039,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       tasks,
       messSchedule,
       gymDays,
+      supplements,
       workoutLogs,
       payments,
       paymentReviewQueue,
@@ -1370,6 +1374,26 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
         );
         unsubs.push(unsubDriveMeta);
+
+        // Supplements live in a single doc (`users/{uid}/supplements/list`)
+        let suppFirst = true;
+        const unsubSupplements = fs.onSnapshot(
+          fs.doc(fb.db, 'users', uid, 'supplements', 'list'),
+          (snap) => {
+            if (suppFirst) {
+              suppFirst = false;
+              if (!snap.metadata.fromCache) recordColdOpenRead(1);
+            }
+            if (snap.exists()) {
+              const items = (snap.data() as { items?: Supplement[] }).items;
+              if (Array.isArray(items)) setSupplements(items);
+            }
+          },
+          (err) => {
+            fb.handleFirestoreError(err, fb.OperationType.GET, `users/${uid}/supplements/list`, true);
+          }
+        );
+        unsubs.push(unsubSupplements);
       });
     };
 
