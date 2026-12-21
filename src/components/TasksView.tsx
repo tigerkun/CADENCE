@@ -1205,7 +1205,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 : 'Click Connect Google (and Sync now) to load Classroom announcements from your current classes.'}
             </div>
           ) : (<>
-            {filteredAnnouncements.map((ann) => (
+            {announcementsWindow.visible.map((ann) => (
               <div key={`${ann.courseId}_${ann.id}`} className="p-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[var(--cadence-accent-text)]">
