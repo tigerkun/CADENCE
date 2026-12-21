@@ -88,6 +88,27 @@ export default function NotificationsSettingsPanel() {
   const [hasDeviceSub, setHasDeviceSub] = useState<boolean>(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
+  // Per-type local-notification toggles, persisted to localStorage.
+  // Read fresh by the scheduler each tick, so changes take effect without a restart.
+  const [localToggles, setLocalToggles] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('cadence_notif_per_type_v1');
+      if (raw) return JSON.parse(raw) as Record<string, boolean>;
+    } catch {}
+    return { morning_brief: true, exam: true, day_recap: true, pre_class: true };
+  });
+  const updateLocalToggles = useCallback((updates: Record<string, boolean>) => {
+    setLocalToggles((prev) => {
+      const next = { ...prev, ...updates };
+      try {
+        localStorage.setItem('cadence_notif_per_type_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
   const [serverState, setServerState] = useState<ServerAlertStateResponse>({
     envBackgroundAlertsOn: false,
     lastTickAtUtc: null,
@@ -259,12 +280,15 @@ export default function NotificationsSettingsPanel() {
       // Permission is requested strictly after an explicit user tap.
       // requestPermission can stay pending forever if the browser's native
       // prompt is suppressed — race it against a timeout so the button never hangs.
-      const perm = await Promise.race([
-        Notification.requestPermission(),
-        new Promise<NotificationPermission>((resolve) =>
-          setTimeout(() => resolve('default'), 30_000)
-        ),
-      ]);
+      const perm =
+        Notification.permission === 'default'
+          ? await Promise.race([
+              Notification.requestPermission(),
+              new Promise<NotificationPermission>((resolve) =>
+                setTimeout(() => resolve('default'), 30_000)
+              ),
+            ])
+          : Notification.permission;
       setSupport(readBrowserPushSupportState());
       if (perm !== 'granted') {
         setStatusBanner(
@@ -636,6 +660,42 @@ export default function NotificationsSettingsPanel() {
                       kindToggles: { ...prefs.kindToggles, [kind]: !on },
                     })
                   }
+                  className="h-4 w-4 accent-[#2563EB]"
+                />
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Local (in-app) notification categories */}
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">
+          Local notification categories
+        </p>
+        <p className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">
+          Delivered while the PWA is open (Web Push covers when closed). Permission is
+          requested only when you enable the morning brief, never on app open.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {[
+            { id: 'morning_brief', label: 'Morning brief' },
+            { id: 'exam', label: 'Exam nudges' },
+            { id: 'day_recap', label: 'Day recap' },
+            { id: 'pre_class', label: 'Pre-class reminders' },
+          ].map((cat) => {
+            const on = localToggles[cat.id] !== false;
+            return (
+              <label
+                key={cat.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] px-3 py-2 text-xs cursor-pointer"
+              >
+                <span className="text-[#374151] dark:text-[#CBD5E1]">{cat.label}</span>
+                <input
+                  type="checkbox"
+                  data-testid={`local-notif-${cat.id}`}
+                  checked={on}
+                  onChange={() => void updateLocalToggles({ [cat.id]: !on })}
                   className="h-4 w-4 accent-[#2563EB]"
                 />
               </label>
