@@ -106,9 +106,24 @@ Shared client-side `useListWindow` hook (`src/lib/useListWindow.ts`) renders ~6 
 
 No new deps; no server.ts contract change; data painted from in-memory cache (instant, offline-capable).
 
+## Workstream 5 — Gym × Mess intertwined
+
+**gymRoutineParser** (`src/lib/gymRoutineParser.ts`): pure deterministic NL-blob parser (no AI, no new deps) — splits blob into terms, matches `CURATED_EXERCISES`, distributes across the week avoiding same muscle group on consecutive days (max 3/day), schedules at default 17:30–18:30. Unit-tested (12 tests).
+
+**GymMessView** (`src/components/GymMessView.tsx`):
+- Build weekly plan from routine blob (textarea + Build plan → `saveGymDay` upsert by weekday).
+- Supplement CRUD + scheduled reminders (`scheduleCadenceAlert`, weekly BYDAY, duplicate-guarded).
+- USDA FDC nutrition badge per meal (`GET /api/usda/foods?query=` server proxy, USDA_FDC_KEY server-side, retry + fallback, labeled "estimate" + FITNESS_DISCLAIMER, no medical claims).
+- Daily recommendation shows when (longest timetable free period for the weekday) + why (recovery + nearest mess window).
+- My Week subtab (Mon–Sun cards: gym focus/exercises, mess meals, due supplements; inline edit gym focus).
+
+**Store**: `Supplement` type, optional `supplements` field, `supplements` state + `saveSupplements` (`supplements.save` action, voice policy blocked, persist + undo).
+
+server.ts: one new GET route `/api/usda/foods?query=`. API contracts otherwise unchanged.
+
 ## GATES (run after EVERY commit)
 - `npx tsc --noEmit` — clean
-- `npm test` — 437 pass, 0 fail
+- `npm test` — 454 pass, 0 fail
 - `npm run build` — vite + esbuild + PWA generateW succeeded
 
 ## Commits (pushed to origin main up to 69c2ab0; Bugs E–L commits are LOCAL, not pushed)
@@ -122,6 +137,13 @@ LOCAL (not pushed):
 - 81ba0b9 fix(ux): window TasksView task and announcement lists (Workstream 4)
 - 901fc52 fix(ux): window email queue + compress rows to sender·subject·date (Workstream 4)
 - e37e863 fix(ux): window ClassroomFeedPanel per-course posts (Workstream 4)
+- 5dda369 feat(ux): add gymRoutineParser — NL blob → per-day gym plan (Workstream 5)
+- dae0da8 feat(ux): Gym Mess — build weekly plan from NL routine blob (Workstream 5)
+- 0b6ff18 feat(ux): store — supplements list + saveSupplements action (Workstream 5)
+- 55d94a7 feat(ux): supplement list + scheduled reminders in Gym Mess (Workstream 5)
+- eb7e4b9 feat(ux): mess nutrition estimates via USDA FDC (Workstream 5)
+- 67c80a3 fix(ux): daily gym recommendation shows when + why (Workstream 5)
+- 3d99082 feat(ux): My Week plan subtab, editable per day (Workstream 5)
 Previously committed on this branch (Bugs I, K, L): b0cdf05, d122c8f, d74e86a.
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).
