@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { useListWindow } from '../lib/useListWindow';
 import { Mail, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { useCadence } from '../services/store';
 import {
@@ -68,6 +69,15 @@ export const MailSyncPanel: React.FC = () => {
         return live;
     }
   }, [mailDocs, filter]);
+
+  const mailWindow = useListWindow(filtered, { initial: 6, step: 6 });
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Reset the window (and collapse any open row) when the filter changes.
+  useEffect(() => {
+    mailWindow.reset();
+    setExpandedId(null);
+  }, [filter]);
 
   const gmailCursor = syncStateDoc?.cursors?.['gmail'];
   const classroomCursor = syncStateDoc?.cursors?.['classroom'];
@@ -548,41 +558,38 @@ export const MailSyncPanel: React.FC = () => {
             ? 'No synced mail yet — tap "Sync now" after connecting Google.'
             : 'Nothing matches this filter.'}
         </div>
-      ) : (
+      ) : (<>
         <ul className="space-y-2">
-          {filtered.slice(0, 100).map((d) => {
+          {mailWindow.visible.map((d) => {
             const reason = whyNotShown(d);
             return (
-              <li key={d.id}>
-                <a
-                  href={buildGmailMessageUrl(d.id, user?.email ?? undefined)}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => void onOpen(d)}
-                  data-testid={`mail-doc-${d.id}`}
-                  className={`cadence-lift block rounded-2xl bg-white dark:bg-[#161922] border px-4 py-3 transition-colors ${
-                    d.openedAtUtc
-                      ? 'border-[#E4E7EF] dark:border-[#262B38] opacity-70'
-                      : 'border-[#E4E7EF] dark:border-[#262B38] hover:border-[#94A3B8]'
-                  }`}
+              <li key={d.id} data-testid={`mail-doc-${d.id}`}>
+                <div
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpandedId(expandedId === d.id ? null : d.id);
+                  }}
+                  className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-3 transition-colors hover:bg-[#F3F4F6] dark:hover:bg-[#161922]/50 cursor-pointer"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9] truncate">
-                        {!d.openedAtUtc && <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB] mr-1.5 align-middle" />}
-                        {d.subject}
-                      </p>
-                      <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate mt-0.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex flex-col gap-0.5">
+                      <div className="flex items-center gap-1">
+                        {!d.openedAtUtc && <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB]" />}
+                        <span
+                          className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9] truncate"
+                          title={d.subject}
+                        >
+                          {d.subject.length > 38 ? `${d.subject.slice(0, 38)}…` : d.subject}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate">
                         {d.from} · {new Date(d.receivedAtUtc).toLocaleDateString()}
                       </p>
-                      {d.snippet && (
-                        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate mt-1">{d.snippet}</p>
-                      )}
-                      {reason && (
-                        <p className="text-[11px] text-[#B45309] dark:text-[#FBBF24] mt-1">{reason}</p>
-                      )}
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span className="text-[10px] text-[#6B7280] dark:text-[#94A3B8]">
+                        {expandedId === d.id ? '▲' : '▸'}
+                      </span>
                       {d.aiActionable && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] dark:bg-[#052E16] dark:text-[#86EFAC]">
                           actionable
@@ -595,11 +602,47 @@ export const MailSyncPanel: React.FC = () => {
                       )}
                     </div>
                   </div>
-                </a>
+                  {expandedId === d.id && (
+                    <div className="mt-2 pt-2 border-t border-[#E4E7EF] dark:border-[#262B38]">
+                      {d.snippet && (
+                        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8]">{d.snippet}</p>
+                      )}
+                      {reason && (
+                        <p className="text-[11px] text-[#B45309] dark:text-[#FBBF24] mt-1">{reason}</p>
+                      )}
+                      <a
+                        href={buildGmailMessageUrl(d.id, user?.email ?? undefined)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-medium text-[var(--cadence-accent-text)] inline-flex items-center gap-1 hover:underline mt-1"
+                      >
+                        Open in Gmail
+                      </a>
+                    </div>
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
+        {mailWindow.hasMore ? (
+          <button
+            type="button"
+            onClick={() => mailWindow.showMore()}
+            className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+          >
+            Show more
+          </button>
+        ) : mailWindow.shown > 6 ? (
+          <button
+            type="button"
+            onClick={() => mailWindow.showLess()}
+            className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+          >
+            Show less
+          </button>
+        ) : null}
+        </>
       )}
     </section>
   );
