@@ -95,9 +95,20 @@ Removed/relocated: Planned Study Blocks → Tasks, Reminders → Life → Remind
 ## Bug F — Email queue dedupe (present, partial)
 `buildEmailReviewItemFromExtraction` now flags an item as `duplicateOf` an already-queued item when sender+subject+dateLocal match under a different Gmail messageId, and `pullGmailDigest` skips `duplicateOf` items. `dedupeEmailQueue` compacts the EXISTING queue on load: groups by (sender+subject+date) signature, keeps newest, marks rest `dismissed`. Stops NEW duplicates and cleans up existing ones (e.g. 124 in Email queue).
 
+## Workstream 4 — Global pagination (clutter fix)
+
+Shared client-side `useListWindow` hook (`src/lib/useListWindow.ts`) renders ~6 items per list with "Show more"/"Show less", resetting on tab or filter change. Pure `windowSlice` math unit-tested.
+
+- **TasksView** (`src/components/TasksView.tsx`): tasks and announcements lists windowed instead of render-all.
+- **MailSyncPanel** (`src/components/MailSyncPanel.tsx`): email-queue rows compressed to `sender · subject · date` (1 line), tap to expand full snippet + why-not-shown reason + "Open in Gmail"; window replaces hard `slice(0, 100)`.
+- **ClassroomFeedPanel** (`src/components/ClassroomFeedPanel.tsx`): per-course posts windowed via `CoursePosts` subcomponent, replacing hard `slice(0, 20)`.
+- Already bounded (unchanged): TodayView (`+N more` sentinel, unread mail capped ~5).
+
+No new deps; no server.ts contract change; data painted from in-memory cache (instant, offline-capable).
+
 ## GATES (run after EVERY commit)
 - `npx tsc --noEmit` — clean
-- `npm test` — 428 pass, 0 fail
+- `npm test` — 437 pass, 0 fail
 - `npm run build` — vite + esbuild + PWA generateW succeeded
 
 ## Commits (pushed to origin main up to 69c2ab0; Bugs E–L commits are LOCAL, not pushed)
@@ -106,6 +117,11 @@ LOCAL (not pushed):
 - 50c7e7e fix(sync): exclude previous-term Classroom classes when no term configured (Bug E)
 - d4e16df fix(ux): quarantine sample data + align Today pending count with TasksView (Bug G, Bug H)
 - 427977f fix(sync/ux): Bugs E-H — classroom tombstones, Tasks pending sync, email dedupe compaction (Bug E/G/H/F)
+- f31f7b7 fix(infra): bound rate-limit map + run bundled server in prod (infra, prior session)
+- 4f47137 feat(ux): add useListWindow hook for bounded lists (Workstream 4)
+- 81ba0b9 fix(ux): window TasksView task and announcement lists (Workstream 4)
+- 901fc52 fix(ux): window email queue + compress rows to sender·subject·date (Workstream 4)
+- e37e863 fix(ux): window ClassroomFeedPanel per-course posts (Workstream 4)
 Previously committed on this branch (Bugs I, K, L): b0cdf05, d122c8f, d74e86a.
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).
