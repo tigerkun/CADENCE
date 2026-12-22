@@ -730,7 +730,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 type="button"
                 data-testid={`life-subtab-${key}`}
                 onClick={() => setSubtab(key)}
-                className={`min-h-[40px] px-3 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[44px] px-3 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
                   subtab === key
                     ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                     : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -2439,7 +2439,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     <button
                       type="button"
                       onClick={() => resetProcessedEmails()}
-                      className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] font-medium text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)] dark:hover:text-[var(--cadence-ink)]"
+                      className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] font-medium text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)] dark:hover:text-[var(--cadence-ink)]"
                     >
                       Reset Processed IDs
                     </button>
@@ -2785,7 +2785,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     value={newBankSender}
                     onChange={(e) => setNewBankSender(e.target.value)}
                     placeholder="e.g. alerts@hdfcbank.net or @icicibank.com"
-                    className="flex-1 min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
+                    className="flex-1 min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                   />
                   <button
                     type="button"
@@ -2798,7 +2798,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       }
                       setNewBankSender('');
                     }}
-                    className="min-h-[40px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium"
+                    className="min-h-[44px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium"
                   >
                     Add
                   </button>
@@ -2818,7 +2818,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             bankSenderWhitelist: current.filter((x) => x !== sender),
                           });
                         }}
-                        className="text-[#B91C1C]"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center shrink-0 text-[#B91C1C]"
                       >
                         ×
                       </button>
@@ -2868,7 +2868,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       });
                       setNewCatBudgetAmt('');
                     }}
-                    className="min-h-[40px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium"
+                    className="min-h-[44px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium"
                   >
                     Save Limit
                   </button>
@@ -2890,7 +2890,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             delete next[cat];
                             void updateProfile({ categoryBudgets: next });
                           }}
-                          className="text-[#B91C1C]"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center shrink-0 text-[#B91C1C]"
                         >
                           ×
                         </button>
@@ -2909,7 +2909,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     onChange={(e) =>
                       void updateProfile({ messDietaryFilter: e.target.value as MessDietaryFilter })
                     }
-                    className="w-full min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
+                    className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
                   >
                     <option value="all">All dishes</option>
                     <option value="veg">Veg only</option>
@@ -2924,7 +2924,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     onChange={(e) =>
                       void saveMessSchedule({ ...messSchedule, cycleWeeks: Number(e.target.value) })
                     }
-                    className="w-full min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
+                    className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
                   >
                     <option value={1}>1 week</option>
                     <option value={2}>2 weeks</option>
@@ -2942,7 +2942,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         void saveMessSchedule({ ...messSchedule, cycleStartDate: e.target.value });
                       }
                     }}
-                    className="w-full min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 font-mono"
+                    className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 font-mono"
                   />
                 </div>
               </div>
@@ -2954,7 +2954,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     value={newSettingsFavDish}
                     onChange={(e) => setNewSettingsFavDish(e.target.value)}
                     placeholder="e.g. Paneer, Masala Dosa"
-                    className="flex-1 min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
+                    className="flex-1 min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                   />
                   <button
                     type="button"
@@ -2967,7 +2967,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       }
                       setNewSettingsFavDish('');
                     }}
-                    className="min-h-[40px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium"
+                    className="min-h-[44px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium"
                   >
                     Add
                   </button>
