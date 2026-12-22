@@ -425,7 +425,7 @@ export const MailSyncPanel: React.FC = () => {
                   type="button"
                   data-testid="coverage-excluded-classes"
                   onClick={() => setExcludedOpen((v) => !v)}
-                  className="underline decoration-dotted min-h-[44px] inline-flex items-center px-1"
+                  className="underline decoration-dotted min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-1"
                 >
                   {excludedCourses.length}
                 </button>
