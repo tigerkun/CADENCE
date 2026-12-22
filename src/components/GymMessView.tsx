@@ -37,7 +37,7 @@ import {
   selectBestExercisesForDay,
 } from '../lib/gymEngine';
 import { prepareFileForAiUpload } from '../lib/imageCompress';
-import { parseRoutineBlob } from '../lib/gymRoutineParser';
+import { parseRoutineBlob, parseRoutineBlobViaGrok } from '../lib/gymRoutineParser';
 import { searchFoods, type UsdaResult } from '../lib/usdaClient';
 import {
   dishMatchesDietaryFilter,
@@ -520,30 +520,45 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
     showToast('Applied suggested exercises & recovery-adjusted sets.');
   };
 
+  const savePlanDays = async (days: GymDay[]) => {
+    for (const day of days) {
+      const existing = gymDays.find((g) => g.dayOfWeek === day.dayOfWeek);
+      if (existing) await saveGymDay({ ...existing, ...day });
+      else await saveGymDay(day);
+    }
+  };
+
   const handleBuildPlanFromBlob = async () => {
     const trimmed = routineBlob.trim();
     if (!trimmed) { showToast('Enter a routine first.'); return; }
     setBuildingPlan(true);
     try {
-      const { days, unmatched } = parseRoutineBlob(trimmed, {
+      // Grok consultant (cached once/day per blob), falling back to the
+      // deterministic parser when Grok is unconfigured or returns nothing.
+      let { days, unmatched } = await parseRoutineBlobViaGrok(trimmed, {
         ownerId: profile.ownerId,
         weekStartDateLocal,
         availableEquipment,
         defaultRestSeconds: defaultRestSec,
       });
-      for (const day of days) {
-        // Upsert by (ownerId, dayOfWeek): replace existing slot for that weekday.
-        const existing = gymDays.find((g) => g.dayOfWeek === day.dayOfWeek);
-        if (existing) {
-          await saveGymDay({ ...existing, ...day });
-        } else {
-          await saveGymDay(day);
-        }
+      let usedGrok = days.length > 0;
+      if (!usedGrok) {
+        const fallback = parseRoutineBlob(trimmed, {
+          ownerId: profile.ownerId,
+          weekStartDateLocal,
+          availableEquipment,
+          defaultRestSeconds: defaultRestSec,
+        });
+        days = fallback.days;
+        unmatched = fallback.unmatched;
+        usedGrok = false;
       }
+      await savePlanDays(days);
+      const src = usedGrok ? ' (Grok consultant)' : '';
       const unmatchedMsg = unmatched.length
         ? ` (unrecognized: ${unmatched.join(', ')})`
         : '';
-      showToast(`Built plan: ${days.length} day(s) saved.${unmatchedMsg}`);
+      showToast(`Built plan: ${days.length} day(s) saved.${src}${unmatchedMsg}`);
       setRoutineBlob('');
     } catch {
       showToast('Failed to build plan from routine.');

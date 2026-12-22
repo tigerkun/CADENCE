@@ -37,6 +37,8 @@ import {
   type ShortcutHealthEntry,
 } from './src/lib/healthWebhook';
 import { ScreenTimeResponseSchema } from './src/lib/screenTime';
+import { grokChat, isGrokConfigured } from './src/lib/grokClient';
+import { groqChat, isGroqConfigured } from './src/lib/groqClient';
 import {
   EmailDigestBatchResponseSchema,
   MAX_EMAIL_BATCH_SIZE,
@@ -1834,6 +1836,104 @@ async function startServer() {
     } catch (err: unknown) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Split task failed' });
     }
+  });
+
+  // ---------------- AI Consultant proxy (provider routing stays server-side) ----------------
+  // Client bundles cannot hold provider keys, so all consultant/classify/extract
+  // text generation funnels through here. Routing mirrors src/lib/modelRouter:
+  // consultant -> Grok (XAI_API_KEY), classify -> Groq (GROQ_API_KEY),
+  // extract -> Gemini chain only; every path falls back to the Gemini chain.
+  const ConsultantRequestSchema = z.object({
+    task: z.enum(['consultant', 'classify', 'extract']).default('consultant'),
+    systemPrompt: z.string().min(1).max(4000),
+    userPrompt: z.string().min(1).max(8000),
+    cacheKey: z.string().max(200).optional(),
+    temperature: z.number().min(0).max(2).optional(),
+    maxTokens: z.number().int().min(16).max(4096).optional(),
+  });
+
+  app.post('/api/ai/consultant', requirePersonalAuth, async (req, res) => {
+    const parsed = ConsultantRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid consultant payload.' });
+      return;
+    }
+    const { task, systemPrompt, userPrompt, cacheKey, temperature, maxTokens } = parsed.data;
+    const fullCacheKey = aiResultCache.hashKey(
+      'consultant',
+      cacheKey ? { cacheKey, task } : { task, systemPrompt, userPrompt }
+    );
+    const cached = aiResultCache.get(fullCacheKey) as
+      | { text: string; provider: string; model: string; cached: boolean }
+      | null;
+    if (cached) {
+      res.json({ ...cached, cached: true });
+      return;
+    }
+    if (!(await consumeDailyAiQuota(req, res))) return;
+
+    const messages = [
+      { role: 'system' as const, content: systemPrompt },
+      { role: 'user' as const, content: userPrompt },
+    ];
+    let text = '';
+    let providerUsed = 'gemini';
+    let modelUsed = GEMINI_TEXT_MODEL;
+
+    try {
+      if (task === 'consultant' && isGrokConfigured()) {
+        const r = await grokChat({
+          model: 'grok-3',
+          messages,
+          temperature,
+          maxTokens,
+        });
+        text = r.content;
+        providerUsed = 'grok';
+        modelUsed = r.model;
+      } else if (task === 'classify' && isGroqConfigured()) {
+        const r = await groqChat({
+          model: 'gpt-oss-20b',
+          messages,
+          temperature,
+          maxTokens,
+        });
+        text = r.content;
+        providerUsed = 'groq';
+        modelUsed = r.model;
+      }
+    } catch {
+      // Provider error or bad key -> fall through to the Gemini chain.
+      text = '';
+    }
+
+    if (!text) {
+      try {
+        const response = await generateWithFallback({
+          contents: `${systemPrompt}\n\n${userPrompt}`,
+          config: {
+            temperature: temperature ?? 0.2,
+            ...(maxTokens ? { maxOutputTokens: maxTokens } : {}),
+          },
+        });
+        text = String(response.text ?? '');
+        providerUsed = 'gemini';
+      } catch (err) {
+        res.status(502).json({
+          error: err instanceof Error ? err.message : 'All AI providers failed.',
+        });
+        return;
+      }
+    }
+
+    const out = {
+      text: text.slice(0, 8000),
+      provider: providerUsed,
+      model: modelUsed,
+      cached: false,
+    };
+    aiResultCache.set(fullCacheKey, out);
+    res.json(out);
   });
 
   // ---------------- Curated-Only Gym Suggestions ----------------
