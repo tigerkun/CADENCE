@@ -49,6 +49,8 @@ import {
 } from '../lib/todayLightHelpers';
 import { getFeatureFlags, subscribeFeatureFlags } from '../lib/featureFlags';
 import { pickMotivation, pickWakeQuote } from '../lib/motivation';
+import { getTodayQuote } from '../lib/zenQuotes';
+import { getCurrentWeather, type CurrentWeather } from '../lib/openMeteo';
 import {
   FITNESS_DISCLAIMER,
   computeRecoverySummary,
@@ -367,6 +369,72 @@ export const TodayView: React.FC<TodayViewProps> = ({
     const daySeed = Math.floor(Date.parse(todayParts.dateLocal) / 86_400_000);
     return pickWakeQuote(daySeed);
   }, [todayParts.dateLocal]);
+  // Optional Zen Quotes enrichment for the wake banner — falls back to the
+  // built-in pool whenever the proxy is unavailable.
+  const [remoteWakeQuote, setRemoteWakeQuote] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void getTodayQuote().then((z) => {
+      if (!cancelled && z?.q) setRemoteWakeQuote(z.q);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [todayParts.dateLocal]);
+  const displayWakeQuote = remoteWakeQuote ?? wakeQuote;
+  // Open-Meteo weather — only when geolocation is already granted, or after an
+  // explicit tap on the "Weather" chip (never prompts on load).
+  const [weather, setWeather] = useState<CurrentWeather | null>(null);
+  const [weatherPerm, setWeatherPerm] = useState<'unknown' | 'granted' | 'prompt' | 'denied'>('unknown');
+  const [weatherBusy, setWeatherBusy] = useState(false);
+  const loadWeather = (lat: number, lon: number) => {
+    setWeatherBusy(true);
+    void getCurrentWeather(lat, lon)
+      .then((w) => {
+        if (w) setWeather(w);
+      })
+      .finally(() => setWeatherBusy(false));
+  };
+  const requestWeather = () => {
+    if (!navigator.geolocation) {
+      setWeatherPerm('denied');
+      return;
+    }
+    setWeatherBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setWeatherPerm('granted');
+        loadWeather(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => {
+        setWeatherPerm('denied');
+        setWeatherBusy(false);
+      },
+      { timeout: 8000, maximumAge: 10 * 60_000 },
+    );
+  };
+  useEffect(() => {
+    if (!navigator.permissions?.query) return;
+    let cancelled = false;
+    navigator.permissions
+      .query({ name: 'geolocation' as PermissionName })
+      .then((st) => {
+        if (cancelled) return;
+        setWeatherPerm(st.state === 'granted' ? 'granted' : st.state === 'denied' ? 'denied' : 'prompt');
+        if (st.state === 'granted' && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => loadWeather(pos.coords.latitude, pos.coords.longitude),
+            () => setWeatherPerm('denied'),
+            { timeout: 8000, maximumAge: 10 * 60_000 },
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [wakeDismissedDate, setWakeDismissedDate] = useState<string | null>(() => {
     try {
       return localStorage.getItem('cadence_wake_dismissed_v1');
@@ -702,7 +770,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <div className="cadence-wake-banner flex items-center gap-3 rounded-2xl border border-[var(--cadence-border)] bg-[var(--cadence-bg-soft)] px-4 py-3">
           <CadenceMascot size={44} className="cadence-mascot-wave shrink-0" />
           <p className="flex-1 text-sm font-medium text-[var(--cadence-ink)] min-w-0">
-            “{wakeQuote}”
+            “{displayWakeQuote}”
           </p>
           <button
             type="button"
@@ -726,6 +794,23 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <p className="text-sm text-[var(--cadence-ink-soft)]">{liveBanner.detail}</p>
               <p className="text-[11px] font-mono text-[var(--cadence-ink-soft)] uppercase tracking-wider">
                 {dateHeadline} · {profile.timeZone}
+                {weather && (
+                  <>
+                    {' '}
+                    · {weather.tempC}°C {weather.label}
+                    {weather.isDay ? '' : ' · night'}
+                  </>
+                )}
+                {weatherPerm === 'prompt' && !weather && (
+                  <button
+                    type="button"
+                    onClick={requestWeather}
+                    disabled={weatherBusy}
+                    className="ml-2 normal-case font-sans text-[var(--cadence-accent-text)] hover:underline disabled:opacity-50"
+                  >
+                    {weatherBusy ? 'Locating…' : '+ weather'}
+                  </button>
+                )}
               </p>
             </div>
           </div>

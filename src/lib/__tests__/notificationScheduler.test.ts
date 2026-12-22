@@ -62,11 +62,17 @@ describe('dedupe', () => {
     assert.strictEqual(next['class:2026-12-21'], todayLocal());
   });
   it('prunes entries older than 2 days', () => {
-    const oldMap = { 'class:2026-12-18': '2026-12-18', 'meal:2026-12-20': '2026-12-20' };
-    const next = recordDedupe('exam:2026-12-21', oldMap);
-    assert.strictEqual(next['class:2026-12-18'], undefined);
-    assert.strictEqual(next['meal:2026-12-20'], '2026-12-20');
-    assert.strictEqual(next['exam:2026-12-21'], todayLocal());
+    const d = (offset: number) => {
+      const t = new Date();
+      t.setDate(t.getDate() + offset);
+      const p = (n: number) => String(n).padStart(2, '0');
+      return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
+    };
+    const oldMap = { 'class:old': d(-4), 'meal:recent': d(-1) };
+    const next = recordDedupe('exam:new', oldMap);
+    assert.strictEqual(next['class:old'], undefined);
+    assert.strictEqual(next['meal:recent'], d(-1));
+    assert.strictEqual(next['exam:new'], todayLocal());
   });
 });
 

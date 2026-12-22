@@ -639,6 +639,37 @@ async function startServer() {
     res.json({ foods: [], source: 'fallback' as const });
   });
 
+  // Zen Quotes "quote of the day" proxy — zenquotes.io sends no CORS headers,
+  // so the browser can't call it directly. Server-cached 6h; never throws.
+  let quoteCache: { at: number; quote: { q: string; a: string } | null } = { at: 0, quote: null };
+  app.get('/api/quotes/today', async (_req, res) => {
+    const { allowed } = rateLimit(clientIp(_req), 30, 60_000);
+    if (!allowed) {
+      res.status(429).json({ quote: null });
+      return;
+    }
+    if (Date.now() - quoteCache.at < 6 * 3600_000) {
+      res.json({ quote: quoteCache.quote });
+      return;
+    }
+    try {
+      const upstream = await fetch('https://zenquotes.io/api/today', {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Cadence/1.0 (https://cadance-us.onrender.com)' },
+      });
+      if (!upstream.ok) throw new Error(`zenquotes ${upstream.status}`);
+      const data = (await upstream.json()) as Array<{ q?: string; a?: string }>;
+      const first = Array.isArray(data) ? data[0] : null;
+      quoteCache = {
+        at: Date.now(),
+        quote: first?.q && first?.a ? { q: first.q, a: first.a } : null,
+      };
+    } catch {
+      quoteCache = { at: Date.now(), quote: null };
+    }
+    res.json({ quote: quoteCache.quote });
+  });
+
   // F5 + S7-lite: Published-URL & Background Alerts readiness check (strictly non-secret)
   app.get('/api/deployment-check', async (_req, res) => {
     const { allowed: dcAllowed, remaining: dcRemaining } = rateLimit(clientIp(_req), 30, 60_000);
