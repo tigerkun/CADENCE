@@ -344,7 +344,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
               <button
                 type="button"
                 onClick={handlePreviewNudge}
-                className="min-h-[38px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
               >
                 Test Nudge
               </button>
@@ -386,7 +386,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                   role="tab"
                   aria-selected={active}
                   onClick={() => setCategoryFilter(cat)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-medium transition-colors ${
+                  className={`min-h-[44px] px-3 rounded-lg text-xs font-medium transition-colors ${
                     active
                       ? 'bg-[#111827] dark:bg-[#F1F5F9] text-white dark:text-[#0D0F14]'
                       : 'text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]'
@@ -525,7 +525,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                         void deleteHabit(habit.id);
                         showToast(`Removed "${habit.title}" habit.`);
                       }}
-                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40 transition-colors"
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40 transition-colors"
                       aria-label={`Delete ${habit.title} habit`}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -582,7 +582,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                 key={tpl.id}
                 type="button"
                 onClick={() => void handleRestoreStarter(tpl)}
-                className="min-h-[36px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
+                className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#111827] dark:text-[#F1F5F9] hover:bg-[#ECEFF5] dark:hover:bg-[#1E222E]"
               >
                 + {tpl.title}
               </button>

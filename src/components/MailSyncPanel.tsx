@@ -72,6 +72,7 @@ export const MailSyncPanel: React.FC = () => {
 
   const mailWindow = useListWindow(filtered, { initial: 6, step: 6 });
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [compactMail, setCompactMail] = useState(false);
 
   // Reset the window (and collapse any open row) when the filter changes.
   useEffect(() => {
@@ -187,7 +188,7 @@ export const MailSyncPanel: React.FC = () => {
                 type="button"
                 data-testid="reconnect-google-btn"
                 onClick={() => void signInWithGoogle()}
-                className="min-h-[40px] px-3.5 rounded-xl bg-[#B45309] text-white text-xs font-medium"
+                className="min-h-[44px] px-3.5 rounded-xl bg-[#B45309] text-white text-xs font-medium"
                 title="Google access token missing or expired — reconnect to resume sync"
               >
                 Reconnect Google
@@ -199,7 +200,7 @@ export const MailSyncPanel: React.FC = () => {
                   type="button"
                   data-testid="popup-signin-btn"
                   onClick={() => void signInWithGoogle()}
-                  className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+                  className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
                 >
                   Try popup sign-in
                 </button>
@@ -207,7 +208,7 @@ export const MailSyncPanel: React.FC = () => {
                   type="button"
                   data-testid="redirect-signin-btn"
                   onClick={() => void signInWithGoogleRedirect()}
-                  className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+                  className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
                 >
                   Try redirect sign-in
                 </button>
@@ -218,7 +219,7 @@ export const MailSyncPanel: React.FC = () => {
                 type="button"
                 data-testid="cancel-bounded-sync-btn"
                 onClick={cancelBoundedSync}
-                className="min-h-[40px] px-3.5 rounded-xl border border-[#FCA5A5] text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
+                className="min-h-[44px] px-3.5 rounded-xl border border-[#FCA5A5] text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5]"
               >
                 Cancel sync
               </button>
@@ -227,7 +228,7 @@ export const MailSyncPanel: React.FC = () => {
                 type="button"
                 data-testid="resume-bounded-sync-btn"
                 onClick={() => void syncNow()}
-                className="min-h-[40px] px-3.5 rounded-xl bg-[#111827] text-white dark:bg-white dark:text-[#111827] text-xs font-medium"
+                className="min-h-[44px] px-3.5 rounded-xl bg-[#111827] text-white dark:bg-white dark:text-[#111827] text-xs font-medium"
               >
                 Sync now
               </button>
@@ -237,7 +238,7 @@ export const MailSyncPanel: React.FC = () => {
                 data-testid="run-bounded-sync-btn"
                 disabled={fullSyncRunning}
                 onClick={() => void syncNow()}
-                className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Sync now
@@ -246,7 +247,7 @@ export const MailSyncPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => void runRetention()}
-              className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+              className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
               title={`Delete synced mail older than ${RETENTION_DAYS} days`}
             >
               Prune &gt;{RETENTION_DAYS}d
@@ -309,7 +310,7 @@ export const MailSyncPanel: React.FC = () => {
               data-testid="otp-scan-btn"
               disabled={otpScan.scanning || !user}
               onClick={() => void scanOtp()}
-              className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium disabled:opacity-50"
+              className="min-h-[44px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium disabled:opacity-50"
             >
               {otpScan.scanning ? 'Scanning…' : 'Check for OTP mail'}
             </button>
@@ -319,14 +320,14 @@ export const MailSyncPanel: React.FC = () => {
                 type="button"
                 data-testid="otp-delete-confirm"
                 onClick={() => void deleteOtp()}
-                className="min-h-[36px] px-3 rounded-lg bg-[#B91C1C] text-white text-xs font-medium inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-3 rounded-lg bg-[#B91C1C] text-white text-xs font-medium inline-flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Delete {otpScan.count} OTP docs
               </button>
               <button
                 type="button"
                 onClick={() => setOtpScan({ scanning: false, count: null, confirmed: false })}
-                className="min-h-[36px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs"
+                className="min-h-[44px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs"
               >
                 Cancel
               </button>
@@ -341,7 +342,7 @@ export const MailSyncPanel: React.FC = () => {
                   type="button"
                   data-testid="otp-delete-armed"
                   onClick={() => setOtpScan({ ...otpScan, confirmed: true })}
-                  className="min-h-[36px] px-3 rounded-lg border border-[#FCA5A5] text-[#B91C1C] dark:text-[#FCA5A5] text-xs font-medium"
+                  className="min-h-[44px] px-3 rounded-lg border border-[#FCA5A5] text-[#B91C1C] dark:text-[#FCA5A5] text-xs font-medium"
                 >
                   Delete…
                 </button>
@@ -518,7 +519,7 @@ export const MailSyncPanel: React.FC = () => {
                 type="button"
                 data-testid="coverage-reconnect-btn"
                 onClick={() => void signInWithGoogle()}
-                className="min-h-[32px] px-3 rounded-lg bg-[#B45309] text-white text-[11px] font-medium"
+                className="min-h-[44px] px-3 rounded-lg bg-[#B45309] text-white text-[11px] font-medium"
               >
                 Reconnect Google
               </button>
@@ -528,7 +529,7 @@ export const MailSyncPanel: React.FC = () => {
                     type="button"
                     data-testid="coverage-popup-signin-btn"
                     onClick={() => void signInWithGoogle()}
-                    className="min-h-[32px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
+                    className="min-h-[44px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
                   >
                     Try popup sign-in
                   </button>
@@ -536,7 +537,7 @@ export const MailSyncPanel: React.FC = () => {
                     type="button"
                     data-testid="coverage-redirect-signin-btn"
                     onClick={() => void signInWithGoogleRedirect()}
-                    className="min-h-[32px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
+                    className="min-h-[44px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-[11px] font-medium"
                   >
                     Try redirect sign-in
                   </button>
@@ -559,6 +560,19 @@ export const MailSyncPanel: React.FC = () => {
             : 'Nothing matches this filter.'}
         </div>
       ) : (<>
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9CA3AF] dark:text-[#64748B]">
+            {mailWindow.visible.length} synced
+          </span>
+          <button
+            type="button"
+            onClick={() => setCompactMail((c) => !c)}
+            className="min-h-[44px] px-3 rounded-lg border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium"
+            aria-label={compactMail ? 'Show email cards' : 'Show compact email list'}
+          >
+            {compactMail ? 'Cards' : 'Compact'}
+          </button>
+        </div>
         <ul className="space-y-2">
           {mailWindow.visible.map((d) => {
             const reason = whyNotShown(d);
@@ -572,20 +586,37 @@ export const MailSyncPanel: React.FC = () => {
                   className="rounded-2xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] p-3 transition-colors hover:bg-[#F3F4F6] dark:hover:bg-[#161922]/50 cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex flex-col gap-0.5">
-                      <div className="flex items-center gap-1">
-                        {!d.openedAtUtc && <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB]" />}
-                        <span
-                          className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9] truncate"
-                          title={d.subject}
-                        >
-                          {d.subject.length > 38 ? `${d.subject.slice(0, 38)}…` : d.subject}
-                        </span>
+                    {compactMail ? (
+                      <div className="min-w-0 flex flex-col gap-1">
+                        <div className="flex items-center gap-1 text-xs">
+                          {!d.openedAtUtc && <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB]" />}
+                          <span
+                            className="font-medium text-[#111827] dark:text-[#F1F5F9] truncate"
+                            title={d.subject}
+                          >
+                            {d.subject.length > 38 ? `${d.subject.slice(0, 38)}…` : d.subject}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                          {d.from} · {new Date(d.receivedAtUtc).toLocaleDateString()}
+                        </p>
                       </div>
-                      <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate">
-                        {d.from} · {new Date(d.receivedAtUtc).toLocaleDateString()}
-                      </p>
-                    </div>
+                    ) : (
+                      <div className="min-w-0 flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1">
+                          {!d.openedAtUtc && <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB]" />}
+                          <span
+                            className="text-sm font-medium text-[#111827] dark:text-[#F1F5F9] truncate"
+                            title={d.subject}
+                          >
+                            {d.subject.length > 38 ? `${d.subject.slice(0, 38)}…` : d.subject}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#6B7280] dark:text-[#94A3B8] truncate">
+                          {d.from} · {new Date(d.receivedAtUtc).toLocaleDateString()}
+                        </p>
+                      </div>
+                    )}
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <span className="text-[10px] text-[#6B7280] dark:text-[#94A3B8]">
                         {expandedId === d.id ? '▲' : '▸'}
@@ -629,7 +660,7 @@ export const MailSyncPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => mailWindow.showMore()}
-            className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+            className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
           >
             Show more
           </button>
@@ -637,7 +668,7 @@ export const MailSyncPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => mailWindow.showLess()}
-            className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+            className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
           >
             Show less
           </button>

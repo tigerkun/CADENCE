@@ -814,7 +814,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                       setEvents((prev) => prev.map((e) => ({ ...e, confirmed: true })));
                       setOverrides((prev) => prev.map((o) => ({ ...o, confirmed: true })));
                     }}
-                    className="min-h-[36px] px-3 rounded-lg bg-[#B45309] text-white font-medium shrink-0"
+                    className="min-h-[44px] px-3 rounded-lg bg-[#B45309] text-white font-medium shrink-0"
                   >
                     Confirm All Reviewed
                   </button>
@@ -1028,7 +1028,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                                 <button
                                   type="button"
                                   onClick={() => updateRow({ confirmed: true })}
-                                  className="min-h-[36px] px-2.5 rounded-lg bg-[#B45309] text-white text-xs font-medium inline-flex items-center gap-1"
+                                  className="min-h-[44px] px-2.5 rounded-lg bg-[#B45309] text-white text-xs font-medium inline-flex items-center gap-1"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                   <span>Confirm</span>
@@ -1037,7 +1037,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                               <button
                                 type="button"
                                 onClick={() => setEvents((prev) => prev.filter((_, i) => i !== idx))}
-                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]"
+                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A]"
                                 aria-label="Remove event row"
                               >
                                 <Trash2 className="w-4 h-4" />

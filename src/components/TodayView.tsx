@@ -814,7 +814,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   type="button"
                   data-testid="today-excluded-classes-pill"
                   onClick={() => onNavigateTab('tasks')}
-                  className="text-xs font-medium text-[var(--cadence-accent-text)] hover:underline"
+                  className="inline-flex items-center min-h-[44px] text-xs font-medium text-[var(--cadence-accent-text)] hover:underline"
                 >
                   {excludedClassesCount} {excludedClassesCount === 1 ? 'class' : 'classes'} excluded
                 </button>
@@ -856,7 +856,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     type="button"
                     disabled={isSigningIn}
                     onClick={() => void signInWithGoogleRedirect()}
-                    className="ml-2 font-medium text-[#B45309] dark:text-[#FBBF24] hover:underline"
+                    className="inline-flex items-center min-h-[44px] ml-2 font-medium text-[#B45309] dark:text-[#FBBF24] hover:underline"
                     data-testid="today-redirect-signin-link"
                   >
                     Try redirect sign-in
@@ -1369,7 +1369,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigateTab('life', 'mail')}
-                  className="text-xs font-medium text-[var(--cadence-accent-text)] hover:underline"
+                  className="inline-flex items-center min-h-[44px] text-xs font-medium text-[var(--cadence-accent-text)] hover:underline"
                 >
                   Open Mail
                 </button>

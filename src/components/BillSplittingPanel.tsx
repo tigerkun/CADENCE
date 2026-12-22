@@ -430,7 +430,7 @@ export default function BillSplittingPanel() {
                 key={p.id}
                 className="flex items-center justify-between gap-2 rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] px-3 py-2 text-xs"
               >
-                <label className="flex items-center gap-2.5 min-h-[36px] flex-1 cursor-pointer min-w-0">
+                <label className="flex items-center gap-2.5 min-h-[44px] flex-1 cursor-pointer min-w-0">
                   <input
                     type="checkbox"
                     checked={checked}

@@ -1104,7 +1104,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-accent-text)] inline-flex items-center gap-1"
+                          className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-accent-text)] inline-flex items-center gap-1"
                         >
                           <MapPin className="w-3.5 h-3.5" />
                           <span>Open in Maps</span>
@@ -1124,7 +1124,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                               popupMinutesBefore: 60,
                             })
                           }
-                          className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)]"
+                          className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)]"
                         >
                           {ex.calendarEventId ? 'Update Alert' : 'Add Cal Alert'}
                         </button>
@@ -1132,7 +1132,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void deleteAcademicEvent(ex.id)}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                         aria-label="Delete exam"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1280,7 +1280,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           <button
                             type="button"
                             onClick={() => void deleteDayOrderOverride(ov.dateLocal)}
-                            className="min-h-[36px] px-2 text-[#B91C1C] dark:text-[#F87171] hover:underline shrink-0"
+                            className="min-h-[44px] px-2 text-[#B91C1C] dark:text-[#F87171] hover:underline shrink-0"
                           >
                             Remove
                           </button>
@@ -1363,7 +1363,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                                       confidence: 'high',
                                     })
                                   }
-                                  className="min-h-[36px] px-2.5 rounded-lg border border-[#B45309]/40 text-[#B45309] dark:text-[#FBBF24] font-semibold inline-flex items-center gap-1"
+                                  className="min-h-[44px] px-2.5 rounded-lg border border-[#B45309]/40 text-[#B45309] dark:text-[#FBBF24] font-semibold inline-flex items-center gap-1"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                   <span>Confirm</span>
@@ -1372,7 +1372,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void deleteAcademicEvent(ev.id)}
-                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                                 aria-label={`Delete ${ev.title}`}
                               >
                                 <Trash2 className="w-4 h-4" />

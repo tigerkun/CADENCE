@@ -367,7 +367,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowHiddenLayers((v) => !v)}
-                  className="min-h-[36px] px-2.5 rounded-lg text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] inline-flex items-center gap-1.5 font-medium"
+                  className="min-h-[44px] px-2.5 rounded-lg text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] inline-flex items-center gap-1.5 font-medium"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{showHiddenLayers ? 'Respect layer filters' : 'Show all layers'}</span>
@@ -450,7 +450,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                           onClick={() =>
                             void saveAcademicEvent({ ...ev, confidence: 'high', confirmed: true })
                           }
-                          className="min-h-[36px] px-2.5 rounded-lg bg-[#15803D] text-white text-xs font-medium"
+                          className="min-h-[44px] px-2.5 rounded-lg bg-[#15803D] text-white text-xs font-medium"
                         >
                           Confirm
                         </button>
@@ -458,7 +458,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                       <button
                         type="button"
                         onClick={() => void deleteAcademicEvent(ev.id)}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/50 dark:hover:bg-[#450A0A]/40"
                         aria-label={`Delete ${ev.title}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -544,7 +544,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                                   active ? null : st
                                 )
                               }
-                              className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
+                              className={`min-h-[44px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
                                 active
                                   ? st === 'attended'
                                     ? 'bg-[#15803D] border-[#15803D] text-white'
@@ -587,7 +587,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                             updatedAtUtc: new Date().toISOString(),
                           });
                         }}
-                        className="min-h-[36px] min-w-[36px] -m-1.5 inline-flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0"
+                        className="min-h-[44px] min-w-[44px] -m-1.5 inline-flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0"
                         aria-label={task.completed ? `Mark ${task.title} incomplete` : `Complete ${task.title}`}
                       >
                         {task.completed ? (
@@ -729,7 +729,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                         href={ev.htmlLink}
                         target="_blank"
                         rel="noreferrer"
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B]"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B]"
                         aria-label={`Open ${ev.summary} in Google Calendar`}
                       >
                         <ExternalLink className="w-4 h-4" />
@@ -788,14 +788,14 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                       <button
                         type="button"
                         onClick={() => void completePersonalReminder(rem.id, dateLocal)}
-                        className="min-h-[34px] px-2.5 rounded-lg bg-[#15803D] text-white font-medium"
+                        className="min-h-[44px] px-2.5 rounded-lg bg-[#15803D] text-white font-medium"
                       >
                         Done
                       </button>
                       <button
                         type="button"
                         onClick={() => void snoozePersonalReminder(rem.id, 1, dateLocal)}
-                        className="min-h-[34px] px-2 rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
+                        className="min-h-[44px] px-2 rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
                       >
                         +1d
                       </button>

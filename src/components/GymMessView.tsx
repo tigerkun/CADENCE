@@ -1536,7 +1536,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   key={p.id}
                   type="button"
                   onClick={() => void handleApplySplitPreset(p.id)}
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-medium border transition-colors ${
+                  className={`min-h-[44px] px-3 rounded-xl text-xs font-medium border transition-colors ${
                     profile.gymSplitPreset === p.id
                       ? 'bg-[var(--cadence-bg-soft)] dark:bg-[#172554] border-[var(--cadence-accent)] text-[var(--cadence-accent-text)] dark:text-[var(--cadence-accent-text)]'
                       : 'border-[var(--cadence-border)] dark:border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)] dark:hover:bg-[var(--cadence-bg-soft)]'
@@ -1677,7 +1677,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => triggerRestTimer(Number(customRestInput) || defaultRestSec, 'Custom Rest')}
-                    className="min-h-[36px] px-3 rounded-lg cadence-accent-bg text-white font-medium"
+                    className="min-h-[44px] px-3 rounded-lg cadence-accent-bg text-white font-medium"
                   >
                     Start
                   </button>
@@ -1973,7 +1973,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   value={favoriteDishInput}
                   onChange={(e) => setFavoriteDishInput(e.target.value)}
                   placeholder="e.g. Paneer, Dosa, Biryani"
-                  className="min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 text-xs md-compact"
+                  className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 text-xs md-compact"
                 />
                 <button
                   type="button"
@@ -1985,7 +1985,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     }
                     setFavoriteDishInput('');
                   }}
-                  className="min-h-[36px] px-3 rounded-lg cadence-accent-bg text-white font-medium"
+                  className="min-h-[44px] px-3 rounded-lg cadence-accent-bg text-white font-medium"
                 >
                   Add Favorite
                 </button>

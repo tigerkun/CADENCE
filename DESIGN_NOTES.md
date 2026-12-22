@@ -199,6 +199,33 @@ unchanged and remains the only closed-app path on iOS. iOS honest
 constraint documented. server.ts, firestore.rules, voice executor, auth
 internals untouched. No new deps.
 
+## Workstream 9 — Mobile density & tap-target sweep
+
+All code-only, no browser verification needed (live-browser items deferred
+to DEFERRED_WEB_VERIFICATION.md).
+
+**44px min tap targets** (padding/min-h over layout changes; no horizontal
+scroll regression by review):
+- TodayView: timeline sign-in / "Open Mail" text buttons → min-h-[44px].
+- DailyHabitsPanel: Test Nudge, category tabs, habit delete, quick-add chips → 44px.
+- DayDetailSheet: attendance present/missed/cancelled toggles, task complete,
+  open-in-calendar, reminder Done/+1d, show hidden layers → 44px.
+- GymMessView: gym split preset chips, favorite-dish input + Add → 44px.
+- TasksView: announcement Show more/Show less → 44px.
+- ClassroomFeedPanel: course groups already default-collapsed (`useState(false)`);
+  Show more/Show less → 44px.
+- VoiceCaptureSheet, GlobalSearchModal, TimetableView, BillSplittingPanel,
+  AcademicCalendarImportModal: sub-44px buttons/inputs → 44px.
+
+**Email compact mode** (MailSyncPanel): `compactMail` toggle; compact rows render
+`sender · subject · date` on one line with tap to expand, alongside existing
+cards. Sync buttons → 44px.
+
+**Settings collapsible sections** (LifeView): right column grouped into
+collapsible `<details>` sections — Account (Google Account & App Install),
+Data & Sync (Backup & Privacy), Danger (Delete All My Data); left column keeps
+existing collapsibles (Gym/Mess/Money, Planner/sync/feature controls).
+
 ## GATES (run after EVERY commit)
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).

@@ -235,7 +235,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                       <button
                         type="button"
                         onClick={() => void updateUiPrefs({ recentSearches: [] })}
-                        className="min-h-[36px] px-2 text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]"
+                        className="min-h-[44px] px-2 text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8]"
                       >
                         Clear
                       </button>

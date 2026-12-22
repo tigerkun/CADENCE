@@ -88,7 +88,7 @@ function CoursePosts({ name, posts }: { name: string; posts: ClassroomPostDoc[] 
         <button
           type="button"
           onClick={() => postsWindow.showMore()}
-          className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+          className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
         >
           Show more
         </button>
@@ -96,7 +96,7 @@ function CoursePosts({ name, posts }: { name: string; posts: ClassroomPostDoc[] 
         <button
           type="button"
           onClick={() => postsWindow.showLess()}
-          className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
+          className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)] w-full"
         >
           Show less
         </button>

@@ -3337,10 +3337,16 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
 
           {/* Right Column: Account, PWA, JSON Backup, Privacy & Delete All (S5, S7) */}
           <div className="lg:col-span-5 space-y-4">
-            <section className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
-                Google Account &amp; App Install
-              </h2>
+            <details className="group rounded-2xl border-[var(--cadence-border)] bg-white/60 dark:bg-[var(--cadence-bg-soft)]/60 overflow-hidden">
+              <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-2 text-sm font-semibold text-[var(--cadence-ink-soft)] dark:text-[var(--cadence-ink-soft)] select-none">
+                <span>Account</span>
+                <ChevronDown className="w-4 h-4 text-[var(--cadence-ink-soft)] transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="px-4 pb-4 space-y-4">
+                <section className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-3">
+                  <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
+                    Google Account &amp; App Install
+                  </h2>
               {user ? (
                 <div className="space-y-2.5 text-xs">
                   <div className="text-[var(--cadence-ink)] font-medium">
@@ -3495,6 +3501,8 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 </button>
               </div>
             </section>
+                </div>
+              </details>
 
             <Suspense
               fallback={
@@ -3528,10 +3536,16 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
               </Suspense>
             )}
 
-            <section className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
-                Backup &amp; Privacy (Schema v{SCHEMA_VERSION})
-              </h2>
+            <details className="group rounded-2xl border-[var(--cadence-border)] bg-white/60 dark:bg-[var(--cadence-bg-soft)]/60 overflow-hidden">
+              <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-2 text-sm font-semibold text-[var(--cadence-ink-soft)] dark:text-[var(--cadence-ink-soft)] select-none">
+                <span>Data &amp; Sync</span>
+                <ChevronDown className="w-4 h-4 text-[var(--cadence-ink-soft)] transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="px-4 pb-4 space-y-4">
+                <section className="rounded-2xl cadence-panel overflow-hidden p-5 space-y-3">
+                  <h2 className="text-sm font-semibold text-[var(--cadence-ink)]">
+                    Backup &amp; Privacy (Schema v{SCHEMA_VERSION})
+                  </h2>
               <p className="text-xs text-[var(--cadence-ink-soft)]">
                 Voice recordings, photos, and single emails sent for AI extraction are processed via Gemini API on the server and never stored as raw blobs or email bodies.
               </p>
@@ -3566,13 +3580,21 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 </button>
               </div>
             </section>
+                </div>
+              </details>
 
             {/* Danger Zone: Delete All My Data (S7, B3) */}
-            <section className="rounded-2xl bg-white dark:bg-[var(--cadence-bg-soft)] border border-[#B91C1C]/30 p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-[#B91C1C] dark:text-[#F87171] flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4" />
-                <span>Delete All My Data</span>
-              </h2>
+            <details className="group rounded-2xl border-[var(--cadence-border)] bg-white/60 dark:bg-[var(--cadence-bg-soft)]/60 overflow-hidden">
+              <summary className="cursor-pointer list-none px-5 py-3.5 flex items-center justify-between gap-2 text-sm font-semibold text-[var(--cadence-ink-soft)] dark:text-[var(--cadence-ink-soft)] select-none">
+                <span>Danger</span>
+                <ChevronDown className="w-4 h-4 text-[var(--cadence-ink-soft)] transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="px-4 pb-4 space-y-4">
+                <section className="rounded-2xl bg-white dark:bg-[var(--cadence-bg-soft)] border border-[#B91C1C]/30 p-5 space-y-3">
+                  <h2 className="text-sm font-semibold text-[#B91C1C] dark:text-[#F87171] flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4" />
+                    <span>Delete All My Data</span>
+                  </h2>
               <p className="text-xs text-[var(--cadence-ink-soft)]">
                 Permanently deletes local storage, offline voice queue, Firestore documents, server-side push subscriptions and reminder plan, revokes Google OAuth access, and optionally deletes your dedicated &ldquo;Cadence&rdquo; Google Calendar. Note: any Google Drive backup files (<span className="font-mono">cadence-backup-*.json</span>) remain in your Google Drive and must be deleted manually in Drive if you want them removed.
               </p>
@@ -3637,6 +3659,8 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 </div>
               )}
             </section>
+                </div>
+              </details>
           </div>
         </div>
       )}
