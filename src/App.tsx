@@ -142,7 +142,6 @@ export default function App() {
   const [celebrateUntil, setCelebrateUntil] = useState<number | null>(null);
   const [thinking, setThinking] = useState(false);
   const prevTaskCompletedRef = useRef<Map<string, boolean>>(new Map());
-  const orbContainerRef = useRef<HTMLDivElement>(null);
   const parallaxFrameRef = useRef<number>(0);
 
   useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
@@ -192,8 +191,11 @@ export default function App() {
     setTOD();
   }, []);
 
-  // Gentle scroll parallax on the orb container (single transform layer, composes with
-  // orb drift animations). Skipped under prefers-reduced-motion.
+  // Gentle scroll parallax on the ambient orbs. Uses the CSS `translate`
+  // property (independent of the drift `transform` animation) so it composes
+  // cleanly — and avoids putting transform/will-change on a wrapper, which
+  // would create a containing block for the position:fixed orbs and cause
+  // horizontal overflow. Skipped under prefers-reduced-motion.
   useEffect(() => {
     if (typeof matchMedia === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
@@ -204,9 +206,7 @@ export default function App() {
       ticking = true;
       parallaxFrameRef.current = window.requestAnimationFrame(() => {
         const y = window.scrollY || 0;
-        if (orbContainerRef.current) {
-          orbContainerRef.current.style.transform = `translate3d(0, ${y * 0.03}px, 0)`;
-        }
+        document.documentElement.style.setProperty('--cadence-orb-y', `${y * 0.03}px`);
         ticking = false;
       });
     };
@@ -214,6 +214,7 @@ export default function App() {
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.cancelAnimationFrame(parallaxFrameRef.current);
+      document.documentElement.style.removeProperty('--cadence-orb-y');
     };
   }, []);
 
@@ -564,11 +565,9 @@ export default function App() {
   return (
     <div className="min-h-dvh-shell cadence-app-bg text-[#111827] dark:text-[#F1F5F9] flex flex-col md:flex-row">
       {/* Ambient drifting color orbs — pure CSS, disabled under reduced-motion */}
-      <div className="cadence-orb-parallax" ref={orbContainerRef}>
-        <div className="cadence-ambient-orb cadence-ambient-orb-a" aria-hidden="true" />
-        <div className="cadence-ambient-orb cadence-ambient-orb-b" aria-hidden="true" />
-        <div className="cadence-ambient-orb cadence-ambient-orb-c" aria-hidden="true" />
-      </div>
+      <div className="cadence-ambient-orb cadence-ambient-orb-a" aria-hidden="true" />
+      <div className="cadence-ambient-orb cadence-ambient-orb-b" aria-hidden="true" />
+      <div className="cadence-ambient-orb cadence-ambient-orb-c" aria-hidden="true" />
 
       {/* Cold-open splash — Cady pops in waving, then fades to reveal the app */}
       {splashMounted && (

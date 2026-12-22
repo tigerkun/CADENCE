@@ -437,12 +437,17 @@
 .dark [data-cadence-tod='night'] .cadence-ambient-orb-b { background: radial-gradient(circle, rgba(60, 55, 80, 0.13), transparent 65%); }
 .dark [data-cadence-tod='night'] .cadence-ambient-orb-c { background: radial-gradient(circle, rgba(40, 40, 70, 0.11), transparent 65%); }
 
-.cadence-orb-parallax {
-  will-change: transform;
+/* Scroll parallax offset — applied via the `translate` property so it composes
+   with the drift `transform` animations and never creates a containing block
+   for the position:fixed orbs (which would cause horizontal overflow). */
+.cadence-ambient-orb {
+  translate: 0 var(--cadence-orb-y, 0px);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cadence-orb-parallax { transform: none !important; will-change: auto; }
+/* Guard: decorative fixed orbs extend past the viewport edges; never let them
+   create a horizontal scrollbar. */
+html {
+  overflow-x: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {
