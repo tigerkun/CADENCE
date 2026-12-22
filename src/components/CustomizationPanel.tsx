@@ -314,7 +314,7 @@ export default function CustomizationPanel() {
                     disabled={idx === 0}
                     onClick={() => moveTodayCard(cardId, -1)}
                     aria-label={`Move ${TODAY_CARD_LABELS[cardId]} up`}
-                    className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
                   </button>
@@ -323,7 +323,7 @@ export default function CustomizationPanel() {
                     disabled={idx === uiPrefs.todayCardOrder.length - 1}
                     onClick={() => moveTodayCard(cardId, 1)}
                     aria-label={`Move ${TODAY_CARD_LABELS[cardId]} down`}
-                    className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
                   </button>
@@ -332,7 +332,7 @@ export default function CustomizationPanel() {
                     data-testid={`toggle-today-card-${cardId}`}
                     onClick={() => toggleHideTodayCard(cardId)}
                     aria-label={hidden ? `Show ${TODAY_CARD_LABELS[cardId]}` : `Hide ${TODAY_CARD_LABELS[cardId]}`}
-                    className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
                   >
                     {hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>

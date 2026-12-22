@@ -332,7 +332,7 @@ export default function WhiteboardPhotosPanel() {
                   data-testid="whiteboard-delete-btn"
                   onClick={() => void deleteWhiteboardNote(note.id)}
                   aria-label={`Delete whiteboard note ${note.title}`}
-                  className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

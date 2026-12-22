@@ -1141,7 +1141,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         <button
                           type="button"
                           onClick={() => void deletePayment(p.id)}
-                          className="p-1 text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                           aria-label="Delete payment"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1930,7 +1930,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                               href={buildGmailMessageUrl(item.messageId, user?.email)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[11px] font-medium text-[var(--cadence-accent-text)] hover:underline inline-flex items-center gap-1 shrink-0"
+                              className="min-h-[44px] text-[11px] font-medium text-[var(--cadence-accent-text)] hover:underline inline-flex items-center gap-1 shrink-0"
                             >
                               <span>Open in Gmail</span>
                               <ExternalLink className="w-3 h-3" />
@@ -2181,7 +2181,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                               href={buildGmailMessageUrl(em.id, user?.email)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[11px] text-[var(--cadence-accent-text)] hover:underline"
+                              className="min-h-[44px] inline-flex items-center text-[11px] text-[var(--cadence-accent-text)] hover:underline"
                             >
                               Open in Gmail
                             </a>

@@ -503,7 +503,7 @@ export default function LectureRecapPanel() {
                   data-testid="lecture-delete-btn"
                   onClick={() => void deleteLectureRecap(rec.id)}
                   aria-label={`Delete lecture recap ${rec.title}`}
-                  className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

@@ -664,14 +664,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={onOpenSetupWizard}
-              className="font-medium text-[var(--cadence-accent-text)] hover:underline"
+              className="min-h-[44px] font-medium text-[var(--cadence-accent-text)] hover:underline inline-flex items-center"
             >
               Run Setup Wizard
             </button>
             <button
               type="button"
               onClick={() => void clearSampleData()}
-              className="font-medium text-[#B91C1C] dark:text-[#F87171] hover:underline"
+              className="min-h-[44px] font-medium text-[#B91C1C] dark:text-[#F87171] hover:underline inline-flex items-center"
             >
               Clear Sample Data
             </button>
@@ -708,7 +708,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             type="button"
             onClick={dismissWakeBanner}
             aria-label="Dismiss quote"
-            className="min-h-[44px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-accent-bg)]/40"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-accent-bg)]/40"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1008,7 +1008,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('timetable')}
-              className="text-xs font-medium text-[var(--cadence-accent-text)] hover:underline inline-flex items-center gap-1"
+              className="min-h-[44px] text-xs font-medium text-[var(--cadence-accent-text)] hover:underline inline-flex items-center gap-1"
             >
               <span>Full Timetable</span>
               <ArrowRight className="w-3.5 h-3.5" />

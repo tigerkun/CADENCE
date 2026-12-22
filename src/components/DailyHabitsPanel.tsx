@@ -355,7 +355,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
               aria-checked={nudgeEnabled}
               aria-label="Toggle 8:00 PM daily habit nudge for Homework and Gym"
               onClick={() => void handleToggleEveningNudge()}
-              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
                 nudgeEnabled
                   ? 'bg-[#2563EB] dark:bg-[#3B82F6]'
                   : 'bg-[#D1D5DB] dark:bg-[#334155]'
@@ -497,7 +497,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                             onClick={() => void toggleHabitCompletion(habit.id, day.dateLocal)}
                             aria-pressed={checked}
                             title={`${day.dayShort} (${day.dateLocal})`}
-                            className={`w-8 min-h-[44px] rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
+                            className={`relative w-8 min-h-[44px] rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors before:absolute before:-inset-x-1.5 before:inset-y-0 before:content-[''] ${
                               checked
                                 ? 'bg-[#15803D] border-[#15803D] text-white dark:bg-[#059669] dark:border-[#059669]'
                                 : day.isToday

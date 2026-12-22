@@ -961,7 +961,7 @@ export default function App() {
           <button
             type="button"
             onClick={dismissToast}
-            className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded-md opacity-70 hover:opacity-100 shrink-0"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md opacity-70 hover:opacity-100 shrink-0"
             aria-label="Dismiss notification"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />

@@ -285,7 +285,7 @@ export const MailSyncPanel: React.FC = () => {
               type="button"
               data-testid={`mail-filter-${f}`}
               onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize ${
+              className={`min-h-[44px] px-3 rounded-lg text-xs font-medium capitalize inline-flex items-center ${
                 filter === f
                   ? 'bg-[#111827] text-white dark:bg-white dark:text-[#111827]'
                   : 'bg-[#F3F4F6] dark:bg-[#1F2430] text-[#6B7280] dark:text-[#94A3B8]'
@@ -645,7 +645,7 @@ export const MailSyncPanel: React.FC = () => {
                         href={buildGmailMessageUrl(d.id, user?.email ?? undefined)}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[11px] font-medium text-[var(--cadence-accent-text)] inline-flex items-center gap-1 hover:underline mt-1"
+                        className="min-h-[44px] inline-flex items-center text-[11px] font-medium text-[var(--cadence-accent-text)] hover:underline mt-1"
                       >
                         Open in Gmail
                       </a>

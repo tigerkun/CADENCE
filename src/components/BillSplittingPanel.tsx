@@ -514,7 +514,7 @@ export default function BillSplittingPanel() {
                   type="button"
                   onClick={() => void deleteSplitExpense(exp.id)}
                   aria-label={`Delete split expense ${exp.title}`}
-                  className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-white dark:hover:bg-[#161922] shrink-0"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-white dark:hover:bg-[#161922] shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
