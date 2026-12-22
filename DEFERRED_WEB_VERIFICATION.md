@@ -6,9 +6,9 @@ verification → write it here and move on"). Owner to verify when a browser /
 network is available.
 
 ## W8 — API integrations (curl live endpoints)
-- [ ] ExerciseDB free tier endpoint reachable + response shape (if wired).
-- [ ] Open-Meteo free endpoint reachable + response shape (if wired).
-- [ ] Zen Quotes free endpoint reachable + response shape (if wired).
+- [x] ExerciseDB — SKIPPED: RapidAPI key required, free mirrors dead; offline 51-exercise library covers it.
+- [x] Open-Meteo wired + verified: endpoint live, Today hero shows temp/conditions when geolocation granted; opt-in "+ weather" chip when permission=prompt; hidden when denied.
+- [x] Zen Quotes wired + verified live: /api/quotes/today proxy returns real quote; wake banner shows it end-to-end.
 - [ ] Grok on Render: no XAI_API_KEY → graceful "not configured" fallback, feature not blocked.
 - [x] USDA FDC `/api/usda/foods?q=` returns source `usda` live, OFF fallback path works (code already has fallback; verify live). (source:"usda" confirmed)
 - [x] No new dependencies added.
