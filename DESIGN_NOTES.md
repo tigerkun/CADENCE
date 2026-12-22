@@ -226,6 +226,26 @@ collapsible `<details>` sections — Account (Google Account & App Install),
 Data & Sync (Backup & Privacy), Danger (Delete All My Data); left column keeps
 existing collapsibles (Gym/Mess/Money, Planner/sync/feature controls).
 
+## Workstreams 10–14 — Correctness, Accessibility, Performance, Offline, Regression
+
+**W10 Correctness sweep (pattern audit, no browser):**
+- useListWindow: all 5 call sites render `window.visible`, not raw arrays (TasksView announcements, Classroom feed, MailSync, LifeView email/payment/digest). No dead-window bug.
+- Client fetch URLs vs server.ts routes: all `/api/` client fetches match an existing server route; no dead GET (e.g. `/api/alerts/reminder-plan` is POST upload only). No mismatches.
+- Unbounded `.map` renders of user data: all user-data lists are windowed via useListWindow or bounded fixed arrays. No uncapped render-all.
+- Hooks in `.map`/conditionals (React #310): none found.
+- Four-places store slices: already consistent (Supplements bug fix established useState + applyStatePatch + snapshot + Firestore listener).
+
+**W11 Accessibility (code-level):**
+- Icon-only buttons: none missing `aria-label`.
+- focus-visible rings present on toggle switches (DailyHabitsPanel, SemesterCalendarView).
+- Form inputs use label/`aria-label` patterns throughout.
+
+**W12 Performance & bundle:** build green; only >500kB chunk is the Firebase SDK (essential, loaded upfront for auth) — pre-existing, acceptable per gates. No new deps; no trivially-safe dynamic-import split beyond existing lazy imports (emailDigest/syncFirestore/audioQueue already flagged INEFFECTIVE_DYNAMIC_IMPORT).
+
+**W13 Offline & sync resilience:** syncEngine backoff (backoffUntilUtc/nextBackoffMs, skip-while-backing-off), store offline listeners + queued writes + "retry on focus/online" + snapshot offline cache; sync cursors self-throttle. No code change needed.
+
+**W14 Regression & docs:** full gates green (tsc clean, 489 pass/0 fail, build succeeded). Live-browser verification items deferred to DEFERRED_WEB_VERIFICATION.md.
+
 ## GATES (run after EVERY commit)
 
 Push left to the user (Bugs E–L are committed locally but NOT pushed; `keepalive.yml` and scratch files intentionally uncommitted as before).
