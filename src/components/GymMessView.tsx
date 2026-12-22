@@ -2108,7 +2108,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             prev ? { ...prev, rows: prev.rows.filter((_, idx) => idx !== rIdx) } : null
                           )
                         }
-                        className="text-[#B91C1C] hover:underline"
+                        className="min-h-[44px] px-2 inline-flex items-center text-[#B91C1C] hover:underline"
                       >
                         Remove
                       </button>

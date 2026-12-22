@@ -497,7 +497,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
                             onClick={() => void toggleHabitCompletion(habit.id, day.dateLocal)}
                             aria-pressed={checked}
                             title={`${day.dayShort} (${day.dateLocal})`}
-                            className={`relative w-8 min-h-[44px] rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors before:absolute before:-inset-x-1.5 before:inset-y-0 before:content-[''] ${
+                            className={`relative w-10 min-h-[44px] rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors before:absolute before:-inset-x-0.5 before:inset-y-0 before:content-[''] ${
                               checked
                                 ? 'bg-[#15803D] border-[#15803D] text-white dark:bg-[#059669] dark:border-[#059669]'
                                 : day.isToday

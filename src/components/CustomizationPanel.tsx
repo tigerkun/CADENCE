@@ -381,7 +381,7 @@ export default function CustomizationPanel() {
                         type="button"
                         onClick={() => setCourseStyle(course.id, { color: hex })}
                         aria-label={`Set ${course.code} color ${hex}`}
-                        className={`w-8 h-8 rounded-full border-2 ${
+                        className={`relative w-8 h-8 rounded-full border-2 before:absolute before:-inset-1.5 before:rounded-full before:content-[''] ${
                           activeColor.toLowerCase() === hex.toLowerCase()
                             ? 'border-[#111827] dark:border-white scale-105'
                             : 'border-transparent'

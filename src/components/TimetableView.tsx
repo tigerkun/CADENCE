@@ -1430,7 +1430,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                         <button
                           type="button"
                           onClick={() => void deleteAcademicEvent(ev.id)}
-                          className="text-[#B91C1C] hover:underline shrink-0"
+                          className="min-h-[44px] px-2 inline-flex items-center text-[#B91C1C] hover:underline shrink-0"
                         >
                           Remove
                         </button>

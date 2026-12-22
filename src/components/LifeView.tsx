@@ -1276,7 +1276,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         <button
                           type="button"
                           onClick={() => void deleteRecurringDue(d.id)}
-                          className="p-1 text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                           aria-label="Delete due"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1713,7 +1713,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 prev ? { ...prev, topApps: prev.topApps.filter((_, i) => i !== idx) } : prev
                               )
                             }
-                            className="p-1.5 text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2325,7 +2325,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             collegeSenderWhitelist: profile.collegeSenderWhitelist.filter((x) => x !== entry),
                           })
                         }
-                        className="text-[#B91C1C]"
+                        className="min-h-[44px] px-2 inline-flex items-center text-[#B91C1C]"
                       >
                         Remove
                       </button>
@@ -2379,7 +2379,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     <button
                       type="button"
                       onClick={() => setShowPromoSocialToggles((v) => !v)}
-                      className="w-full flex items-center justify-between text-left font-medium text-[var(--cadence-ink-soft)]"
+                      className="w-full flex items-center justify-between text-left font-medium text-[var(--cadence-ink-soft)] min-h-[44px]"
                     >
                       <span>Promotions &amp; Social categories</span>
                       <span className="text-[11px]">{showPromoSocialToggles ? 'Hide' : 'Show'}</span>

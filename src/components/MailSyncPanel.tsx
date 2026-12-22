@@ -285,7 +285,7 @@ export const MailSyncPanel: React.FC = () => {
               type="button"
               data-testid={`mail-filter-${f}`}
               onClick={() => setFilter(f)}
-              className={`min-h-[44px] px-3 rounded-lg text-xs font-medium capitalize inline-flex items-center ${
+              className={`min-h-[44px] min-w-[44px] px-3 rounded-lg text-xs font-medium capitalize inline-flex items-center ${
                 filter === f
                   ? 'bg-[#111827] text-white dark:bg-white dark:text-[#111827]'
                   : 'bg-[#F3F4F6] dark:bg-[#1F2430] text-[#6B7280] dark:text-[#94A3B8]'
@@ -425,7 +425,7 @@ export const MailSyncPanel: React.FC = () => {
                   type="button"
                   data-testid="coverage-excluded-classes"
                   onClick={() => setExcludedOpen((v) => !v)}
-                  className="underline decoration-dotted"
+                  className="underline decoration-dotted min-h-[44px] inline-flex items-center px-1"
                 >
                   {excludedCourses.length}
                 </button>

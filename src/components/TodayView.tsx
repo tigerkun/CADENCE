@@ -1171,7 +1171,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[44px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 shrink-0"
+                            className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 shrink-0"
                             title="Open in Maps"
                           >
                             <MapPin className="w-3.5 h-3.5" />
@@ -1241,7 +1241,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenVoiceCapture(item.courseId)}
-                            className="min-h-[44px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1 ml-auto"
+                            className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1 ml-auto"
                           >
                             <Mic className="w-3.5 h-3.5" />
                             <span>Dictate HW</span>
@@ -1381,7 +1381,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       href={buildGmailMessageUrl(d.id, user?.email ?? undefined)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 min-w-0 block"
+                      className="flex-1 min-w-0 block min-h-[44px]"
                     >
                       <div className="font-medium text-[var(--cadence-ink)] truncate">{d.subject}</div>
                       <div className="text-[11px] text-[var(--cadence-ink-soft)] truncate">{d.from}</div>
