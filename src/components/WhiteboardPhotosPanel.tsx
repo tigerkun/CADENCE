@@ -233,7 +233,7 @@ export default function WhiteboardPhotosPanel() {
                 data-testid="whiteboard-extract-btn"
                 disabled={isExtracting}
                 onClick={() => void handleExtractWithAi()}
-                className="min-h-[40px] px-3 rounded-xl border border-[#1D4ED8] dark:border-[#60A5FA] cadence-accent-text font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="min-h-[44px] px-3 rounded-xl border border-[#1D4ED8] dark:border-[#60A5FA] cadence-accent-text font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{isExtracting ? 'Extracting…' : 'Extract Text (AI)'}</span>
@@ -332,7 +332,7 @@ export default function WhiteboardPhotosPanel() {
                   data-testid="whiteboard-delete-btn"
                   onClick={() => void deleteWhiteboardNote(note.id)}
                   aria-label={`Delete whiteboard note ${note.title}`}
-                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
+                  className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

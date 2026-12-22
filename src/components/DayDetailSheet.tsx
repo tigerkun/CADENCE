@@ -868,7 +868,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                     type="time"
                     value={newStartTime}
                     onChange={(e) => setNewStartTime(e.target.value)}
-                    className="min-h-[40px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm font-mono"
+                    className="min-h-[44px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm font-mono"
                   />
                 )}
                 <input
@@ -877,7 +877,7 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
                   value={newRoom}
                   onChange={(e) => setNewRoom(e.target.value)}
                   placeholder="Room (optional)"
-                  className="flex-1 min-w-[140px] min-h-[40px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
+                  className="flex-1 min-w-[140px] min-h-[44px] rounded-xl bg-white dark:bg-[#161922] border border-[#E4E7EF] dark:border-[#262B38] px-3 text-sm"
                 />
               </div>
               <button

@@ -168,12 +168,12 @@ const MyWeekDayCard: React.FC<MyWeekDayCardProps> = ({
           <input
             value={focusDraft}
             onChange={(e) => setFocusDraft(e.target.value)}
-            className="min-h-[32px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-2.5 text-[11px] focus:outline-none focus:border-[var(--cadence-accent)]"
+            className="min-h-[44px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-2.5 text-[11px] focus:outline-none focus:border-[var(--cadence-accent)]"
           />
           <button
             type="button"
             onClick={() => void handleSave()}
-            className="min-h-[30px] px-2 rounded-lg bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] text-[10px] font-medium hover:bg-[var(--cadence-accent-hover)]"
+            className="min-h-[44px] px-2 rounded-lg bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] text-[10px] font-medium hover:bg-[var(--cadence-accent-hover)]"
           >
             Save
           </button>
@@ -1039,7 +1039,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           <button
             type="button"
             onClick={() => setSubtab('gym')}
-            className={`min-h-[40px] px-4 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
+            className={`min-h-[44px] px-4 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
               subtab === 'gym'
                 ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                 : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -1051,7 +1051,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           <button
             type="button"
             onClick={() => setSubtab('mess')}
-            className={`min-h-[40px] px-4 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
+            className={`min-h-[44px] px-4 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
               subtab === 'mess'
                 ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                 : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -1063,7 +1063,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
           <button
             type="button"
             onClick={() => setSubtab('week')}
-            className={`min-h-[40px] px-4 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
+            className={`min-h-[44px] px-4 text-xs font-medium border-b-2 pb-1 inline-flex items-center gap-1.5 transition-colors ${
               subtab === 'week'
                 ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                 : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -1146,7 +1146,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
               <button
                 type="button"
                 onClick={() => openSuppForm()}
-                className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+                className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs hover:bg-[var(--cadence-bg-soft)]"
               >
                 <Plus className="w-3 h-3" />
                 <span>Add supplement</span>
@@ -1175,14 +1175,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); openSuppForm(s); }}
-                            className="min-h-[30px] px-2 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] text-[10px] hover:bg-[var(--cadence-bg-soft)]"
+                            className="min-h-[44px] px-2 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] text-[10px] hover:bg-[var(--cadence-bg-soft)]"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); void handleDeleteSupplement(s.id); }}
-                            className="min-h-[30px] px-2 rounded-lg border border-[#B91C1C]/30 text-[#B91C1C] text-[10px] hover:bg-[#B91C1C]/10"
+                            className="min-h-[44px] px-2 rounded-lg border border-[#B91C1C]/30 text-[#B91C1C] text-[10px] hover:bg-[#B91C1C]/10"
                           >
                             Del
                           </button>
@@ -1190,7 +1190,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             type="button"
                             disabled={scheduled || !s.reminderEnabled || s.daysOfWeek.length === 0}
                             onClick={(e) => { e.stopPropagation(); void handleScheduleReminder(s); }}
-                            className={`min-h-[30px] px-2 rounded-lg text-[10px] font-medium transition-colors ${
+                            className={`min-h-[44px] px-2 rounded-lg text-[10px] font-medium transition-colors ${
                               scheduled
                                 ? 'bg-[#15803D] text-white'
                                 : 'bg-[#E4E7EF] dark:bg-[#262B38] text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]'
@@ -1218,7 +1218,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <input
                     value={suppForm.name}
                     onChange={(e) => setSuppForm((p) => ({ ...p, name: e.target.value }))}
-                    className="min-h-[34px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
+                    className="min-h-[44px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
                   />
                 </div>
                 <div>
@@ -1227,7 +1227,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     value={suppForm.dose}
                     onChange={(e) => setSuppForm((p) => ({ ...p, dose: e.target.value }))}
                     placeholder="e.g. 1 tab"
-                    className="min-h-[34px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
+                    className="min-h-[44px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
                   />
                 </div>
                 <div>
@@ -1236,7 +1236,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     type="time"
                     value={suppForm.timeLocal}
                     onChange={(e) => setSuppForm((p) => ({ ...p, timeLocal: e.target.value }))}
-                    className="min-h-[34px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
+                    className="min-h-[44px] w-full rounded-lg border border-[#E4E7EF] dark:border-[#262B38] bg-[#F3F4F6] dark:bg-[#161922]/50 px-3 py-2 text-sm text-[var(--cadence-ink)] focus:outline-none focus:border-[var(--cadence-accent)]"
                   />
                 </div>
                 <div className="col-span-2">
@@ -1248,7 +1248,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         type="button"
                         aria-pressed={suppForm.daysOfWeek.includes(d)}
                         onClick={() => toggleSuppDay(d)}
-                        className={`min-h-[30px] px-2.5 rounded-lg text-[10px] font-medium transition-colors ${
+                        className={`min-h-[44px] px-2.5 rounded-lg text-[10px] font-medium transition-colors ${
                           suppForm.daysOfWeek.includes(d)
                             ? 'bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] border border-[var(--cadence-accent)]'
                             : 'bg-[#F3F4F6] dark:bg-[#161922]/50 text-[var(--cadence-ink-soft)] border border-[#E4E7EF] dark:border-[#262B38] hover:bg-[var(--cadence-bg-soft)]'
@@ -1274,14 +1274,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => setShowSuppForm(false)}
-                    className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] text-xs hover:bg-[var(--cadence-bg-soft)]"
+                    className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] text-xs hover:bg-[var(--cadence-bg-soft)]"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSaveSupplement()}
-                    className="min-h-[34px] px-3.5 rounded-lg bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-accent-hover)]"
+                    className="min-h-[44px] px-3.5 rounded-lg bg-[var(--cadence-accent-bg)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-accent-hover)]"
                   >
                     {editingSupplementId ? 'Save changes' : 'Create'}
                   </button>
@@ -1313,14 +1313,14 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                 <button
                   type="button"
                   onClick={() => triggerRestTimer(restRemainingSec + 30, activeRestTimer?.label)}
-                  className="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-medium hover:bg-white/20"
+                  className="min-h-[44px] px-3 rounded-xl bg-white/10 text-xs font-medium hover:bg-white/20"
                 >
                   +30s
                 </button>
                 <button
                   type="button"
                   onClick={() => clearRestTimer()}
-                  className="min-h-[40px] px-3 rounded-xl bg-[#B91C1C] text-xs font-medium"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#B91C1C] text-xs font-medium"
                 >
                   Stop
                 </button>
@@ -1347,7 +1347,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => handlePrefillSameAsLastTime()}
-                    className="min-h-[40px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1.5"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Same as last time</span>
@@ -1355,7 +1355,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => setShowExercisePicker(true)}
-                    className="min-h-[40px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1"
+                    className="min-h-[44px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Exercise</span>
@@ -1363,7 +1363,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => void handleFinishSession()}
-                    className="min-h-[40px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] inline-flex items-center gap-1.5"
                   >
                     <Square className="w-3.5 h-3.5" />
                     <span>Finish &amp; Save</span>
@@ -1420,7 +1420,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         <button
                           type="button"
                           onClick={() => handleAddActiveSetRow(exIdx)}
-                          className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-accent-text)]"
+                          className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-accent-text)]"
                         >
                           + Set
                         </button>
@@ -1449,7 +1449,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                   onChange={(e) =>
                                     handleUpdateActiveSet(exIdx, sIdx, { reps: e.target.value })
                                   }
-                                  className="w-16 min-h-[34px] rounded-md cadence-panel overflow-hidden px-2 font-mono text-[var(--cadence-ink)] md-compact"
+                                  className="w-16 min-h-[44px] rounded-md cadence-panel overflow-hidden px-2 font-mono text-[var(--cadence-ink)] md-compact"
                                 />
                               </label>
                               <label className="inline-flex items-center gap-1 text-[var(--cadence-ink-soft)]">
@@ -1466,7 +1466,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                     const asKg = weightUnit === 'lb' ? lbToKg(rawVal) : rawVal;
                                     handleUpdateActiveSet(exIdx, sIdx, { weightKg: asKg });
                                   }}
-                                  className="w-20 min-h-[34px] rounded-md cadence-panel overflow-hidden px-2 font-mono text-[var(--cadence-ink)] md-compact"
+                                  className="w-20 min-h-[44px] rounded-md cadence-panel overflow-hidden px-2 font-mono text-[var(--cadence-ink)] md-compact"
                                 />
                               </label>
                               <button
@@ -1474,7 +1474,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                                 onClick={() =>
                                   handleUpdateActiveSet(exIdx, sIdx, { completed: !sRow.completed })
                                 }
-                                className={`ml-auto min-h-[36px] px-3 rounded-lg font-medium inline-flex items-center gap-1 transition-colors ${
+                                className={`ml-auto min-h-[44px] px-3 rounded-lg font-medium inline-flex items-center gap-1 transition-colors ${
                                   sRow.completed
                                     ? 'bg-[#15803D] text-white'
                                     : 'cadence-accent-bg text-white hover:cadence-accent-bg'
@@ -1500,7 +1500,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   value={workoutNotes}
                   onChange={(e) => setWorkoutNotes(e.target.value)}
                   placeholder="How did sets feel? Form cues for next session…"
-                  className="w-full min-h-[42px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-sm"
+                  className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-sm"
                 />
               </div>
             </section>
@@ -1519,7 +1519,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     key={u}
                     type="button"
                     onClick={() => void updateProfile({ weightUnit: u })}
-                    className={`min-h-[32px] px-2.5 rounded-lg font-mono font-semibold ${
+                    className={`min-h-[44px] px-2.5 rounded-lg font-mono font-semibold ${
                       weightUnit === u
                         ? 'cadence-accent-bg text-white'
                         : 'bg-[var(--cadence-bg-soft)] text-[var(--cadence-ink-soft)]'
@@ -1659,7 +1659,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     key={sec}
                     type="button"
                     onClick={() => triggerRestTimer(sec)}
-                    className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] font-mono text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)]"
+                    className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] font-mono text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)]"
                   >
                     {sec}s
                   </button>
@@ -1672,7 +1672,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     value={customRestInput}
                     onChange={(e) => setCustomRestInput(e.target.value)}
                     aria-label="Custom rest seconds"
-                    className="w-16 min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
+                    className="w-16 min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
                   />
                   <button
                     type="button"
@@ -1746,7 +1746,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             exercises: currentGymDay.exercises.filter((_, i) => i !== idx),
                           })
                         }
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                        className="min-h-[44px] min-w-[36px] inline-flex items-center justify-center text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                         aria-label={`Remove ${ex.name}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1766,7 +1766,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                               sets: Math.max(1, Math.min(8, Number(e.target.value) || 1)),
                             })
                           }
-                          className="w-14 min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
+                          className="w-14 min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
                         />
                       </label>
                       <label className="inline-flex items-center gap-1 text-[var(--cadence-ink-soft)]">
@@ -1774,7 +1774,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         <input
                           value={slot.reps}
                           onChange={(e) => void handleUpdateSlot(idx, { reps: e.target.value })}
-                          className="w-20 min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
+                          className="w-20 min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
                         />
                       </label>
                       <label className="inline-flex items-center gap-1 text-[var(--cadence-ink-soft)]">
@@ -1790,7 +1790,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             const asKg = weightUnit === 'lb' ? lbToKg(rawVal) : rawVal;
                             void handleUpdateSlot(idx, { weightKg: asKg });
                           }}
-                          className="w-20 min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
+                          className="w-20 min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-[var(--cadence-ink)] md-compact"
                         />
                       </label>
                       {ex.substitutions.length > 0 && (
@@ -1857,7 +1857,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                       <button
                         type="button"
                         onClick={() => void deleteWorkoutLog(log.id)}
-                        className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                        className="min-h-[44px] min-w-[32px] inline-flex items-center justify-center text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                         aria-label={`Delete workout ${log.id}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1888,7 +1888,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                       setMessWeekIdx(0);
                       void saveMessSchedule({ ...messSchedule, cycleWeeks: cw });
                     }}
-                    className="min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 md-compact"
+                    className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 md-compact"
                   >
                     <option value={1}>1-week menu</option>
                     <option value={2}>2-week rotating</option>
@@ -1907,7 +1907,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         void saveMessSchedule({ ...messSchedule, cycleStartDate: e.target.value });
                       }
                     }}
-                    className="min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-xs md-compact"
+                    className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-xs md-compact"
                   />
                 </label>
 
@@ -1919,7 +1919,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     onChange={(e) =>
                       void updateProfile({ messDietaryFilter: e.target.value as MessDietaryFilter })
                     }
-                    className="min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 md-compact"
+                    className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 md-compact"
                   >
                     <option value="all">All dishes</option>
                     <option value="veg">Veg only</option>
@@ -1935,7 +1935,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                         key={w}
                         type="button"
                         onClick={() => setMessWeekIdx(w)}
-                        className={`min-h-[32px] px-2.5 rounded-md font-medium ${
+                        className={`min-h-[44px] px-2.5 rounded-md font-medium ${
                           messWeekIdx === w
                             ? 'bg-white dark:bg-[var(--cadence-bg-soft)] text-[var(--cadence-ink)]'
                             : 'text-[var(--cadence-ink-soft)]'
@@ -2028,7 +2028,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     const next = Math.round(((todayMetric?.waterLiters ?? 0) + 0.25) * 100) / 100;
                     await saveDailyMetric({ dateLocal: todayParts.dateLocal, waterLiters: next, source: 'manual' });
                   }}
-                  className="min-h-[36px] px-3 rounded-lg border-[var(--cadence-border)] font-medium inline-flex items-center gap-1"
+                  className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] font-medium inline-flex items-center gap-1"
                 >
                   <Droplets className="w-3.5 h-3.5 text-[var(--cadence-accent-text)]" />
                   <span>+250ml</span>
@@ -2039,7 +2039,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     const next = (todayMetric?.proteinGrams ?? 0) + 20;
                     await saveDailyMetric({ dateLocal: todayParts.dateLocal, proteinGrams: next, source: 'manual' });
                   }}
-                  className="min-h-[36px] px-3 rounded-lg border-[var(--cadence-border)] font-medium"
+                  className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] font-medium"
                 >
                   +20g Protein
                 </button>
@@ -2067,7 +2067,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   <button
                     type="button"
                     onClick={() => setMessImportDraft(null)}
-                    className="min-h-[40px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink-soft)]"
+                    className="min-h-[44px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink-soft)]"
                   >
                     Cancel
                   </button>
@@ -2075,7 +2075,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                     type="button"
                     data-testid="mess-import-confirm-btn"
                     onClick={() => void handleConfirmMessImport()}
-                    className="min-h-[40px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534]"
+                    className="min-h-[44px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534]"
                   >
                     Save Confirmed Menu
                   </button>
@@ -2131,7 +2131,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                             : null
                         );
                       }}
-                      className="w-full min-h-[38px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-xs md-compact"
+                      className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-xs md-compact"
                     />
                   </div>
                 ))}
@@ -2210,7 +2210,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                       })
                     }
                     placeholder="Comma-separated dishes (e.g. Poha, Boiled Eggs, Chai)"
-                    className="w-full min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-sm md-compact"
+                    className="w-full min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-sm md-compact"
                   />
                   {meal.items.length > 0 && (
                     <>
@@ -2361,7 +2361,7 @@ export const GymMessView: React.FC<GymMessViewProps> = ({ initialSubtab }) => {
                   key={mg}
                   type="button"
                   onClick={() => setMuscleFilter(mg)}
-                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium shrink-0 ${
+                  className={`min-h-[44px] px-3 rounded-lg text-xs font-medium shrink-0 ${
                     muscleFilter === mg
                       ? 'cadence-accent-bg text-white'
                       : 'bg-[var(--cadence-bg-soft)] text-[var(--cadence-ink-soft)]'

@@ -598,7 +598,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               type="button"
               data-testid={`timetable-subtab-${key}`}
               onClick={() => setSubtab(key)}
-              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 whitespace-nowrap transition-colors ${
+              className={`min-h-[44px] px-3.5 text-xs font-medium border-b-2 pb-1 whitespace-nowrap transition-colors ${
                 subtab === key
                   ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                   : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -687,7 +687,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             <button
               type="button"
               onClick={() => setOcrDraftRows(null)}
-              className="min-h-[40px] px-3 rounded-lg text-xs text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)]"
+              className="min-h-[44px] px-3 rounded-lg text-xs text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)]"
             >
               Cancel
             </button>
@@ -1524,7 +1524,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     setSelectedCourseId(null);
                     onOpenVoiceCapture(cid);
                   }}
-                  className="min-h-[40px] px-3.5 rounded-xl cadence-accent-bg text-white text-xs font-medium inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3.5 rounded-xl cadence-accent-bg text-white text-xs font-medium inline-flex items-center gap-1.5"
                 >
                   <Mic className="w-3.5 h-3.5" />
                   <span>Dictate HW for {selectedCourse.code}</span>
@@ -1537,7 +1537,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
                   >
                     <MapPin className="w-3.5 h-3.5 text-[var(--cadence-accent-text)]" />
                     <span>Open in Maps</span>
@@ -1547,7 +1547,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleAddProfessorToWhitelist(selectedCourse.professorEmail!)}
-                    className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] inline-flex items-center gap-1.5"
                   >
                     <Mail className="w-3.5 h-3.5" />
                     <span>Whitelist Prof Email</span>
@@ -1618,7 +1618,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   setSelectedCourseId(null);
                   showToast(`Deleted ${selectedCourse.code}.`);
                 }}
-                className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-[#B91C1C] dark:text-[#F87171]"
+                className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-[#B91C1C] dark:text-[#F87171]"
               >
                 Delete Course
               </button>
@@ -1629,7 +1629,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   setSelectedCourseId(null);
                   openEditCourseForm(c);
                 }}
-                className="min-h-[40px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium"
+                className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium"
               >
                 Edit Course
               </button>
@@ -1776,7 +1776,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           prev.map((x, idx) => (idx === i ? { ...x, dayOfWeek: Number(e.target.value) } : x))
                         )
                       }
-                      className="min-h-[40px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
+                      className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
                     >
                       {DAY_LABELS.map((dl, dIdx) => (
                         <option key={dl} value={dIdx}>
@@ -1792,7 +1792,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           prev.map((x, idx) => (idx === i ? { ...x, startLocal: e.target.value } : x))
                         )
                       }
-                      className="min-h-[40px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
+                      className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
                     />
                     <input
                       type="time"
@@ -1802,7 +1802,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                           prev.map((x, idx) => (idx === i ? { ...x, endLocal: e.target.value } : x))
                         )
                       }
-                      className="min-h-[40px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
+                      className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs"
                     />
                     {blocks.length > 1 && (
                       <button

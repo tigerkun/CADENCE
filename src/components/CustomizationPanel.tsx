@@ -279,7 +279,7 @@ export default function CustomizationPanel() {
             return (
               <label
                 key={key}
-                className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] inline-flex items-center gap-2 text-xs cursor-pointer"
+                className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] inline-flex items-center gap-2 text-xs cursor-pointer"
               >
                 <input
                   type="checkbox"
@@ -314,7 +314,7 @@ export default function CustomizationPanel() {
                     disabled={idx === 0}
                     onClick={() => moveTodayCard(cardId, -1)}
                     aria-label={`Move ${TODAY_CARD_LABELS[cardId]} up`}
-                    className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
+                    className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
                   </button>
@@ -323,7 +323,7 @@ export default function CustomizationPanel() {
                     disabled={idx === uiPrefs.todayCardOrder.length - 1}
                     onClick={() => moveTodayCard(cardId, 1)}
                     aria-label={`Move ${TODAY_CARD_LABELS[cardId]} down`}
-                    className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
+                    className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38] disabled:opacity-35"
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
                   </button>
@@ -332,7 +332,7 @@ export default function CustomizationPanel() {
                     data-testid={`toggle-today-card-${cardId}`}
                     onClick={() => toggleHideTodayCard(cardId)}
                     aria-label={hidden ? `Show ${TODAY_CARD_LABELS[cardId]}` : `Hide ${TODAY_CARD_LABELS[cardId]}`}
-                    className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
+                    className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-[#E4E7EF] dark:border-[#262B38]"
                   >
                     {hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -365,7 +365,7 @@ export default function CustomizationPanel() {
                       aria-label={`Icon for ${course.code}`}
                       value={activeIcon}
                       onChange={(e) => setCourseStyle(course.id, { icon: e.target.value as CourseIconId })}
-                      className="min-h-[40px] rounded-lg border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-2 text-xs"
+                      className="min-h-[44px] rounded-lg border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-2 text-xs"
                     >
                       {COURSE_ICON_IDS.map((iconId) => (
                         <option key={iconId} value={iconId}>

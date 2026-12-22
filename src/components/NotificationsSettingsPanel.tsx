@@ -426,7 +426,7 @@ export default function NotificationsSettingsPanel() {
           onClick={() => void refreshState()}
           disabled={loading}
           aria-label="Refresh alert status"
-          className="min-h-[40px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#374151] dark:text-[#CBD5E1] inline-flex items-center gap-1.5"
+          className="min-h-[44px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#374151] dark:text-[#CBD5E1] inline-flex items-center gap-1.5"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
@@ -609,7 +609,7 @@ export default function NotificationsSettingsPanel() {
             data-testid="quiet-hours-start"
             value={prefs.quietHoursStart}
             onChange={(e) => void updatePrefs({ quietHoursStart: e.target.value })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[44px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
           />
         </label>
         <label className="block text-xs space-y-1">
@@ -619,7 +619,7 @@ export default function NotificationsSettingsPanel() {
             data-testid="quiet-hours-end"
             value={prefs.quietHoursEnd}
             onChange={(e) => void updatePrefs({ quietHoursEnd: e.target.value })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[44px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
           />
         </label>
         <label className="block text-xs space-y-1">
@@ -631,7 +631,7 @@ export default function NotificationsSettingsPanel() {
             data-testid="daily-push-cap"
             value={prefs.dailyPushCap}
             onChange={(e) => void updatePrefs({ dailyPushCap: Number(e.target.value) || 30 })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[44px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
           />
         </label>
         <label className="block text-xs space-y-1">
@@ -642,7 +642,7 @@ export default function NotificationsSettingsPanel() {
             max={60}
             value={prefs.classLeadMinutes}
             onChange={(e) => void updatePrefs({ classLeadMinutes: Number(e.target.value) || 0 })}
-            className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
+            className="w-full min-h-[44px] px-2.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] bg-white dark:bg-[#10131C] text-xs text-[#111827] dark:text-[#F1F5F9]"
           />
         </label>
       </div>

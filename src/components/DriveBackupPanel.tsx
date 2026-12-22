@@ -279,7 +279,7 @@ export default function DriveBackupPanel() {
           <button
             type="button"
             onClick={() => void signInWithGoogle()}
-            className="min-h-[40px] px-3 rounded-lg border border-[#D1D5DB] dark:border-[#334155] font-medium"
+            className="min-h-[44px] px-3 rounded-lg border border-[#D1D5DB] dark:border-[#334155] font-medium"
           >
             Connect Google
           </button>
@@ -300,7 +300,7 @@ export default function DriveBackupPanel() {
             type="button"
             disabled={isRefreshingList || !hasGoogleToken}
             onClick={() => void handleRefreshDriveList()}
-            className="min-h-[40px] px-2.5 rounded-lg text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 disabled:opacity-50"
+            className="min-h-[44px] px-2.5 rounded-lg text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E] inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingList ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -329,7 +329,7 @@ export default function DriveBackupPanel() {
                   type="button"
                   disabled={loadingFileId === item.fileId}
                   onClick={() => void handlePreviewDriveFile(item.fileId, item.name)}
-                  className="min-h-[40px] px-3 rounded-lg border border-[#D1D5DB] dark:border-[#334155] text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
+                  className="min-h-[44px] px-3 rounded-lg border border-[#D1D5DB] dark:border-[#334155] text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
                 >
                   <FileJson className="w-3.5 h-3.5" />
                   <span>{loadingFileId === item.fileId ? 'Loading…' : 'Preview'}</span>

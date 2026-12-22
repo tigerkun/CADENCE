@@ -946,7 +946,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                         },
                       ])
                     }
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
+                    className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Event Row</span>
@@ -1235,7 +1235,7 @@ export const AcademicCalendarImportModal: React.FC<AcademicCalendarImportModalPr
                         },
                       ])
                     }
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
+                    className="min-h-[44px] px-3 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Swap</span>

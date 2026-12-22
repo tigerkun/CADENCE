@@ -787,7 +787,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
@@ -858,7 +858,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   key={p.label}
                   type="button"
                   onClick={() => void handleQuickPreset(p)}
-                  className="min-h-[38px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)]"
+                  className="min-h-[44px] px-3 rounded-xl border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)]"
                 >
                   + {p.label} ({formatInr(p.amount)})
                 </button>
@@ -885,7 +885,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   type="button"
                   disabled={isScanningBankAlerts}
                   onClick={() => void scanBankAlertEmails({ forceRefresh: true })}
-                  className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isScanningBankAlerts ? 'animate-spin' : ''}`} />
                   <span>{isScanningBankAlerts ? 'Scanning…' : 'Scan Bank Alerts'}</span>
@@ -930,7 +930,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             type="button"
                             data-testid={`accept-payment-${item.id}`}
                             onClick={() => void acceptTransaction(item.id)}
-                            className="min-h-[38px] px-3 rounded-lg bg-[#15803D] text-white font-medium"
+                            className="min-h-[44px] px-3 rounded-lg bg-[#15803D] text-white font-medium"
                           >
                             Accept
                           </button>
@@ -949,7 +949,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 });
                               }
                             }}
-                            className="min-h-[38px] px-3 rounded-lg border-[var(--cadence-border)] font-medium"
+                            className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] font-medium"
                           >
                             {isEditing ? 'Cancel' : 'Edit'}
                           </button>
@@ -957,7 +957,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             type="button"
                             data-testid={`dismiss-payment-${item.id}`}
                             onClick={() => void dismissTransaction(item.id)}
-                            className="min-h-[38px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                            className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                           >
                             Dismiss
                           </button>
@@ -972,19 +972,19 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             value={payEditDraft.amount}
                             onChange={(e) => setPayEditDraft((p) => ({ ...p, amount: e.target.value }))}
                             placeholder="Amount"
-                            className="min-h-[38px] rounded-lg cadence-panel overflow-hidden px-2.5 font-mono"
+                            className="min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2.5 font-mono"
                           />
                           <input
                             value={payEditDraft.merchant}
                             onChange={(e) => setPayEditDraft((p) => ({ ...p, merchant: e.target.value }))}
                             placeholder="Merchant"
-                            className="min-h-[38px] rounded-lg cadence-panel overflow-hidden px-2.5"
+                            className="min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2.5"
                           />
                           <input
                             value={payEditDraft.category}
                             onChange={(e) => setPayEditDraft((p) => ({ ...p, category: e.target.value }))}
                             placeholder="Category"
-                            className="min-h-[38px] rounded-lg cadence-panel overflow-hidden px-2.5"
+                            className="min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2.5"
                           />
                           <button
                             type="button"
@@ -998,7 +998,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                               });
                               setEditingPaymentId(null);
                             }}
-                            className="min-h-[38px] px-3 rounded-lg cadence-accent-bg text-white font-medium"
+                            className="min-h-[44px] px-3 rounded-lg cadence-accent-bg text-white font-medium"
                           >
                             Save &amp; Accept
                           </button>
@@ -1014,7 +1014,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 <button
                   type="button"
                   onClick={paymentReviewWindow.showMore}
-                  className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                  className="min-h-[44px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
                 >
                   Show more ({paymentReviewQueue.length - paymentReviewWindow.shown} remaining)
                 </button>
@@ -1022,7 +1022,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 <button
                   type="button"
                   onClick={paymentReviewWindow.showLess}
-                  className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                  className="min-h-[44px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
                 >
                   Show less
                 </button>
@@ -1047,12 +1047,12 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                 value={pasteBankText}
                 onChange={(e) => setPasteBankText(e.target.value)}
                 placeholder="Paste HDFC / SBI / ICICI / UPI alert SMS or email text…"
-                className="flex-1 min-h-[42px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-xs"
+                className="flex-1 min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3 text-xs"
               />
               <button
                 type="submit"
                 disabled={pasteBankBusy}
-                className="min-h-[42px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium shrink-0"
+                className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white text-xs font-medium shrink-0"
               >
                 {pasteBankBusy ? 'Parsing…' : 'Parse Alert'}
               </button>
@@ -1241,7 +1241,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         <button
                           type="button"
                           onClick={() => void markRecurringDuePaid(d.id)}
-                          className="min-h-[34px] px-2.5 rounded-lg bg-[#15803D] text-white font-medium"
+                          className="min-h-[44px] px-2.5 rounded-lg bg-[#15803D] text-white font-medium"
                         >
                           Mark Paid
                         </button>
@@ -1257,7 +1257,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 popupMinutesBefore: 60,
                               })
                             }
-                            className="min-h-[34px] px-2 rounded-lg border-[var(--cadence-border)] inline-flex items-center gap-1"
+                            className="min-h-[44px] px-2 rounded-lg border-[var(--cadence-border)] inline-flex items-center gap-1"
                             title="Add Cadence Calendar alert"
                           >
                             <Bell className="w-3.5 h-3.5 text-[#15803D]" />
@@ -1266,7 +1266,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                           <button
                             type="button"
                             onClick={() => handleDownloadDueIcs(d)}
-                            className="min-h-[34px] px-2 rounded-lg border-[var(--cadence-border)] inline-flex items-center gap-1 text-[var(--cadence-accent-text)]"
+                            className="min-h-[44px] px-2 rounded-lg border-[var(--cadence-border)] inline-flex items-center gap-1 text-[var(--cadence-accent-text)]"
                             title="Download .ics calendar reminder"
                           >
                             <Calendar className="w-3.5 h-3.5" />
@@ -1619,7 +1619,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         onChange={(e) =>
                           setScreenDraft((prev) => (prev ? { ...prev, dateLocal: e.target.value } : prev))
                         }
-                        className="w-full min-h-[40px] rounded-lg cadence-panel overflow-hidden px-2.5 font-mono"
+                        className="w-full min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2.5 font-mono"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1642,7 +1642,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                               : prev
                           )
                         }
-                        className="w-full min-h-[40px] rounded-lg cadence-panel overflow-hidden px-2.5 font-mono"
+                        className="w-full min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2.5 font-mono"
                       />
                     </div>
                   </div>
@@ -1684,7 +1684,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 return { ...prev, topApps: nextApps };
                               })
                             }
-                            className="flex-1 min-h-[38px] rounded-lg cadence-panel overflow-hidden px-2.5"
+                            className="flex-1 min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2.5"
                           />
                           <input
                             type="number"
@@ -1703,7 +1703,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 return { ...prev, topApps: nextApps };
                               })
                             }
-                            className="w-20 min-h-[38px] rounded-lg cadence-panel overflow-hidden px-2 font-mono"
+                            className="w-20 min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2 font-mono"
                           />
                           <button
                             type="button"
@@ -1739,14 +1739,14 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         setScreenDraft(null);
                         showToast('Saved confirmed Screen Time log.');
                       }}
-                      className="min-h-[40px] px-4 rounded-lg cadence-accent-bg text-white font-medium"
+                      className="min-h-[44px] px-4 rounded-lg cadence-accent-bg text-white font-medium"
                     >
                       Confirm &amp; Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setScreenDraft(null)}
-                      className="min-h-[40px] px-3 rounded-lg text-[var(--cadence-ink-soft)]"
+                      className="min-h-[44px] px-3 rounded-lg text-[var(--cadence-ink-soft)]"
                     >
                       Discard
                     </button>
@@ -1817,7 +1817,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   type="button"
                   disabled={isSigningIn}
                   onClick={() => void signInWithGoogle()}
-                  className="min-h-[40px] px-4 rounded-xl bg-[#B45309] text-white font-semibold shrink-0"
+                  className="min-h-[44px] px-4 rounded-xl bg-[#B45309] text-white font-semibold shrink-0"
                 >
                   {isSigningIn ? 'Reconnecting…' : 'Reconnect Google'}
                 </button>
@@ -1846,7 +1846,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     data-testid="refresh-email-digest-btn"
                     disabled={isPullingEmails}
                     onClick={() => void syncNow()}
-                    className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
+                    className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
                     title="Bypass 15-min cache and fetch Gmail headers now"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isPullingEmails ? 'animate-spin' : ''}`} />
@@ -1945,7 +1945,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 type="button"
                                 data-testid={`accept-email-${item.id}`}
                                 onClick={() => void acceptEmailItem(item.id)}
-                                className="min-h-[38px] px-3.5 rounded-lg bg-[#15803D] text-white font-medium"
+                                className="min-h-[44px] px-3.5 rounded-lg bg-[#15803D] text-white font-medium"
                               >
                                 Accept
                               </button>
@@ -1962,7 +1962,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                     location: item.location ?? '',
                                   });
                                 }}
-                                className="min-h-[38px] px-3.5 rounded-lg border-[var(--cadence-border)] font-medium"
+                                className="min-h-[44px] px-3.5 rounded-lg border-[var(--cadence-border)] font-medium"
                               >
                                 Edit
                               </button>
@@ -1970,7 +1970,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 type="button"
                                 data-testid={`dismiss-email-${item.id}`}
                                 onClick={() => void dismissEmailItem(item.id)}
-                                className="min-h-[38px] px-3.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
+                                className="min-h-[44px] px-3.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:text-[#B91C1C]"
                               >
                                 Dismiss
                               </button>
@@ -1982,7 +1982,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                   aria-label="Edit email item title"
                                   value={emailEditDraft.title ?? ''}
                                   onChange={(e) => setEmailEditDraft((p) => ({ ...p, title: e.target.value }))}
-                                  className="min-h-[38px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
+                                  className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
                                 />
                                 <select
                                   aria-label="Edit email item category"
@@ -1993,7 +1993,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                       category: e.target.value as EmailDigestCategory,
                                     }))
                                   }
-                                  className="min-h-[38px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
+                                  className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
                                 >
                                   <option value="assignment">Assignment (Task)</option>
                                   <option value="exam">Exam (Calendar)</option>
@@ -2007,14 +2007,14 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                   aria-label="Edit email item date"
                                   value={emailEditDraft.dateLocal ?? ''}
                                   onChange={(e) => setEmailEditDraft((p) => ({ ...p, dateLocal: e.target.value || null }))}
-                                  className="min-h-[38px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 font-mono"
+                                  className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 font-mono"
                                 />
                                 <input
                                   aria-label="Edit email item location"
                                   value={emailEditDraft.location ?? ''}
                                   onChange={(e) => setEmailEditDraft((p) => ({ ...p, location: e.target.value || null }))}
                                   placeholder="Room / Location (optional)"
-                                  className="min-h-[38px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
+                                  className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
                                 />
                               </div>
                               <div className="flex gap-2">
@@ -2025,14 +2025,14 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                     await acceptEmailItem(item.id, emailEditDraft);
                                     setEditingEmailId(null);
                                   }}
-                                  className="min-h-[38px] px-4 rounded-lg cadence-accent-bg text-white font-medium"
+                                  className="min-h-[44px] px-4 rounded-lg cadence-accent-bg text-white font-medium"
                                 >
                                   Save &amp; Accept
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingEmailId(null)}
-                                  className="min-h-[38px] px-3 rounded-lg border-[var(--cadence-border)]"
+                                  className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)]"
                                 >
                                   Cancel
                                 </button>
@@ -2048,7 +2048,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   <button
                     type="button"
                     onClick={emailReviewWindow.showMore}
-                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                    className="min-h-[44px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
                   >
                     Show more ({pendingEmailReviewItems.length - emailReviewWindow.shown} remaining)
                   </button>
@@ -2056,7 +2056,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   <button
                     type="button"
                     onClick={emailReviewWindow.showLess}
-                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                    className="min-h-[44px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
                   >
                     Show less
                   </button>
@@ -2102,13 +2102,13 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                       value={pasteEmailFrom}
                       onChange={(e) => setPasteEmailFrom(e.target.value)}
                       placeholder="From (optional, e.g. prof@college.edu)"
-                      className="min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
+                      className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                     />
                     <input
                       value={pasteEmailSubject}
                       onChange={(e) => setPasteEmailSubject(e.target.value)}
                       placeholder="Subject (optional)"
-                      className="min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
+                      className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-3"
                     />
                   </div>
                   <textarea
@@ -2126,7 +2126,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     <button
                       type="submit"
                       disabled={pasteEmailBusy || pasteEmailBody.trim().length < 10}
-                      className="min-h-[40px] px-4 rounded-xl cadence-accent-bg text-white font-medium disabled:opacity-50"
+                      className="min-h-[44px] px-4 rounded-xl cadence-accent-bg text-white font-medium disabled:opacity-50"
                     >
                       {pasteEmailBusy ? 'Extracting…' : 'Extract to Review Queue'}
                     </button>
@@ -2144,7 +2144,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     <button
                       type="button"
                       onClick={() => void syncGoogleWorkspace()}
-                      className="min-h-[36px] px-3 rounded-lg border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1"
+                      className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>Sync All</span>
@@ -2193,7 +2193,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             type="button"
                             disabled={extractingEmailId === em.id}
                             onClick={() => void handleExtractFromEmail(em, 'academic')}
-                            className="min-h-[36px] px-3 rounded-lg border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
+                            className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
                           >
                             {extractingEmailId === em.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2207,7 +2207,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                               type="button"
                               disabled={extractingEmailId === em.id}
                               onClick={() => void handleExtractFromEmail(em, 'payment')}
-                              className="min-h-[36px] px-3 rounded-lg border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
+                              className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-xs font-medium inline-flex items-center gap-1.5"
                             >
                               <CreditCard className="w-3.5 h-3.5 text-[#15803D]" />
                               <span>Send to Spend Review</span>
@@ -2222,7 +2222,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   <button
                     type="button"
                     onClick={emailDigestWindow.showMore}
-                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                    className="min-h-[44px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
                   >
                     Show more ({emailDigest.length - emailDigestWindow.shown} remaining)
                   </button>
@@ -2230,7 +2230,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   <button
                     type="button"
                     onClick={emailDigestWindow.showLess}
-                    className="min-h-[38px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
+                    className="min-h-[44px] px-4 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] text-xs font-medium hover:bg-[var(--cadence-bg-soft)] w-full"
                   >
                     Show less
                   </button>
@@ -2305,7 +2305,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                                 ],
                               })
                             }
-                            className="min-h-[32px] px-2.5 rounded-lg border-[var(--cadence-border)] font-mono text-[11px] hover:bg-[var(--cadence-bg-soft)] dark:hover:bg-[var(--cadence-bg-soft)]/40"
+                            className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] font-mono text-[11px] hover:bg-[var(--cadence-bg-soft)] dark:hover:bg-[var(--cadence-bg-soft)]/40"
                           >
                             + {c.code} ({c.professorEmail})
                           </button>
@@ -2345,7 +2345,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                           emailDigestDays: Number(e.target.value) as 7 | 14 | 30 | 60 | 90,
                         })
                       }
-                      className="min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
+                      className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
                     >
                       <option value={7}>Last 7 days</option>
                       <option value={14}>Last 14 days</option>
@@ -2636,7 +2636,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     return (
                       <label
                         key={eqKey}
-                        className={`min-h-[40px] px-3 rounded-xl border inline-flex items-center gap-2 cursor-pointer ${
+                        className={`min-h-[44px] px-3 rounded-xl border inline-flex items-center gap-2 cursor-pointer ${
                           checked
                             ? 'bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)]/50 border-[var(--cadence-accent)]/50 text-[var(--cadence-accent-text)] dark:text-[var(--cadence-accent-text)]'
                             : 'bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] dark:border-[var(--cadence-border)] text-[var(--cadence-ink-soft)]'
@@ -2836,7 +2836,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                   <select
                     value={newCatBudgetName}
                     onChange={(e) => setNewCatBudgetName(e.target.value)}
-                    className="min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
+                    className="min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5"
                   >
                     {['Food & Canteen', 'Mess', 'Stationery', 'Transport', 'Laundry', 'Gym & Supplements', 'Subscriptions', 'Other'].map(
                       (c) => (
@@ -2853,7 +2853,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     value={newCatBudgetAmt}
                     onChange={(e) => setNewCatBudgetAmt(e.target.value)}
                     placeholder="₹ Limit"
-                    className="w-28 min-h-[40px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 font-mono"
+                    className="w-28 min-h-[44px] rounded-xl bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 font-mono"
                   />
                   <button
                     type="button"
@@ -3221,7 +3221,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         });
                         showToast('Grade scale confirmed.');
                       }}
-                      className="min-h-[40px] px-3 rounded-xl cadence-accent-bg text-white font-semibold"
+                      className="min-h-[44px] px-3 rounded-xl cadence-accent-bg text-white font-semibold"
                     >
                       Confirm Scale
                     </button>
@@ -3234,7 +3234,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         });
                         showToast('Reset to default 10-point scale.');
                       }}
-                      className="min-h-[40px] px-3 rounded-xl border-[var(--cadence-border)] text-[var(--cadence-ink-soft)]"
+                      className="min-h-[44px] px-3 rounded-xl border-[var(--cadence-border)] text-[var(--cadence-ink-soft)]"
                     >
                       Reset Default
                     </button>
@@ -3264,7 +3264,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                             const next = current.map((b, i) => (i === idx ? { ...b, minPct: val } : b));
                             void updateProfile({ gradeScale: next, gradeScaleConfirmed: true });
                           }}
-                          className="w-16 min-h-[34px] rounded-lg cadence-panel overflow-hidden px-2 font-mono text-[16px]"
+                          className="w-16 min-h-[44px] rounded-lg cadence-panel overflow-hidden px-2 font-mono text-[16px]"
                         />
                       </label>
                     </div>
@@ -3356,7 +3356,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     <button
                       type="button"
                       onClick={() => void signInWithGoogle()}
-                      className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] font-medium"
+                      className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] font-medium"
                     >
                       Refresh Google Token
                     </button>
@@ -3365,7 +3365,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                         type="button"
                         data-testid="settings-sync-now-btn"
                         onClick={() => void syncNow()}
-                        className="min-h-[40px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-3.5 rounded-xl cadence-accent-bg text-white font-medium inline-flex items-center gap-1.5"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         <span>Sync now</span>
@@ -3377,7 +3377,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                           type="button"
                           data-testid="settings-popup-signin-btn"
                           onClick={() => void signInWithGoogle()}
-                          className="min-h-[40px] px-3.5 rounded-xl border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] font-medium"
+                          className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] font-medium"
                         >
                           Try popup sign-in
                         </button>
@@ -3385,7 +3385,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                           type="button"
                           data-testid="settings-redirect-signin-btn"
                           onClick={() => void signInWithGoogleRedirect()}
-                          className="min-h-[40px] px-3.5 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] font-medium"
+                          className="min-h-[44px] px-3.5 rounded-xl border border-[#B45309] text-[#B45309] dark:text-[#FBBF24] font-medium"
                         >
                           Try redirect sign-in
                         </button>
@@ -3399,7 +3399,7 @@ export const LifeView: React.FC<LifeViewProps> = ({ initialSubtab, onOpenSetupWi
                     <button
                       type="button"
                       onClick={() => void signOutUser()}
-                      className="min-h-[40px] px-3.5 rounded-xl text-[#B91C1C] font-medium"
+                      className="min-h-[44px] px-3.5 rounded-xl text-[#B91C1C] font-medium"
                     >
                       Sign Out
                     </button>

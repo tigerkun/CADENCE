@@ -344,7 +344,7 @@ export default function LectureRecapPanel() {
           className="w-full rounded-xl border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] p-3 text-base"
         />
 
-        <label className="flex items-start gap-2.5 text-xs cursor-pointer min-h-[40px]">
+        <label className="flex items-start gap-2.5 text-xs cursor-pointer min-h-[44px]">
           <input
             type="checkbox"
             data-testid="lecture-keep-audio-checkbox"
@@ -503,7 +503,7 @@ export default function LectureRecapPanel() {
                   data-testid="lecture-delete-btn"
                   onClick={() => void deleteLectureRecap(rec.id)}
                   aria-label={`Delete lecture recap ${rec.title}`}
-                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
+                  className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]/30 shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

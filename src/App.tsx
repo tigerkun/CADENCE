@@ -752,7 +752,7 @@ export default function App() {
                     void toggleHabitCompletion(h.id, eveningNudge.dateLocal);
                     showToast(`Checked off ${h.title} for today.`);
                   }}
-                  className="min-h-[36px] px-3 rounded-lg bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1"
+                  className="min-h-[44px] px-3 rounded-lg bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] inline-flex items-center gap-1"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Done: {h.title}</span>
@@ -761,7 +761,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleDismissEveningNudge}
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#4B5563] dark:text-[#94A3B8] hover:bg-white/60 dark:hover:bg-[#1E293B]"
+                className="min-h-[44px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#4B5563] dark:text-[#94A3B8] hover:bg-white/60 dark:hover:bg-[#1E293B]"
                 aria-label="Dismiss evening habit nudge"
               >
                 <X className="w-4 h-4" />
@@ -788,7 +788,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={clearRestTimer}
-                  className="min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium text-[#6B7280] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+                  className="min-h-[44px] px-2.5 rounded-lg text-[11px] font-medium text-[#6B7280] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
                 >
                   Stop
                 </button>
@@ -809,7 +809,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={clearFocusTimer}
-                  className="min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium text-[#6B7280] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
+                  className="min-h-[44px] px-2.5 rounded-lg text-[11px] font-medium text-[#6B7280] hover:bg-[#F6F7FA] dark:hover:bg-[#1E222E]"
                 >
                   Stop
                 </button>
@@ -952,7 +952,7 @@ export default function App() {
                   showToast(res.error);
                 }
               }}
-              className="min-h-[32px] px-2.5 rounded-lg bg-white/15 dark:bg-black/10 hover:bg-white/25 dark:hover:bg-black/20 font-semibold inline-flex items-center gap-1 shrink-0"
+              className="min-h-[44px] px-2.5 rounded-lg bg-white/15 dark:bg-black/10 hover:bg-white/25 dark:hover:bg-black/20 font-semibold inline-flex items-center gap-1 shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Undo</span>

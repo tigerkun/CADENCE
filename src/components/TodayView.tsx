@@ -647,7 +647,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             type="button"
             disabled={isSigningIn}
             onClick={() => void signInWithGoogle()}
-            className="min-h-[40px] px-4 rounded-xl bg-[#B45309] text-white text-xs font-semibold hover:bg-[#92400E]"
+            className="min-h-[44px] px-4 rounded-xl bg-[#B45309] text-white text-xs font-semibold hover:bg-[#92400E]"
           >
             {isSigningIn ? 'Reconnecting…' : 'Reconnect Google'}
           </button>
@@ -689,7 +689,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={onOpenSetupWizard}
-              className="min-h-[34px] px-3 rounded-lg cadence-accent-bg text-white font-medium hover:bg-[var(--cadence-accent-hover)]"
+              className="min-h-[44px] px-3 rounded-lg cadence-accent-bg text-white font-medium hover:bg-[var(--cadence-accent-hover)]"
             >
               Run Setup Wizard
             </button>
@@ -708,7 +708,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             type="button"
             onClick={dismissWakeBanner}
             aria-label="Dismiss quote"
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-accent-bg)]/40"
+            className="min-h-[44px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-accent-bg)]/40"
           >
             <X className="w-4 h-4" />
           </button>
@@ -780,7 +780,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => setDayOffset(0)}
-              className={`min-h-[36px] px-3 rounded-md font-medium transition-colors ${
+              className={`min-h-[44px] px-3 rounded-md font-medium transition-colors ${
                 dayOffset === 0
                   ? 'bg-white dark:bg-[var(--cadence-bg-soft)] text-[var(--cadence-ink)]'
                   : 'text-[var(--cadence-ink-soft)]'
@@ -791,7 +791,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => setDayOffset(1)}
-              className={`min-h-[36px] px-3 rounded-md font-medium transition-colors ${
+              className={`min-h-[44px] px-3 rounded-md font-medium transition-colors ${
                 dayOffset === 1
                   ? 'bg-white dark:bg-[var(--cadence-bg-soft)] text-[var(--cadence-ink)]'
                   : 'text-[var(--cadence-ink-soft)]'
@@ -826,7 +826,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 data-testid="today-sync-now-btn"
                 disabled={isAnySyncing}
                 onClick={() => void syncNow()}
-                className="ml-1 min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
+                className="ml-1 min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
                 title="Bypass 15-min cache and sync Calendar, Classroom & Gmail now"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isAnySyncing ? 'animate-spin' : ''}`} />
@@ -1171,7 +1171,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 shrink-0"
+                            className="min-h-[44px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 shrink-0"
                             title="Open in Maps"
                           >
                             <MapPin className="w-3.5 h-3.5" />
@@ -1194,7 +1194,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             onClick={() =>
                               void handleMarkAttendance(item.courseId!, item.blockId!, item.attendanceStatus, 'attended')
                             }
-                            className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
+                            className={`min-h-[44px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
                               item.attendanceStatus === 'attended'
                                 ? 'bg-[#DCFCE7] dark:bg-[#052E16] border-[#15803D]/40 text-[#15803D] dark:text-[#34D399]'
                                 : 'border-[#E4E7EF] dark:border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]'
@@ -1207,7 +1207,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             onClick={() =>
                               void handleMarkAttendance(item.courseId!, item.blockId!, item.attendanceStatus, 'missed')
                             }
-                            className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
+                            className={`min-h-[44px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
                               item.attendanceStatus === 'missed'
                                 ? 'bg-[#FEE2E2] dark:bg-[#450A0A] border-[#B91C1C]/40 text-[#B91C1C] dark:text-[#F87171]'
                                 : 'border-[#E4E7EF] dark:border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]'
@@ -1220,7 +1220,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             onClick={() =>
                               void handleMarkAttendance(item.courseId!, item.blockId!, item.attendanceStatus, 'cancelled')
                             }
-                            className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
+                            className={`min-h-[44px] px-2.5 rounded-lg text-xs font-medium border transition-colors ${
                               item.attendanceStatus === 'cancelled'
                                 ? 'bg-[#FEF3C7] dark:bg-[#451A03] border-[#B45309]/40 text-[#B45309] dark:text-[#FBBF24]'
                                 : 'border-[#E4E7EF] dark:border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]'
@@ -1232,7 +1232,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             <button
                               type="button"
                               onClick={() => void setAttendanceStatus(item.courseId!, item.blockId!, selectedDateLocal, null)}
-                              className="min-h-[36px] px-2 rounded-lg text-xs text-[var(--cadence-ink-soft)] hover:text-[#111827] dark:hover:text-[#F1F5F9] inline-flex items-center gap-1"
+                              className="min-h-[44px] px-2 rounded-lg text-xs text-[var(--cadence-ink-soft)] hover:text-[#111827] dark:hover:text-[#F1F5F9] inline-flex items-center gap-1"
                               title="Undo attendance mark"
                             >
                               <RotateCcw className="w-3 h-3" />
@@ -1241,7 +1241,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenVoiceCapture(item.courseId)}
-                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1 ml-auto"
+                            className="min-h-[44px] px-2.5 rounded-lg text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1 ml-auto"
                           >
                             <Mic className="w-3.5 h-3.5" />
                             <span>Dictate HW</span>
@@ -1259,7 +1259,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                                 linkCalendarEventToCourse(item.calendarEvent!.id, e.target.value);
                               }
                             }}
-                            className="min-h-[36px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 text-xs text-[var(--cadence-ink-soft)] md-compact"
+                            className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2.5 text-xs text-[var(--cadence-ink-soft)] md-compact"
                             aria-label="Link calendar event to course"
                           >
                             <option value="">Link to timetable class…</option>
@@ -1278,7 +1278,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => void handleQuickWater()}
-                            className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
+                            className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
                           >
                             <Droplets className="w-3.5 h-3.5 text-[var(--cadence-accent-text)]" />
                             <span>+250ml Water</span>
@@ -1286,7 +1286,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => void handleQuickProtein(item.meal!.proteinGrams ?? 18)}
-                            className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
+                            className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
                           >
                             <Utensils className="w-3.5 h-3.5 text-[#15803D] dark:text-[#34D399]" />
                             <span>Log +{item.meal.proteinGrams ?? 18}g Protein</span>
@@ -1300,7 +1300,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onNavigateTab('gym_mess', 'gym')}
-                            className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1.5"
+                            className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1.5"
                           >
                             <Dumbbell className="w-3.5 h-3.5 text-[#7C3AED] dark:text-[#A78BFA]" />
                             <span>Open Workout &amp; Rest Timer</span>
@@ -1314,7 +1314,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onNavigateTab('tasks')}
-                            className="min-h-[36px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1.5"
+                            className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-xs font-medium text-[var(--cadence-accent-text)] hover:bg-[#EFF6FF] dark:hover:bg-[#172554]/40 inline-flex items-center gap-1.5"
                           >
                             <BookOpen className="w-3.5 h-3.5" />
                             <span>Open Task Breakdown</span>

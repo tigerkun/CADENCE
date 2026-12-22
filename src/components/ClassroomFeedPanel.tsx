@@ -145,7 +145,7 @@ export const ClassroomFeedPanel: React.FC = () => {
           data-testid="run-bounded-sync-btn-classroom"
           disabled={fullSyncRunning}
           onClick={() => void syncNow()}
-          className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+          className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E7EF] dark:border-[#262B38] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${fullSyncRunning ? 'animate-spin' : ''}`} />
           {fullSyncRunning ? 'Syncing…' : 'Sync now'}

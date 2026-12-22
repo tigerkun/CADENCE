@@ -333,7 +333,7 @@ export default function BillSplittingPanel() {
                       type="button"
                       data-testid="bill-split-settle-btn"
                       onClick={() => void handleSettleTransfer(t)}
-                      className="min-h-[40px] px-3 rounded-lg cadence-accent-bg text-xs font-semibold inline-flex items-center gap-1.5"
+                      className="min-h-[44px] px-3 rounded-lg cadence-accent-bg text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Settle up</span>
@@ -450,7 +450,7 @@ export default function BillSplittingPanel() {
                       setCustomValues((prev) => ({ ...prev, [p.id]: e.target.value }))
                     }
                     placeholder={splitMode === 'exact' ? '₹' : splitMode === 'percentage' ? '%' : 'wt'}
-                    className="w-24 min-h-[40px] rounded-lg border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-2 text-base"
+                    className="w-24 min-h-[44px] rounded-lg border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#161922] px-2 text-base"
                   />
                 )}
                 {checked && previewShare !== undefined && (
@@ -464,7 +464,7 @@ export default function BillSplittingPanel() {
         </div>
 
         {paidBy === SELF_PERSON_ID && (
-          <label className="flex items-center gap-2 text-xs text-[#4B5563] dark:text-[#CBD5E1] cursor-pointer min-h-[40px]">
+          <label className="flex items-center gap-2 text-xs text-[#4B5563] dark:text-[#CBD5E1] cursor-pointer min-h-[44px]">
             <input
               type="checkbox"
               checked={linkToPayments}
@@ -514,7 +514,7 @@ export default function BillSplittingPanel() {
                   type="button"
                   onClick={() => void deleteSplitExpense(exp.id)}
                   aria-label={`Delete split expense ${exp.title}`}
-                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-white dark:hover:bg-[#161922] shrink-0"
+                  className="min-h-[44px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#B91C1C] dark:text-[#F87171] hover:bg-white dark:hover:bg-[#161922] shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

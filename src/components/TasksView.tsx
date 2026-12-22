@@ -605,14 +605,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       await dismissShortcutExtract(entry.id);
                       showToast(`Saved ${added} Shortcut task${added > 1 ? 's' : ''}.`);
                     }}
-                    className="min-h-[36px] px-3 rounded-lg cadence-accent-bg text-white font-medium hover:bg-[var(--cadence-accent-hover)]"
+                    className="min-h-[44px] px-3 rounded-lg cadence-accent-bg text-white font-medium hover:bg-[var(--cadence-accent-hover)]"
                   >
                     Save ({entry.tasks.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => void dismissShortcutExtract(entry.id)}
-                    className="min-h-[36px] px-2 text-[var(--cadence-ink-soft)]"
+                    className="min-h-[44px] px-2 text-[var(--cadence-ink-soft)]"
                   >
                     Dismiss
                   </button>
@@ -644,7 +644,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     type="button"
                     disabled={!isOnline}
                     onClick={() => onOpenVoiceCapture(rec.activeCourseId ?? null, rec)}
-                    className="min-h-[36px] px-3 rounded-lg cadence-accent-bg text-white font-medium disabled:opacity-50"
+                    className="min-h-[44px] px-3 rounded-lg cadence-accent-bg text-white font-medium disabled:opacity-50"
                   >
                     Transcribe &amp; Review
                   </button>
@@ -655,7 +655,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       await loadPendingVoice();
                       showToast('Deleted queued recording.');
                     }}
-                    className="min-h-[36px] px-2 text-[#B91C1C]"
+                    className="min-h-[44px] px-2 text-[#B91C1C]"
                   >
                     Discard
                   </button>
@@ -718,14 +718,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleConfirmExtracted()}
-                  className="min-h-[40px] px-4 rounded-lg cadence-accent-bg text-white text-xs font-medium"
+                  className="min-h-[44px] px-4 rounded-lg cadence-accent-bg text-white text-xs font-medium"
                 >
                   Save All
                 </button>
                 <button
                   type="button"
                   onClick={() => setExtractedPreview(null)}
-                  className="min-h-[40px] px-3 rounded-lg text-xs text-[var(--cadence-ink-soft)]"
+                  className="min-h-[44px] px-3 rounded-lg text-xs text-[var(--cadence-ink-soft)]"
                 >
                   Discard
                 </button>
@@ -835,7 +835,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             type="button"
             disabled={isSigningIn}
             onClick={() => void signInWithGoogle()}
-            className="min-h-[36px] px-3 rounded-lg bg-[#B91C1C] text-white font-semibold shrink-0"
+            className="min-h-[44px] px-3 rounded-lg bg-[#B91C1C] text-white font-semibold shrink-0"
           >
             {isSigningIn ? 'Reconnecting…' : 'Reconnect Google'}
           </button>
@@ -861,7 +861,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowClassFilterPanel(true)}
-                className="min-h-[36px] px-3 rounded-lg border border-[var(--cadence-accent)]/40 font-medium text-[var(--cadence-accent-text)]"
+                className="min-h-[44px] px-3 rounded-lg border border-[var(--cadence-accent)]/40 font-medium text-[var(--cadence-accent-text)]"
               >
                 Review Classes
               </button>
@@ -874,7 +874,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     .map((c) => c.id);
                   void saveClassroomSelection(classroomSelection.selectedIds, excluded, true);
                 }}
-                className="min-h-[36px] px-3.5 rounded-lg cadence-accent-bg text-white font-semibold"
+                className="min-h-[44px] px-3.5 rounded-lg cadence-accent-bg text-white font-semibold"
               >
                 Confirm Current Classes
               </button>
@@ -906,7 +906,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       const nextSel = Array.from(new Set([...classroomSelection.selectedIds, nc.id]));
                       void saveClassroomSelection(nextSel, classroomSelection.excludedIds, true);
                     }}
-                    className="min-h-[32px] px-3 rounded-lg bg-[#15803D] text-white font-semibold"
+                    className="min-h-[44px] px-3 rounded-lg bg-[#15803D] text-white font-semibold"
                   >
                     Add
                   </button>
@@ -916,7 +916,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       const nextExc = Array.from(new Set([...classroomSelection.excludedIds, nc.id]));
                       void saveClassroomSelection(classroomSelection.selectedIds, nextExc, true);
                     }}
-                    className="min-h-[32px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)]"
+                    className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)]"
                   >
                     Exclude
                   </button>
@@ -934,7 +934,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('pending')}
-              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
+              className={`min-h-[44px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
                 tab === 'pending'
                   ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                   : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -945,7 +945,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('missed')}
-              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
+              className={`min-h-[44px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
                 tab === 'missed'
                   ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                   : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -956,7 +956,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('completed')}
-              className={`min-h-[40px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
+              className={`min-h-[44px] px-3.5 text-xs font-medium border-b-2 pb-1 ${
                 tab === 'completed'
                   ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                   : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -967,7 +967,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('announcements')}
-              className={`min-h-[40px] px-3.5 text-xs font-medium inline-flex items-center gap-1.5 border-b-2 pb-1 ${
+              className={`min-h-[44px] px-3.5 text-xs font-medium inline-flex items-center gap-1.5 border-b-2 pb-1 ${
                 tab === 'announcements'
                   ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
                   : 'border-b-transparent text-[var(--cadence-ink-soft)]'
@@ -1067,7 +1067,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           true
                         )
                       }
-                      className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)]"
+                      className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)]"
                     >
                       Select All
                     </button>
@@ -1075,7 +1075,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmRemoveExcluded(true)}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-[#DC2626]/30 text-[#B91C1C] dark:text-[#F87171]"
+                        className="min-h-[44px] px-2.5 rounded-lg border border-[#DC2626]/30 text-[#B91C1C] dark:text-[#F87171]"
                       >
                         Remove data from excluded classes
                       </button>
@@ -1089,7 +1089,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           setConfirmRemoveExcluded(false);
                           showToast(`Removed ${removed} stored item(s) from excluded classes.`);
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg bg-[#B91C1C] text-white font-semibold"
+                        className="min-h-[44px] px-2.5 rounded-lg bg-[#B91C1C] text-white font-semibold"
                       >
                         Confirm remove stored data
                       </button>
@@ -1099,7 +1099,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowClassFilterPanel(false)}
-                  className="min-h-[34px] px-2.5 rounded-lg text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)] dark:hover:text-[var(--cadence-ink)]"
+                  className="min-h-[44px] px-2.5 rounded-lg text-[var(--cadence-ink-soft)] hover:text-[var(--cadence-ink)] dark:hover:text-[var(--cadence-ink)]"
                 >
                   Done
                 </button>
@@ -1122,14 +1122,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void applyClassroomToggle(pendingExcludeWarningCourseId, true)}
-                    className="min-h-[32px] px-3 rounded-lg bg-[#B45309] text-white font-semibold"
+                    className="min-h-[44px] px-3 rounded-lg bg-[#B45309] text-white font-semibold"
                   >
                     Exclude anyway
                   </button>
                   <button
                     type="button"
                     onClick={() => setPendingExcludeWarningCourseId(null)}
-                    className="min-h-[32px] px-3 rounded-lg border border-[#F59E0B]/40"
+                    className="min-h-[44px] px-3 rounded-lg border border-[#F59E0B]/40"
                   >
                     Keep
                   </button>
@@ -1265,7 +1265,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       setShowAddForm(true);
                       setTab('pending');
                     }}
-                    className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)]"
+                    className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)]"
                   >
                     + Turn into Task
                   </button>
@@ -1274,7 +1274,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       href={ann.alternateLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[34px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] inline-flex items-center gap-1 hover:underline"
+                      className="min-h-[44px] px-3 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-accent-text)] inline-flex items-center gap-1 hover:underline"
                     >
                       <span>Open in Classroom</span>
                       <ExternalLink className="w-3 h-3" />
@@ -1438,7 +1438,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           void saveTask({ ...task, weightPct: nextVal });
                         }}
                         placeholder="—"
-                        className="w-16 min-h-[34px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-xs md-compact"
+                        className="w-16 min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 font-mono text-xs md-compact"
                       />
                     </label>
 
@@ -1446,7 +1446,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       value={task.effort}
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => void saveTask({ ...task, effort: e.target.value as TaskEffort })}
-                      className="min-h-[34px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs md-compact"
+                      className="min-h-[44px] rounded-lg bg-[var(--cadence-bg-soft)] border-[var(--cadence-border)] px-2 text-xs md-compact"
                       aria-label="Task effort"
                     >
                       <option value="low">Low effort</option>
@@ -1476,7 +1476,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         e.stopPropagation();
                         void handleSplitTask(task);
                       }}
-                      className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
+                      className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
                     >
                       {splittingId === task.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1499,7 +1499,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             popupMinutesBefore: 60,
                           });
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
+                        className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1 font-medium"
                       >
                         <Bell className="w-3.5 h-3.5 text-[#15803D] dark:text-[#34D399]" />
                         <span>Add Cal Alert</span>
@@ -1518,7 +1518,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             summary: task.title,
                           });
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-[#15803D]/30 text-[#15803D] dark:text-[#34D399] inline-flex items-center gap-1 font-medium"
+                        className="min-h-[44px] px-2.5 rounded-lg border border-[#15803D]/30 text-[#15803D] dark:text-[#34D399] inline-flex items-center gap-1 font-medium"
                       >
                         <BellOff className="w-3.5 h-3.5" />
                         <span>Remove Cal Alert</span>
@@ -1532,7 +1532,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           e.stopPropagation();
                           handleDownloadIcs(task);
                         }}
-                        className="min-h-[34px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] inline-flex items-center gap-1"
+                        className="min-h-[44px] px-2.5 rounded-lg border-[var(--cadence-border)] text-[var(--cadence-ink-soft)] inline-flex items-center gap-1"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>.ics Alert</span>
@@ -1546,7 +1546,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         void deleteTask(task.id);
                         showToast('Deleted task.');
                       }}
-                      className="min-h-[34px] px-2 text-[var(--cadence-ink-soft)] hover:text-[#B91C1C] ml-auto"
+                      className="min-h-[44px] px-2 text-[var(--cadence-ink-soft)] hover:text-[#B91C1C] ml-auto"
                       aria-label="Delete task"
                     >
                       <Trash2 className="w-4 h-4" />

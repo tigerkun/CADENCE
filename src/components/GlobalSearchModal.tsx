@@ -246,7 +246,7 @@ export default function GlobalSearchModal({ open, onClose }: GlobalSearchModalPr
                           key={item}
                           type="button"
                           onClick={() => setQuery(item)}
-                          className="min-h-[40px] px-3 rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] text-xs font-medium"
+                          className="min-h-[44px] px-3 rounded-xl bg-[#F6F7FA] dark:bg-[#1E222E] text-xs font-medium"
                         >
                           {item}
                         </button>
