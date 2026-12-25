@@ -9,6 +9,7 @@ import {
   computeOverallHabitSummary,
   computeWeeklyHabitCells,
   getStreakState,
+  computeHabitHeatmap,
   milestonesAchieved,
   nextMilestone,
   STREAK_MILESTONES,
@@ -131,6 +132,7 @@ export const HabitStreakCard: React.FC<HabitStreakCardProps> = ({ todayLocal, co
   ]);
   const achieved = useMemo(() => milestonesAchieved(summary.allDoneStreak), [summary.allDoneStreak]);
   const next = useMemo(() => nextMilestone(summary.allDoneStreak), [summary.allDoneStreak]);
+  const heatmapCells = useMemo(() => computeHabitHeatmap(habits, todayLocal, 8), [habits, todayLocal]);
   const todayFreeze = freezeDates.includes(todayLocal);
 
   const lastCelebrated = useRef<number | null>(null);
@@ -195,8 +197,22 @@ export const HabitStreakCard: React.FC<HabitStreakCardProps> = ({ todayLocal, co
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${colors.circle}`}>
-            <Flame className="w-5 h-5" />
+          <div
+            className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
+              state === 'broken' ? 'bg-[#9CA3AF] dark:bg-[#4B5563]' : ''
+            }`}
+            style={
+              state === 'broken'
+                ? undefined
+                : {
+                    background:
+                      'radial-gradient(circle at 32% 28%, #FDE68A 0%, #FB923C 55%, #EA580C 100%)',
+                    boxShadow:
+                      '0 6px 14px rgba(234,88,12,0.35), inset 0 1px 0 rgba(255,255,255,0.55)',
+                  }
+            }
+          >
+            <Flame className={`w-6 h-6 ${state === 'broken' ? 'text-white' : 'text-white drop-shadow-sm'}`} />
           </div>
           <div className="min-w-0 space-y-0.5">
             <div className="text-eyebrow">Habit Streak</div>
@@ -235,6 +251,43 @@ export const HabitStreakCard: React.FC<HabitStreakCardProps> = ({ todayLocal, co
           </div>
         )}
       </div>
+
+      {/* Milestone chain — achieved solid, next ringed, rest muted */}
+      {!compact && (
+        <div className="flex items-center gap-1.5" data-testid="streak-milestone-chain">
+          {STREAK_MILESTONES.map((m, i) => {
+            const isAchieved = achieved.includes(m);
+            const isNext = next === m;
+            return (
+              <React.Fragment key={m}>
+                {i > 0 && <span className="h-px flex-1 bg-[#E4E7EF] dark:bg-[#262B38]" />}
+                <span
+                  className={`flex flex-col items-center gap-0.5 shrink-0 ${
+                    isAchieved
+                      ? 'text-[#15803D] dark:text-[#34D399]'
+                      : isNext
+                      ? 'text-[#B45309] dark:text-[#FBBF24]'
+                      : 'text-[var(--cadence-ink-soft)]'
+                  }`}
+                  title={`${m}-day milestone${isAchieved ? ' — achieved' : isNext ? ' — next' : ''}`}
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                      isAchieved
+                        ? 'bg-[#EA580C] text-white shadow-[0_2px_6px_rgba(234,88,12,0.35)]'
+                        : isNext
+                        ? 'bg-[#FEF3C7] dark:bg-[#451A03] ring-2 ring-[#EA580C] text-[#B45309] dark:text-[#FBBF24]'
+                        : 'bg-[#ECEFF5] dark:bg-[#1A1D24] text-[var(--cadence-ink-soft)]'
+                    }`}
+                  >
+                    {isAchieved ? '✓' : m}
+                  </span>
+                </span>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      )}
 
       {/* Today's progress */}
       <div className="space-y-1.5">
@@ -291,6 +344,46 @@ export const HabitStreakCard: React.FC<HabitStreakCardProps> = ({ todayLocal, co
             <span>Partial</span>
             <span className={`w-2 h-2 rounded-full ${cellStatusClass('freeze')} shrink-0`} />
             <span>Freeze</span>
+          </div>
+        </section>
+      )}
+
+      {/* Consistency heatmap — flame intensity scale */}
+      {!compact && (
+        <section className="space-y-1.5 border-t border-[var(--cadence-border)]/50 pt-3">
+          <div className="text-eyebrow">Consistency — last 8 weeks</div>
+          <div className="grid grid-cols-8 gap-[3px]" data-testid="streak-heatmap">
+            {Array.from({ length: 7 }).map((_, row) =>
+              Array.from({ length: 8 }).map((_, col) => {
+                const cell = heatmapCells[col * 7 + row];
+                if (!cell) return <span key={`${row}-${col}`} />;
+                const levelClass =
+                  cell.level === 3
+                    ? 'bg-[#E64D05] dark:bg-[#EA580C]'
+                    : cell.level === 2
+                    ? 'bg-[#FA8C26] dark:bg-[#EA580C]/70'
+                    : cell.level === 1
+                    ? 'bg-[#F2CC8C] dark:bg-[#92400E]/60'
+                    : 'bg-[#ECEFF5] dark:bg-[#1A1D24]';
+                return (
+                  <span
+                    key={cell.dateLocal}
+                    title={`${cell.dateLocal}: level ${cell.level}`}
+                    className={`aspect-square rounded-[3px] ${levelClass}`}
+                  />
+                );
+              })
+            )}
+          </div>
+          <div className="flex items-center gap-2 text-[10px] text-[var(--cadence-ink-soft)]">
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#ECEFF5] dark:bg-[#1A1D24] shrink-0" />
+            <span>None</span>
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#F2CC8C] dark:bg-[#92400E]/60 shrink-0" />
+            <span>Low</span>
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#FA8C26] dark:bg-[#EA580C]/70 shrink-0" />
+            <span>Med</span>
+            <span className="w-2.5 h-2.5 rounded-[3px] bg-[#E64D05] dark:bg-[#EA580C] shrink-0" />
+            <span>All done</span>
           </div>
         </section>
       )}

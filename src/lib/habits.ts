@@ -394,6 +394,40 @@ export function computeWeeklyHabitCells(
   });
 }
 
+export interface HabitHeatmapCell {
+  dateLocal: string;
+  level: 0 | 1 | 2 | 3;
+}
+
+/**
+ * GitHub-style consistency heatmap: `weeks` columns × 7 day rows ending on
+ * todayLocal (oldest -> today, row-major). Level = fraction of habits
+ * completed that day: 0 = none, 1 = <50%, 2 = >=50%, 3 = all done.
+ */
+export function computeHabitHeatmap(
+  habits: DailyHabit[],
+  todayLocal: string,
+  weeks = 8
+): HabitHeatmapCell[] {
+  const safeWeeks = Math.max(1, Math.min(26, Math.floor(weeks)));
+  const totalDays = safeWeeks * 7;
+  const total = habits.length;
+  const habitSets = habits.map((h) => new Set(normalizeCompletedDates(h.completedDates)));
+  const cells: HabitHeatmapCell[] = [];
+  for (let offset = -(totalDays - 1); offset <= 0; offset++) {
+    const dateLocal = addDaysToLocalDate(todayLocal, offset);
+    if (total === 0) {
+      cells.push({ dateLocal, level: 0 });
+      continue;
+    }
+    const done = habitSets.filter((set) => set.has(dateLocal)).length;
+    const frac = done / total;
+    const level: 0 | 1 | 2 | 3 = frac === 0 ? 0 : frac >= 1 ? 3 : frac >= 0.5 ? 2 : 1;
+    cells.push({ dateLocal, level });
+  }
+  return cells;
+}
+
 export type StreakState = 'active' | 'at_risk' | 'broken' | 'milestone';
 
 export function getStreakState(stats: OverallHabitSummary, todayLocal: string): StreakState {

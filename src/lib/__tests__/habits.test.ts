@@ -13,6 +13,7 @@ import {
   milestonesAchieved,
   nextMilestone,
   applyFreezeIfNeeded,
+  computeHabitHeatmap,
 } from '../habits';
 import { SCHEMA_VERSION, type DailyHabit } from '../../types/cadence';
 
@@ -325,6 +326,53 @@ describe('Daily Habits & Progress Streaks', () => {
       const decision = applyFreezeIfNeeded({ stats: broken, todayLocal: '2026-11-30', freezeDates: [] });
       assert.equal(decision.shouldApply, false);
       assert.equal(decision.reason, 'streak_already_broken');
+    });
+  });
+
+  describe('habit heatmap', () => {
+    const mkHabit = (id: string, dates: string[]): DailyHabit => ({
+      ownerId: 'u1',
+      id,
+      title: id,
+      category: 'personal',
+      completedDates: dates,
+      createdAtUtc: '2026-11-01T00:00:00.000Z',
+      updatedAtUtc: '2026-11-30T00:00:00.000Z',
+      schemaVersion: SCHEMA_VERSION,
+    });
+
+    it('returns weeks*7 cells ending on todayLocal, oldest to newest', () => {
+      const cells = computeHabitHeatmap([], '2026-11-30', 2);
+      assert.equal(cells.length, 14);
+      assert.equal(cells[0].dateLocal, '2026-11-17');
+      assert.equal(cells[cells.length - 1].dateLocal, '2026-11-30');
+      assert.ok(cells.every((c) => c.level === 0));
+    });
+
+    it('levels reflect fraction of habits completed per day', () => {
+      const habits = [
+        mkHabit('a', ['2026-11-30']),
+        mkHabit('b', ['2026-11-30']),
+        mkHabit('c', ['2026-11-29']),
+      ];
+      const cells = computeHabitHeatmap(habits, '2026-11-30', 1);
+      const today = cells.find((c) => c.dateLocal === '2026-11-30');
+      const yesterday = cells.find((c) => c.dateLocal === '2026-11-29');
+      const older = cells.find((c) => c.dateLocal === '2026-11-28');
+      assert.equal(today?.level, 2); // 2/3 habits -> >=50% but not all
+      assert.equal(yesterday?.level, 1); // 1/3 -> <50%
+      assert.equal(older?.level, 0);
+    });
+
+    it('level 3 requires ALL habits done that day', () => {
+      const habits = [mkHabit('a', ['2026-11-30']), mkHabit('b', ['2026-11-30'])];
+      const cells = computeHabitHeatmap(habits, '2026-11-30', 1);
+      assert.equal(cells.find((c) => c.dateLocal === '2026-11-30')?.level, 3);
+    });
+
+    it('clamps weeks to a sane range', () => {
+      assert.equal(computeHabitHeatmap([], '2026-11-30', 0).length, 7);
+      assert.equal(computeHabitHeatmap([], '2026-11-30', 100).length, 26 * 7);
     });
   });
 });
