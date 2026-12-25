@@ -57,6 +57,7 @@ import {
   selectBestExercisesForDay,
 } from '../lib/gymEngine';
 import { CadenceMascot } from './CadenceMascot';
+import { HabitStreakCard } from './HabitStreakCard';
 import { listRemindersDueOnDate } from '../lib/personalReminders';
 import { partitionAndRankTasks, PRIORITY_PRESET_META } from '../lib/priority';
 import {
@@ -1075,6 +1076,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </span>
         </button>
       </section>
+
+      {/* Habit Streak card — card order position 2, right after the hero/study area */}
+      {isCardVisible('habit_streak') && (
+        <div style={cardOrderStyle('habit_streak')}>
+          <HabitStreakCard todayLocal={todayParts.dateLocal} compact={false} />
+        </div>
+      )}
 
       {/* Today allowlist — glanceable in 2 seconds */}
       {/* 1. Hero: date + next-class/live banner (above) */}

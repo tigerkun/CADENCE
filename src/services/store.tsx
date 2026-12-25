@@ -463,6 +463,7 @@ interface CadenceContextValue {
   saveCourse: (course: Course) => Promise<void>;
   deleteCourse: (courseId: string) => Promise<void>;
   setAttendanceStatus: (courseId: string, blockId: string, dateLocal: string, status: AttendanceStatus | null) => Promise<void>;
+  consumeStreakFreeze: (dateLocal: string) => Promise<void>;
   saveTask: (task: TaskItem) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
   markTaskOpened: (taskId: string) => Promise<void>;
@@ -2341,6 +2342,14 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await dispatchAction('attendance.setStatus', { courseId, blockId, dateLocal, status });
     },
     [dispatchAction]
+  );
+
+  const consumeStreakFreeze = useCallback(
+    async (dateLocal: string) => {
+      const next = Array.from(new Set([...(profile.streakFreezeDates ?? []), dateLocal]));
+      await updateProfile({ streakFreezeDates: next });
+    },
+    [dispatchAction, updateProfile, profile.streakFreezeDates]
   );
 
   const saveTask = useCallback(
@@ -4310,6 +4319,7 @@ export const CadenceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     saveCourse,
     deleteCourse,
     setAttendanceStatus,
+    consumeStreakFreeze,
     saveTask,
     deleteTask,
     markTaskOpened,

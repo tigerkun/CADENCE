@@ -466,3 +466,12 @@ export function classEntriesForToday(plan: { entries: Array<{ kind: string; atUt
     (e) => e.kind === 'class' && dateOfUtc(e.atUtc) === todayLocal,
   );
 }
+
+/**
+ * In-app / push body text for the evening at-risk streak nudge.
+ * Respects profile.notifications.habitsNudgeTimeLocal (default 20:00).
+ */
+export function streakAtRiskNudgeText(streakDays: number): string {
+  if (streakDays === 0) return "Your streak is broken. Check off today's habits to start again.";
+  return `Finish today to keep your ${streakDays}-day streak alive.`;
+}

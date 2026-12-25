@@ -381,7 +381,7 @@ describe('S3b Part A — Voice Command Declarations & Execution Engine', () => {
       assert.ok(res.answerCards[0].rows.length >= 2);
       assert.equal(res.answerCards[1].queryName, 'queryWeekWorkload');
       assert.equal(res.answerCards[2].queryName, 'queryAttendanceSummary');
-      assert.match(res.answerCards[2].headline, /CS301/);
+      assert.match(res.answerCards[2].headline, /Database Management Systems: 100%/);
       assert.equal(res.undoEntryIds.length, 0);
     }
     assert.equal(h.undoStack.size(), 0);

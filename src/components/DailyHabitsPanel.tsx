@@ -24,6 +24,7 @@ import {
   STARTER_HABIT_TEMPLATES,
 } from '../lib/habits';
 import { useCadence } from '../services/store';
+import { HabitStreakCard } from './HabitStreakCard';
 import { SCHEMA_VERSION, type DailyHabit, type HabitCategory } from '../types/cadence';
 
 interface DailyHabitsPanelProps {
@@ -273,36 +274,7 @@ export const DailyHabitsPanel: React.FC<DailyHabitsPanelProps> = ({ todayLocal }
           />
         </div>
 
-        {/* Simple Progress Streaks Strip */}
-        <div className="grid grid-cols-3 gap-3 pt-1">
-          <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2.5">
-            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">All-Done Streak</div>
-            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-lg font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
-              <Flame
-                className={`w-4 h-4 ${
-                  summary.allDoneStreak > 0
-                    ? 'text-[#B45309] dark:text-[#FBBF24]'
-                    : 'text-[#9CA3AF] dark:text-[#4B5563]'
-                }`}
-              />
-              <span>{summary.allDoneStreak}d</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2.5">
-            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">Top Active Streak</div>
-            <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
-              {summary.bestSingleHabitStreak}d
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-[#F6F7FA] dark:bg-[#0D0F14] border border-[#E4E7EF] dark:border-[#262B38] px-3.5 py-2.5">
-            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8]">Active Days (7d)</div>
-            <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#111827] dark:text-[#F1F5F9]">
-              {summary.activeDaysLast7} / 7
-            </div>
-          </div>
-        </div>
+        <HabitStreakCard todayLocal={todayLocal} compact />
 
         {/* Simple 8:00 PM Daily Habit Nudge Toggle */}
         <div className="pt-3 border-t border-[#E4E7EF] dark:border-[#262B38] flex flex-wrap items-center justify-between gap-3">

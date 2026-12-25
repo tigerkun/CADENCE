@@ -6,6 +6,7 @@ import type {
   Course,
   DayOrderOverride,
 } from '../types/cadence';
+import { addDaysToLocalDate, dayOfWeekForLocalDate } from '../lib/dates';
 
 export interface AttendanceSummary {
   attended: number;
@@ -241,4 +242,95 @@ export function computeOverallAttendance(
     targetPct: defaultTargetPct,
     mode,
   });
+}
+
+export interface CourseAttendanceStreak {
+  currentStreak: number; // consecutive class-days attended ending at the most recent class day
+  bestStreak: number; // historical max consecutive attended class days
+  lastClassDate: string | null;
+  lastStatus: 'attended' | 'missed' | 'cancelled' | 'unmarked' | null;
+}
+
+/**
+ * Consecutive class-days attended for a single course.
+ * 'attended' extends, 'missed' resets to 0, 'cancelled' and non-class days
+ * are neutral (don't break, don't extend). Mirrors the habit streak anchor:
+ * count from today if attended, else from the most recent class day.
+ */
+export function computeCourseAttendanceStreak(params: {
+  course: Course;
+  logs: AttendanceLog[];
+  todayLocal: string;
+  academicEvents?: AcademicEvent[];
+  term?: AcademicTerm;
+}): CourseAttendanceStreak {
+  const { course, logs, todayLocal, academicEvents = [], term } = params;
+  const holidaySet = buildHolidayDateSet(term ?? ({} as AcademicTerm), academicEvents);
+  const courseLogs = logs.filter((l) => l.courseId === course.id);
+  const blocks = Object.values(course.scheduleBlocksById);
+
+  // Best rank per date: attended > missed > cancelled > unmarked.
+  const rank: Record<string, number> = { attended: 3, missed: 2, cancelled: 1, unmarked: 0 };
+  const statusByDate = new Map<string, 'attended' | 'missed' | 'cancelled' | 'unmarked'>();
+  for (const l of courseLogs) {
+    const prev = statusByDate.get(l.dateLocal);
+    if (prev === undefined || rank[l.status] > rank[prev]) {
+      statusByDate.set(l.dateLocal, l.status);
+    }
+  }
+
+  let currentStreak = 0;
+  let bestStreak = 0;
+  let running = 0;
+  let bestRunning = 0;
+  let started = false;
+  let currentStopped = false;
+  let lastClassDate: string | null = null;
+  let lastStatus: 'attended' | 'missed' | 'cancelled' | 'unmarked' | null = null;
+
+  for (let offset = 0; offset >= -366; offset--) {
+    const d = addDaysToLocalDate(todayLocal, offset);
+    if (holidaySet.has(d)) continue;
+    const dow = dayOfWeekForLocalDate(d);
+    if (!blocks.some((b) => b.dayOfWeek === dow)) continue; // not a class day
+    const st = statusByDate.get(d);
+    if (st === undefined) continue; // no log on this class day -> neutral, skip
+
+    if (!started) {
+      lastClassDate = d;
+      lastStatus = st;
+      started = true;
+      if (st === 'missed') {
+        currentStreak = 0;
+        currentStopped = true;
+        running = 0;
+      } else if (st === 'attended') {
+        currentStreak = 1;
+        running = 1;
+      } else {
+        currentStreak = 0;
+        running = 0; // neutral anchor (cancelled) -> count from previous class day
+      }
+    } else if (!currentStopped) {
+      if (st === 'attended') {
+        running += 1;
+        currentStreak = running;
+      } else if (st === 'missed') {
+        currentStopped = true;
+        running = 0;
+      }
+      // neutral days keep running unchanged
+    }
+
+    // Historical best streak (independent scan).
+    if (st === 'attended') {
+      bestRunning += 1;
+      if (bestRunning > bestStreak) bestStreak = bestRunning;
+    } else if (st === 'missed') {
+      bestRunning = 0;
+    }
+    // neutral days don't break the historical scan
+  }
+
+  return { currentStreak, bestStreak, lastClassDate, lastStatus };
 }

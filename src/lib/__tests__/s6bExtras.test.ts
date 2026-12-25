@@ -268,7 +268,7 @@ describe('Customization Pack — Validated UI Prefs, WCAG AA, Priority Presets, 
     assert.equal(validated.weekStartDay, 1);
     assert.equal(validated.priorityPreset, 'balanced');
     assert.equal(validated.todayCardOrder[0], 'mess_today');
-    assert.equal(validated.todayCardOrder.length, 8);
+    assert.equal(validated.todayCardOrder.length, 9);
     assert.deepEqual(validated.hiddenTodayCards, ['email_digest']);
     assert.deepEqual(validated.courseStylesById, { c1: { color: '#047857', icon: 'code' } });
     assert.deepEqual(validated.recentSearches, ['DBMS', 'Canteen']);

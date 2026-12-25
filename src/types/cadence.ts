@@ -88,6 +88,7 @@ export interface UserProfile {
   collegeSenderWhitelist: string[];
   bankAlertEnabled: boolean;
   notifications: NotificationSettings;
+  streakFreezeDates?: string[]; // dates a streak freeze was consumed (WS1)
   calendarLayers?: CalendarLayerPrefs;
   syncClassesToCalendar?: boolean; // A5: default false
   voiceReadAloud?: boolean; // S3b: optional speechSynthesis for read-only answer cards (OFF by default)
@@ -867,6 +868,7 @@ export type CourseIconId =
 
 export type TodayCardId =
   | 'study_blocks'
+  | 'habit_streak'
   | 'assignments'
   | 'reminders'
   | 'office_hours'

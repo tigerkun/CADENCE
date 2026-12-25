@@ -8,6 +8,11 @@ import {
   getRecentLocalDates,
   isWithinQuietHours,
   toggleHabitDate,
+  getStreakState,
+  computeWeeklyHabitCells,
+  milestonesAchieved,
+  nextMilestone,
+  applyFreezeIfNeeded,
 } from '../habits';
 import { SCHEMA_VERSION, type DailyHabit } from '../../types/cadence';
 
@@ -195,5 +200,131 @@ describe('Daily Habits & Progress Streaks', () => {
       }).shouldNudge,
       false
     );
+  });
+
+  describe('streak state, milestones, weekly cells & freeze', () => {
+    const baseHabits: DailyHabit[] = [
+      {
+        ownerId: 'u1',
+        id: 'habit_homework',
+        title: 'Homework',
+        category: 'academic',
+        completedDates: ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'],
+        createdAtUtc: '2026-11-01T00:00:00.000Z',
+        updatedAtUtc: '2026-11-30T00:00:00.000Z',
+        schemaVersion: SCHEMA_VERSION,
+      },
+    ];
+
+    const summaryFor = (completedToday: boolean) => {
+      const dates = completedToday
+        ? [...baseHabits[0].completedDates]
+        : baseHabits[0].completedDates.filter((d) => d !== '2026-11-30');
+      return computeOverallHabitSummary(
+        [{ ...baseHabits[0], completedDates: dates }],
+        '2026-11-30'
+      );
+    };
+
+    it('getStreakState: active when all done today', () => {
+      const activeSummary = computeOverallHabitSummary(
+        [{ ...baseHabits[0], completedDates: ['2026-11-30'] }],
+        '2026-11-30'
+      );
+      assert.equal(getStreakState(activeSummary, '2026-11-30'), 'active');
+    });
+
+    it('getStreakState: at_risk when yesterday done but today not', () => {
+      assert.equal(getStreakState(summaryFor(false), '2026-11-30'), 'at_risk');
+    });
+
+    it('getStreakState: broken when nothing done recently', () => {
+      const broken = computeOverallHabitSummary(
+        [{ ...baseHabits[0], completedDates: [] }],
+        '2026-11-30'
+      );
+      assert.equal(getStreakState(broken, '2026-11-30'), 'broken');
+    });
+
+    it('getStreakState: milestone when streak hits a milestone number', () => {
+      const seven = computeOverallHabitSummary(
+        [{ ...baseHabits[0], completedDates: ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'] }],
+        '2026-11-30'
+      );
+      assert.equal(getStreakState(seven, '2026-11-30'), 'milestone');
+    });
+
+    it('milestonesAchieved and nextMilestone', () => {
+      assert.deepEqual(milestonesAchieved(0), []);
+      assert.deepEqual(milestonesAchieved(3), [3]);
+      assert.deepEqual(milestonesAchieved(7), [3, 7]);
+      assert.deepEqual(milestonesAchieved(100), [3, 7, 14, 30, 60, 100]);
+      assert.equal(nextMilestone(2), 3);
+      assert.equal(nextMilestone(3), 7);
+      assert.equal(nextMilestone(365), null);
+    });
+
+    it('computeWeeklyHabitCells: 7 cells ending today, today last', () => {
+      const cells = computeWeeklyHabitCells(baseHabits, '2026-11-30');
+      assert.equal(cells.length, 7);
+      assert.equal(cells[0].dateLocal, '2026-11-24');
+      assert.equal(cells[6].dateLocal, '2026-11-30');
+      assert.equal(cells[6].isToday, true);
+      assert.equal(cells[6].status, 'filled');
+      assert.equal(cells[0].status, 'filled');
+    });
+
+    it('computeWeeklyHabitCells: marks freeze day as ice-blue', () => {
+      const cells = computeWeeklyHabitCells(baseHabits, '2026-11-30', ['2026-11-25']);
+      const frozen = cells.find((c) => c.dateLocal === '2026-11-25');
+      assert.equal(frozen?.status, 'freeze');
+    });
+
+    it('computeWeeklyHabitCells: partial day is half', () => {
+      const habits: DailyHabit[] = [
+        { ...baseHabits[0], completedDates: ['2026-11-24', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'] },
+        {
+          ownerId: 'u1', id: 'habit_gym', title: 'Gym', category: 'fitness',
+          completedDates: ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30'],
+          createdAtUtc: '2026-11-01T00:00:00.000Z', updatedAtUtc: '2026-11-30T00:00:00.000Z', schemaVersion: SCHEMA_VERSION,
+        },
+      ];
+      const cells = computeWeeklyHabitCells(habits, '2026-11-30');
+      const partial = cells.find((c) => c.dateLocal === '2026-11-25');
+      assert.equal(partial?.status, 'half');
+      assert.equal(partial?.completedCount, 1);
+      assert.equal(partial?.total, 2);
+    });
+
+    it('applyFreezeIfNeeded: consumes when at-risk and freeze available', () => {
+      const stats = summaryFor(false);
+      const decision = applyFreezeIfNeeded({ stats, todayLocal: '2026-11-30', freezeDates: [] });
+      assert.equal(decision.shouldApply, true);
+      assert.equal(decision.freezeDate, '2026-11-30');
+      assert.equal(decision.reason, 'streak_saved');
+    });
+
+    it('applyFreezeIfNeeded: no freeze when already complete today', () => {
+      const decision = applyFreezeIfNeeded({ stats: summaryFor(true), todayLocal: '2026-11-30', freezeDates: [] });
+      assert.equal(decision.shouldApply, false);
+      assert.equal(decision.reason, 'already_complete');
+    });
+
+    it('applyFreezeIfNeeded: 1 freeze per rolling 7 days', () => {
+      const stats = summaryFor(false);
+      const first = applyFreezeIfNeeded({ stats, todayLocal: '2026-11-30', freezeDates: ['2026-11-29'] });
+      assert.equal(first.shouldApply, false);
+      assert.equal(first.reason, 'no_freeze_available');
+    });
+
+    it('applyFreezeIfNeeded: does not consume when streak already broken', () => {
+      const broken = computeOverallHabitSummary(
+        [{ ...baseHabits[0], completedDates: [] }],
+        '2026-11-30'
+      );
+      const decision = applyFreezeIfNeeded({ stats: broken, todayLocal: '2026-11-30', freezeDates: [] });
+      assert.equal(decision.shouldApply, false);
+      assert.equal(decision.reason, 'streak_already_broken');
+    });
   });
 });

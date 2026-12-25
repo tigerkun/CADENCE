@@ -132,6 +132,7 @@ export const COURSE_COLOR_PALETTE: string[] = [
 
 export const DEFAULT_TODAY_CARD_ORDER: TodayCardId[] = [
   'study_blocks',
+  'habit_streak',
   'assignments',
   'reminders',
   'office_hours',
@@ -143,6 +144,7 @@ export const DEFAULT_TODAY_CARD_ORDER: TodayCardId[] = [
 
 export const TODAY_CARD_LABELS: Record<TodayCardId, string> = {
   study_blocks: 'Study Blocks',
+  habit_streak: 'Habit Streak',
   assignments: 'Top Priorities & Assignments',
   reminders: 'Personal Reminders',
   office_hours: 'Office Hours Today',

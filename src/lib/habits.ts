@@ -341,3 +341,104 @@ export function evaluateEveningHabitNudge(params: {
 
   return { shouldNudge: true, pendingHabits, title, body };
 }
+
+export const STREAK_MILESTONES: number[] = [3, 7, 14, 30, 60, 100, 365];
+
+export function milestonesAchieved(streak: number): number[] {
+  return STREAK_MILESTONES.filter((m) => m <= streak);
+}
+
+export function nextMilestone(streak: number): number | null {
+  const next = STREAK_MILESTONES.find((m) => m > streak);
+  return next ?? null;
+}
+
+export interface WeeklyHabitCell {
+  dateLocal: string;
+  dayShort: string;
+  dayNum: number;
+  isToday: boolean;
+  status: 'filled' | 'half' | 'freeze' | 'empty';
+  completedCount: number;
+  total: number;
+}
+
+/**
+ * 7 day cells ending on todayLocal (oldest -> today).
+ * status: filled = all habits done, half = partial, freeze = freeze used,
+ * empty = missed.
+ */
+export function computeWeeklyHabitCells(
+  habits: DailyHabit[],
+  todayLocal: string,
+  freezeDates: string[] = []
+): WeeklyHabitCell[] {
+  const days = getRecentLocalDates(todayLocal, 7);
+  const freezeSet = new Set(freezeDates);
+  const total = habits.length;
+  const habitSets = habits.map((h) => new Set(normalizeCompletedDates(h.completedDates)));
+  return days.map((day) => {
+    if (freezeSet.has(day.dateLocal)) {
+      return { ...day, status: 'freeze' as const, completedCount: 0, total };
+    }
+    const completed = habitSets.filter((set) => set.has(day.dateLocal)).length;
+    const status =
+      total === 0
+        ? ('empty' as const)
+        : completed === total
+        ? ('filled' as const)
+        : completed === 0
+        ? ('empty' as const)
+        : ('half' as const);
+    return { ...day, status, completedCount: completed, total };
+  });
+}
+
+export type StreakState = 'active' | 'at_risk' | 'broken' | 'milestone';
+
+export function getStreakState(stats: OverallHabitSummary, todayLocal: string): StreakState {
+  const todayAllDone = stats.totalHabits > 0 && stats.completedTodayCount === stats.totalHabits;
+  const streakAlive = stats.allDoneStreak >= 1;
+  const isMilestone = streakAlive && STREAK_MILESTONES.includes(stats.allDoneStreak);
+  if (isMilestone) return 'milestone';
+  if (todayAllDone) return 'active';
+  if (streakAlive) return 'at_risk';
+  return 'broken';
+}
+
+export interface ApplyFreezeDecision {
+  shouldApply: boolean;
+  freezeDate: string | null;
+  reason: 'already_complete' | 'already_frozen' | 'no_freeze_available' | 'streak_already_broken' | 'streak_saved';
+}
+
+/**
+ * Pure decision: should a streak freeze be consumed for todayLocal?
+ * 1 freeze per rolling 7 days. Only when yesterday was all-done and today
+ * is not (at-risk) and a freeze is available.
+ */
+export function applyFreezeIfNeeded(params: {
+  stats: OverallHabitSummary;
+  todayLocal: string;
+  freezeDates: string[];
+}): ApplyFreezeDecision {
+  const { stats, todayLocal, freezeDates } = params;
+  const todayAllDone = stats.totalHabits > 0 && stats.completedTodayCount === stats.totalHabits;
+  if (todayAllDone) {
+    return { shouldApply: false, freezeDate: null, reason: 'already_complete' };
+  }
+  const freezeSet = new Set(freezeDates);
+  if (freezeSet.has(todayLocal)) {
+    return { shouldApply: false, freezeDate: null, reason: 'already_frozen' };
+  }
+  const windowStart = addDaysToLocalDate(todayLocal, -6);
+  const recentFreezes = freezeDates.filter((d) => d >= windowStart && d <= todayLocal).length;
+  if (recentFreezes >= 1) {
+    return { shouldApply: false, freezeDate: null, reason: 'no_freeze_available' };
+  }
+  const yesterdayDone = stats.allDoneStreak >= 1 && !todayAllDone;
+  if (yesterdayDone) {
+    return { shouldApply: true, freezeDate: todayLocal, reason: 'streak_saved' };
+  }
+  return { shouldApply: false, freezeDate: null, reason: 'streak_already_broken' };
+}
