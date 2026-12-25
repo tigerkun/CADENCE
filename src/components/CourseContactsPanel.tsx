@@ -8,6 +8,7 @@ import {
   formatOfficeHourSlot,
   getOfficeHoursForDay,
 } from '../lib/courseContacts';
+import { courseDisplayNameWithCode } from '../lib/courseLabels';
 import type { Course, CourseOfficeHour } from '../types/cadence';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -101,7 +102,7 @@ export const CourseContactsPanel: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    {course.code} · {course.name}
+                    {courseDisplayNameWithCode(course)}
                   </span>
                   {todaySlots.length > 0 && (
                     <span

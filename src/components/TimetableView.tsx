@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { buildDeterministicAcademicEventId } from '../lib/academicImport';
 import { computeCourseAttendance, computeOverallAttendance } from '../lib/attendance';
-import { courseDisplayName } from '../lib/courseLabels';
+import { courseDisplayName, courseDisplayNameWithCode } from '../lib/courseLabels';
 import {
   buildMapsUrl,
   formatTimeDisplay,
@@ -291,7 +291,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     };
     await saveCourse(course);
     setShowCourseForm(false);
-    showToast(`Saved ${course.code}.`);
+    showToast(`Saved ${courseDisplayNameWithCode(course)}.`);
   };
 
   const handleAddProfessorToWhitelist = async (email: string) => {
@@ -1031,7 +1031,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               <option value="">Link course (optional)</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.code} · {c.name}
+                  {courseDisplayNameWithCode(c)}
                 </option>
               ))}
             </select>
@@ -1459,7 +1459,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 />
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold text-[var(--cadence-ink)] truncate">
-                    {selectedCourse.code} · {selectedCourse.name}
+                    {courseDisplayNameWithCode(selectedCourse)}
                   </h2>
                   <p className="text-xs text-[var(--cadence-ink-soft)] truncate">
                     {selectedCourse.professor || 'Professor not set'}
@@ -1527,7 +1527,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                   className="min-h-[44px] px-3.5 rounded-xl cadence-accent-bg text-white text-xs font-medium inline-flex items-center gap-1.5"
                 >
                   <Mic className="w-3.5 h-3.5" />
-                  <span>Dictate HW for {selectedCourse.code}</span>
+                  <span>Dictate HW for {courseDisplayName(selectedCourse)}</span>
                 </button>
                 {(selectedCourse.mapsQuery || selectedCourse.location) && (
                   <a
@@ -1616,7 +1616,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                 onClick={() => {
                   void deleteCourse(selectedCourse.id);
                   setSelectedCourseId(null);
-                  showToast(`Deleted ${selectedCourse.code}.`);
+                  showToast(`Deleted ${courseDisplayName(selectedCourse)}.`);
                 }}
                 className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-[#B91C1C] dark:text-[#F87171]"
               >

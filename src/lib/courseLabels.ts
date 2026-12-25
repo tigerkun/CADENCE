@@ -27,3 +27,14 @@ export function courseLabelText(code: string, name: string): string {
   if (n === c || n.startsWith(`${c} `)) return n;
   return `${c} ${n}`;
 }
+
+/**
+ * Primary label = course name (falling back to code), with the code shown in
+ * parentheses only when it disambiguates. Never renders a bare " · ".
+ */
+export function courseDisplayNameWithCode(course: { code: string; name: string } | null | undefined): string {
+  const name = courseDisplayName(course);
+  const code = course?.code?.trim();
+  if (!code || code === name) return name;
+  return `${name} (${code})`;
+}

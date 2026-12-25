@@ -30,6 +30,7 @@ import type {
 } from '../actions/queries';
 import { formatPaiseInr } from '../lib/billSplits';
 import { formatInr, formatUtcForDisplay } from '../lib/dates';
+import { courseDisplayName, courseDisplayNameWithCode } from '../lib/courseLabels';
 import { formatBytesCompact } from '../lib/whiteboardNotes';
 
 export interface VoiceAnswerRow {
@@ -59,7 +60,7 @@ export function formatQueryResultAsAnswerCard(
       const rows: VoiceAnswerRow[] = [
         ...data.classes.map((c) => ({
           label: `${c.startLocal}–${c.endLocal}`,
-          value: `${c.code} · ${c.name}`,
+          value: courseDisplayNameWithCode(c),
           sublabel: [c.location, c.attendanceStatus].filter(Boolean).join(' · ') || undefined,
           tone:
             c.attendanceStatus === 'attended'
@@ -92,7 +93,7 @@ export function formatQueryResultAsAnswerCard(
         spokenText:
           data.classes.length === 0
             ? `You have no classes scheduled on ${data.dateLocal}.`
-            : `You have ${data.classes.length} classes on ${data.dateLocal}, starting with ${data.classes[0].code} at ${data.classes[0].startLocal}.`,
+            : `You have ${data.classes.length} classes on ${data.dateLocal}, starting with ${courseDisplayName(data.classes[0])} at ${data.classes[0].startLocal}.`,
       };
     }
 
@@ -112,7 +113,7 @@ export function formatQueryResultAsAnswerCard(
       return {
         queryName,
         title: 'Next Class',
-        headline: `${cls.code} · ${cls.name}`,
+        headline: courseDisplayNameWithCode(cls),
         subtitle: `${label} · ${cls.startLocal}–${cls.endLocal}${cls.location ? ` · ${cls.location}` : ''}`,
         rows: [
           {
@@ -184,10 +185,10 @@ export function formatQueryResultAsAnswerCard(
         title: 'Attendance Summary',
         headline:
           data.length === 1
-            ? `${data[0].course.code}: ${Math.round(data[0].summary.currentPct)}%`
+            ? `${courseDisplayName(data[0].course)}: ${Math.round(data[0].summary.currentPct)}%`
             : `${data.length} course${data.length === 1 ? '' : 's'} tracked`,
         rows: data.map(({ course, summary }) => ({
-          label: course.code,
+          label: courseDisplayName(course),
           value: `${Math.round(summary.currentPct)}%`,
           sublabel:
             summary.mustAttendNext > 0
@@ -217,7 +218,7 @@ export function formatQueryResultAsAnswerCard(
             ? 'All courses are safe above target'
             : `${data.length} course${data.length === 1 ? '' : 's'} need attention`,
         rows: data.map(({ course, summary }) => ({
-          label: course.code,
+          label: courseDisplayName(course),
           value: `${Math.round(summary.currentPct)}%`,
           sublabel:
             summary.mustAttendNext > 0
@@ -228,7 +229,7 @@ export function formatQueryResultAsAnswerCard(
         spokenText:
           data.length === 0
             ? 'All your courses are safely above your attendance target.'
-            : `${data.length} courses need attention: ${data.map((d) => d.course.code).join(', ')}.`,
+            : `${data.length} courses need attention: ${data.map((d) => courseDisplayName(d.course)).join(', ')}.`,
       };
     }
 
@@ -321,7 +322,7 @@ export function formatQueryResultAsAnswerCard(
       const rows: VoiceAnswerRow[] = [
         ...data.courses.slice(0, 3).map((c) => ({
           label: 'Course',
-          value: `${c.code} · ${c.name}`,
+          value: courseDisplayNameWithCode(c),
           sublabel: c.location || c.professor,
         })),
         ...data.tasks.slice(0, 3).map((t) => ({
@@ -513,7 +514,7 @@ export function formatQueryResultAsAnswerCard(
     case 'queryFocusSummary': {
       const data = result as FocusSummaryQueryResult;
       const rows: VoiceAnswerRow[] = data.byCourse.slice(0, 5).map((b) => ({
-        label: b.code,
+        label: courseDisplayName(b),
         value: `${b.totalMinutes}m`,
         sublabel: `${b.sessionCount} session${b.sessionCount === 1 ? '' : 's'}`,
         tone: 'positive' as const,
@@ -557,7 +558,7 @@ export function formatQueryResultAsAnswerCard(
     case 'queryGradeStanding': {
       const data = result as GradeStandingQueryResult;
       const rows: VoiceAnswerRow[] = data.courses.slice(0, 6).map((c) => ({
-        label: c.code,
+        label: courseDisplayName(c),
         value:
           c.standing.currentNormalizedPct !== null
             ? `${c.standing.currentNormalizedPct}% (${c.standing.currentBand?.grade ?? '-'})`
@@ -612,10 +613,10 @@ export function formatQueryResultAsAnswerCard(
         title: 'Course Contacts',
         headline:
           data.contacts.length === 1
-            ? `${data.contacts[0].code} · ${data.contacts[0].professor}`
+            ? `${courseDisplayName(data.contacts[0])} · ${data.contacts[0].professor}`
             : `${data.contacts.length} course contact${data.contacts.length === 1 ? '' : 's'}`,
         rows: data.contacts.slice(0, 6).map((c) => ({
-          label: c.code,
+          label: courseDisplayName(c),
           value: c.professor,
           sublabel:
             [
@@ -628,7 +629,7 @@ export function formatQueryResultAsAnswerCard(
         })),
         spokenText:
           data.contacts.length === 1
-            ? `${data.contacts[0].code} is taught by ${data.contacts[0].professor}${
+            ? `${courseDisplayName(data.contacts[0])} is taught by ${data.contacts[0].professor}${
                 data.contacts[0].officeHoursToday.length > 0
                   ? `, with office hours today at ${data.contacts[0].officeHoursToday[0]}`
                   : ''

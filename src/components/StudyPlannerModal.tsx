@@ -10,6 +10,7 @@ import {
   proposalToAcceptedStudyBlock,
   type ProposedStudyBlock,
 } from '../lib/studyPlanner';
+import { courseDisplayName } from '../lib/courseLabels';
 
 interface StudyPlannerModalProps {
   mode: 'day' | 'week';
@@ -306,7 +307,7 @@ export const StudyPlannerModal: React.FC<StudyPlannerModalProps> = ({
                         </div>
                         <div className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
                           {p.dateLocal} · {p.startLocal}–{p.endLocal} ({p.durationMinutes}m)
-                          {course ? ` · ${course.code}` : ''} · Priority {Math.round(p.priorityScore)}
+                          {course ? ` · ${courseDisplayName(course)}` : ''} · Priority {Math.round(p.priorityScore)}
                         </div>
                       </div>
                       <span className="shrink-0 text-xs px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">

@@ -11,6 +11,7 @@ import {
   type CourseGradeRecord,
   type GradeComponent,
 } from '../types/cadence';
+import { courseDisplayName, courseDisplayNameWithCode } from '../lib/courseLabels';
 
 export const GradesTrackerPanel: React.FC = () => {
   const {
@@ -190,7 +191,7 @@ export const GradesTrackerPanel: React.FC = () => {
                   : 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border-zinc-200 dark:border-zinc-800'
               }`}
             >
-              {c.code}
+              {courseDisplayName(c)}
             </button>
           );
         })}
@@ -201,7 +202,7 @@ export const GradesTrackerPanel: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                {activeCourse.code} · {activeCourse.name}
+                {courseDisplayNameWithCode(activeCourse)}
               </h3>
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {standing && standing.currentNormalizedPct !== null

@@ -35,7 +35,7 @@ import {
   getLocalDateParts,
   localWallClockToUtcIso,
 } from '../lib/dates';
-import { courseDisplayName } from '../lib/courseLabels';
+import { courseDisplayName, courseDisplayNameWithCode } from '../lib/courseLabels';
 import { buildCourseMailtoUrl, getCoursesWithOfficeHoursToday } from '../lib/courseContacts';
 import {
   isClassroomTaskVisible,
@@ -1350,7 +1350,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             <option value="">Link to timetable class…</option>
                             {courses.map((c) => (
                               <option key={c.id} value={c.id}>
-                                {c.code} · {c.name}
+                                {courseDisplayNameWithCode(c)}
                               </option>
                             ))}
                           </select>
