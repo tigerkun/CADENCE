@@ -78,6 +78,31 @@ const EVENT_TYPE_LABELS: Record<AcademicEventType, string> = {
   event: 'College Event',
 };
 
+const SCHEDULE_SUBTABS: TimetableSubtab[] = ['grid', 'month', 'semester'];
+const ACADEMICS_SUBTABS: TimetableSubtab[] = [
+  'attendance',
+  'exams',
+  'exam_prep',
+  'grades',
+  'contacts',
+  'term',
+];
+type TimetableSection = 'schedule' | 'academics';
+
+function sectionFor(subtab: TimetableSubtab): TimetableSection {
+  return SCHEDULE_SUBTABS.includes(subtab) ? 'schedule' : 'academics';
+}
+
+function firstEnabledSubtab(
+  subs: TimetableSubtab[],
+  enabled: Record<TimetableSubtab, boolean>
+): TimetableSubtab {
+  for (const s of subs) {
+    if (enabled[s]) return s;
+  }
+  return subs[0];
+}
+
 interface OcrRowDraft {
   code: string;
   name: string;
@@ -129,23 +154,16 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     if (uiPrefs.defaultTimetableView === 'semester') return 'semester';
     return 'grid';
   });
+  const [section, setSection] = useState<TimetableSection>('schedule');
   const [flags, setFlags] = useState(() => getFeatureFlags());
 
   useEffect(() => subscribeFeatureFlags(() => setFlags(getFeatureFlags())), []);
 
+  // Deep link: initialSubtab (and defaultTimetableView) land on the right view/section.
   useEffect(() => {
-    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (typeof ric === 'function') {
-      const id = ric(() => {
-        void import('./SemesterCalendarView');
-      }, { timeout: 1500 });
-      return () => (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(() => {
-      void import('./SemesterCalendarView');
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, []);
+    const next = sectionFor(subtab);
+    setSection(next);
+  }, [subtab]);
 
   useEffect(() => {
     if (
@@ -159,9 +177,30 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
       initialSubtab === 'contacts' ||
       initialSubtab === 'term'
     ) {
-      setSubtab(initialSubtab);
+      setSubtab(initialSubtab as TimetableSubtab);
     }
   }, [initialSubtab]);
+
+  const enabledSubtabs: Record<TimetableSubtab, boolean> = {
+    grid: true,
+    month: true,
+    semester: true,
+    attendance: true,
+    exams: true,
+    exam_prep: Boolean(flags.examPrepEnabled),
+    grades: Boolean(flags.gradesTrackerEnabled),
+    contacts: Boolean(flags.courseContactsEnabled),
+    term: true,
+  };
+
+  const sectionEnabled = {
+    schedule: SCHEDULE_SUBTABS.some((s) => enabledSubtabs[s]),
+    academics: ACADEMICS_SUBTABS.some((s) => enabledSubtabs[s]),
+  };
+
+  const firstSchedule = firstEnabledSubtab(SCHEDULE_SUBTABS, enabledSubtabs);
+  const firstAcademics = firstEnabledSubtab(ACADEMICS_SUBTABS, enabledSubtabs);
+
   const [selectedDay, setSelectedDay] = useState<number>(() => {
     const d = getLocalDateParts(new Date(), profile.timeZone).weekday;
     return d === 0 ? 1 : d;
@@ -526,7 +565,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
 
   return (
     <div className="cadence-stagger space-y-5">
-      {/* Header & Subtab Navigation */}
+      {/* Header */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-eyebrow">TIMETABLE</div>
@@ -537,8 +576,47 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             Weekly grid, Month &amp; Semester views, skip calculator ({profile.attendanceMode === 'semester_total' ? 'Semester-total' : 'To-date'} · {profile.attendanceScope === 'overall' ? 'Overall' : 'Per-subject'}), exams &amp; term dates
           </p>
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Top-level Schedule / Academics segmented control */}
+      <div className="no-print flex items-center gap-1 border border-[var(--cadence-border)] rounded-xl bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)]">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === 'schedule'}
+          onClick={() => {
+            setSection('schedule');
+            setSubtab(firstSchedule);
+          }}
+          className={`min-h-[44px] px-4 rounded-lg text-xs font-medium transition-colors ${
+            section === 'schedule'
+              ? 'cadence-accent-bg text-white shadow-sm'
+              : 'text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]/50'
+          }`}
+        >
+          Schedule
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === 'academics'}
+          onClick={() => {
+            setSection('academics');
+            setSubtab(firstAcademics);
+          }}
+          className={`min-h-[44px] px-4 rounded-lg text-xs font-medium transition-colors ${
+            section === 'academics'
+              ? 'cadence-accent-bg text-white shadow-sm'
+              : 'text-[var(--cadence-ink-soft)] hover:bg-[var(--cadence-bg-soft)]/50'
+          }`}
+        >
+          Academics
+        </button>
+      </div>
+
+      {/* Schedule data actions (Photo/PDF, .ics, Add Course) — Schedule section only */}
+      {section === 'schedule' && (
+        <div className="no-print flex flex-wrap items-center gap-2">
           <label className="min-h-[44px] px-3.5 rounded-xl border-[var(--cadence-border)] bg-[var(--cadence-bg-soft)] dark:bg-[var(--cadence-bg-soft)] text-xs font-medium text-[var(--cadence-ink)] hover:bg-[var(--cadence-bg-soft)] inline-flex items-center gap-1.5 cursor-pointer">
             <FileUp className="w-4 h-4 text-[var(--cadence-accent-text)]" />
             <span>Photo / PDF</span>
@@ -574,39 +652,41 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             <span>Add Course</span>
           </button>
         </div>
-      </div>
+      )}
 
-      {/* Subtab Bar */}
+      {/* Subtab Bar — only this section's subtabs */}
       <div className="no-print flex flex-wrap gap-1 -mb-px border-b border-[var(--cadence-border)] pb-1">
         {(
-          [
-            ['grid', 'Weekly Grid', true],
-            ['month', 'Month', true],
-            ['semester', 'Semester', true],
-            ['attendance', 'Attendance & Skips', true],
-            ['exams', `Exams (${exams.length})`, true],
-            ['exam_prep', 'Exam Prep', flags.examPrepEnabled],
-            ['grades', 'Grades', flags.gradesTrackerEnabled],
-            ['contacts', 'Contacts', flags.courseContactsEnabled],
-            ['term', 'Term & Holidays', true],
-          ] as Array<[TimetableSubtab, string, boolean]>
+          section === 'schedule' ? SCHEDULE_SUBTABS : ACADEMICS_SUBTABS
         )
-          .filter(([, , enabled]) => enabled)
-          .map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              data-testid={`timetable-subtab-${key}`}
-              onClick={() => setSubtab(key)}
-              className={`min-h-[44px] px-3.5 text-xs font-medium border-b-2 pb-1 whitespace-nowrap transition-colors ${
-                subtab === key
-                  ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
-                  : 'border-b-transparent text-[var(--cadence-ink-soft)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          .filter((key) => enabledSubtabs[key])
+          .map((key) => {
+            const label =
+              key === 'exams' ? `Exams (${exams.length})` :
+              key === 'grid' ? 'Weekly Grid' :
+              key === 'month' ? 'Month' :
+              key === 'semester' ? 'Semester' :
+              key === 'attendance' ? 'Attendance & Skips' :
+              key === 'exam_prep' ? 'Exam Prep' :
+              key === 'grades' ? 'Grades' :
+              key === 'contacts' ? 'Contacts' :
+              'Term & Holidays';
+            return (
+              <button
+                key={key}
+                type="button"
+                data-testid={`timetable-subtab-${key}`}
+                onClick={() => setSubtab(key)}
+                className={`min-h-[44px] px-3.5 text-xs font-medium border-b-2 pb-1 whitespace-nowrap transition-colors ${
+                  subtab === key
+                    ? 'border-b-[var(--cadence-accent)] text-[var(--cadence-ink)]'
+                    : 'border-b-transparent text-[var(--cadence-ink-soft)]'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
       </div>
 
       {/* SUBTAB: MONTH & SEMESTER CALENDAR VIEWS (M1c) */}
@@ -867,13 +947,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             )}
           </div>
 
-          {/* Desktop 6-Column Coursicle-Inspired Weekly Grid */}
-          <div className="hidden md:grid grid-cols-6 gap-3">
-            {WORK_DAYS.map((d) => (
-              <div
-                key={d}
-                className="rounded-2xl cadence-panel overflow-hidden overflow-hidden flex flex-col"
-              >
+          {/* Weekly Grid — scrolls horizontally on mobile, min column width */}
+          <div className="overflow-x-auto border border-[var(--cadence-border)] rounded-xl">
+            <div className="grid grid-cols-6 gap-3 min-w-[max-content]">
+              {WORK_DAYS.map((d) => (
+                <div
+                  key={d}
+                  className="min-w-[72px] rounded-2xl cadence-panel overflow-hidden flex flex-col"
+                >
                 <div className="px-3.5 py-2.5 border-b border-[var(--cadence-border)] dark:border-[var(--cadence-border)] text-xs font-semibold text-[var(--cadence-ink)] flex items-center justify-between">
                   <span>{DAY_LABELS[d]}</span>
                   <span className="font-mono text-[var(--cadence-ink-soft)]">
@@ -918,6 +999,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             ))}
           </div>
         </div>
+      </div>
       )}
 
       {/* SUBTAB 2: ATTENDANCE & SKIP CALCULATOR (B6) */}
